@@ -1,0 +1,29 @@
+#!/bin/sh
+# shellcheck shell=sh
+# shellcheck disable=SC1091
+
+. /lib/functions/system.sh
+
+[ "$(board_name)" = "linkease,ars2" ] || exit 0
+[ "$(uci -q get ars2.system.led_schema)" = 1 ] && exit 0
+[ -d /sys/class/leds/green:wan ] || exit 0
+
+uci -q batch <<-EOF
+	delete system.led_wan
+	set system.led_wan=led
+	set system.led_wan.name='WAN'
+	set system.led_wan.sysfs='green:wan'
+	set system.led_wan.trigger='netdev'
+	set system.led_wan.dev='eth0'
+	add_list system.led_wan.mode='link'
+	add_list system.led_wan.mode='tx'
+	add_list system.led_wan.mode='rx'
+EOF
+
+touch /etc/config/ars2
+uci -q set ars2.system=ars2
+uci -q set ars2.system.led_schema=1
+uci -q commit ars2
+uci -q commit system
+
+exit 0

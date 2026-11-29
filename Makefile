@@ -25,7 +25,8 @@ verify:
 	sh -n scripts/apply_ars2.sh scripts-mac/mac_setup.sh
 	sh -n istoreos-tree/target/linux/armsr/base-files/usr/sbin/*
 	sh -n istoreos-tree/target/linux/armsr/base-files/etc/init.d/*
+	sh -n istoreos-tree/target/linux/armsr/base-files/etc/uci-defaults/*
 	sh -n istoreos-tree/target/linux/armsr/base-files/etc/board.d/*
 	sh -n istoreos-tree/target/linux/armsr/base-files/lib/upgrade/ars2.sh
-	shellcheck scripts/apply_ars2.sh scripts-mac/mac_setup.sh scripts-mac/mac_integrate.sh istoreos-tree/target/linux/armsr/base-files/usr/sbin/* istoreos-tree/target/linux/armsr/base-files/etc/init.d/* istoreos-tree/target/linux/armsr/base-files/etc/board.d/* istoreos-tree/target/linux/armsr/base-files/etc/rc.button/* istoreos-tree/target/linux/armsr/base-files/lib/upgrade/ars2.sh
+	shellcheck scripts/apply_ars2.sh scripts-mac/mac_setup.sh scripts-mac/mac_integrate.sh istoreos-tree/target/linux/armsr/base-files/usr/sbin/* istoreos-tree/target/linux/armsr/base-files/etc/init.d/* istoreos-tree/target/linux/armsr/base-files/etc/uci-defaults/* istoreos-tree/target/linux/armsr/base-files/etc/board.d/* istoreos-tree/target/linux/armsr/base-files/etc/rc.button/* istoreos-tree/target/linux/armsr/base-files/lib/upgrade/ars2.sh
 	git diff --check
