@@ -23,8 +23,9 @@ cp "$ROOT/ref/realtek-dts-Makefile" target/linux/armsr/files/arch/arm64/boot/dts
 cp "$ROOT/ref/armsr-image-Makefile" target/linux/armsr/image/Makefile
 sh "$ROOT/scripts-mac/mac_integrate.sh" all
 
-mkdir -p target/linux/armsr/base-files/etc/dropbear target/linux/armsr/base-files/etc/apk/keys
+mkdir -p target/linux/armsr/base-files/etc/dropbear target/linux/armsr/base-files/etc/apk/keys target/linux/armsr/base-files/etc/opkg/keys
 cp "$ROOT/ref/ars2-apk-signing-public-key.pub" target/linux/armsr/base-files/etc/apk/keys/ars2-ci.pem
+cp "$ROOT/ref/ars2-sysupgrade-signing-public-key.pub" target/linux/armsr/base-files/etc/opkg/keys/bbd9fa16c5b13031
 KEYS=${ARS2_AUTHORIZED_KEYS:-}
 if [ -n "$KEYS" ] && [ -f "$KEYS" ]; then
 	cp "$KEYS" target/linux/armsr/base-files/etc/dropbear/authorized_keys

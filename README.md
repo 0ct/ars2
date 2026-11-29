@@ -57,7 +57,7 @@ make -C .build/istoreos ... # 已准备构建树中的 OpenWrt 目标
 
 构建只在 **Actions → Build ARS2 → Run workflow** 手动启动，不因 push、PR 或创建 tag 自动运行。可手动选择 main 或已有 tag；选择 `v*` tag 运行时会生成 prerelease。CI 先下载全部源码，再编译、校验和上传必要产物。
 
-仓库使用持久 secret `ARS2_APK_SIGNING_KEY` 签名 APK 索引。公钥固定在 `ref/ars2-apk-signing-public-key.pub`，CI 会比对 secret 派生公钥，防止签名身份错配。
+仓库使用持久 secret `ARS2_APK_SIGNING_KEY` 签名 APK 索引，并使用 `ARS2_SYSUPGRADE_SIGNING_KEY` 对 sysupgrade 进行 OpenWrt usign/ucert 签名。对应公钥分别固定在 `ref/ars2-apk-signing-public-key.pub` 和 `ref/ars2-sysupgrade-signing-public-key.pub`，CI 会校验密钥和签名身份。
 
 **APK 签名不等于 sysupgrade 强制签名。** 当前镜像信任仍依赖发布渠道、manifest 和哈希校验，边界见升级文档。
 

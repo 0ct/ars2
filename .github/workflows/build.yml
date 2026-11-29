@@ -44,9 +44,10 @@ jobs:
       - name: Prepare ARS2 source tree
         run: make prepare
 
-      - name: Prepare persistent package signing key for tagged builds
+      - name: Prepare persistent package signing keys
         env:
           ARS2_APK_SIGNING_KEY: ${{ secrets.ARS2_APK_SIGNING_KEY }}
+          ARS2_SYSUPGRADE_SIGNING_KEY: ${{ secrets.ARS2_SYSUPGRADE_SIGNING_KEY }}
         run: |
           if [ -n "$ARS2_APK_SIGNING_KEY" ]; then
             mkdir -p .build/istoreos
@@ -56,6 +57,19 @@ jobs:
             cmp ref/ars2-apk-signing-public-key.pub .build/istoreos/public-key.pem
           elif [ "${GITHUB_REF_TYPE}" = tag ]; then
             echo 'Tagged releases require the ARS2_APK_SIGNING_KEY secret.' >&2
+            exit 1
+          fi
+          if [ -n "$ARS2_SYSUPGRADE_SIGNING_KEY" ]; then
+            printf '%s\n' "$ARS2_SYSUPGRADE_SIGNING_KEY" > .build/istoreos/key-build
+            chmod 600 .build/istoreos/key-build
+            cp ref/ars2-sysupgrade-signing-public-key.pub .build/istoreos/key-build.pub
+            make -C .build/istoreos package/system/ucert/host/compile
+            .build/istoreos/staging_dir/host/bin/ucert -I \
+              -c .build/istoreos/key-build.ucert \
+              -p .build/istoreos/key-build.pub \
+              -s .build/istoreos/key-build
+          elif [ "${GITHUB_REF_TYPE}" = tag ]; then
+            echo 'Tagged releases require the ARS2_SYSUPGRADE_SIGNING_KEY secret.' >&2
             exit 1
           fi
 
@@ -68,6 +82,9 @@ jobs:
       - name: Validate generated sysupgrade
         run: |
           mkdir -p output
+          .build/istoreos/staging_dir/host/bin/fwtool -q -s output/ars2-ci.ucert .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img
+          .build/istoreos/staging_dir/host/bin/fwtool -q -T -s /dev/null .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img | \
+            .build/istoreos/staging_dir/host/bin/ucert -V -m - -c output/ars2-ci.ucert -p .build/istoreos/key-build.pub
           python3 scripts-mac/make_rescue_pack.py ci .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img ref/ars2-fwtable-base.bin 408b95169a562b41bae850650287f5844580f5ad9b4b5dcfd0f9cd7c06d07481
           python3 scripts/package_kmod_repo.py --packages-dir .build/istoreos/bin/targets/armsr/armv8/packages --apk .build/istoreos/staging_dir/host/bin/apk --keys-dir .build/istoreos --output output/ars2-kmods
           cp .build/istoreos/public-key.pem output/ars2-kmods/ars2-signing-public-key.pem
@@ -81,6 +98,7 @@ jobs:
             output/ars2-p1-ci.pad.img
             output/ars2-fwtable-ci.bin
             output/ars2-kmods/**
+            ref/ars2-sysupgrade-signing-public-key.pub
           if-no-files-found: error
           retention-days: 14
 
@@ -108,6 +126,7 @@ jobs:
         run: |
           mkdir -p dist
           cp release/.build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img dist/ars2-sysupgrade.img
+          cp release/ref/ars2-sysupgrade-signing-public-key.pub dist/
           cp -R release/output/ars2-kmods/. dist/
           python3 - <<'PY'
           import hashlib, json

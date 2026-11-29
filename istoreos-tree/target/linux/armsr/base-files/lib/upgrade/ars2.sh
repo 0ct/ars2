@@ -1,7 +1,9 @@
 # shellcheck shell=sh
 # shellcheck disable=SC2034,SC2154,SC3043
 REQUIRE_IMAGE_METADATA=1
-RAMFS_COPY_BIN="sha256sum cmp hexdump df head tr cut sed jshn uci"
+REQUIRE_IMAGE_SIGNATURE=1
+RAMFS_COPY_BIN="sha256sum cmp hexdump df head tr cut sed jshn uci ucert usign"
+RAMFS_COPY_DATA="/etc/opkg/keys/*"
 
 ARS2_DIR=/tmp/ars2-upgrade
 ARS2_DISK=/dev/mmcblk0
@@ -138,6 +140,7 @@ ars2_prepare_image() {
 		}
 	' "$dir/tar.list" || return 1
 
+	fwtool_check_signature "$image" || return 1
 	fwtool_check_image "$image" || return 1
 	fwtool -q -i "$dir/metadata.json" "$image" || return 1
 	# shellcheck source=/dev/null

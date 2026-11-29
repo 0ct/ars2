@@ -53,11 +53,11 @@ RTL8153B 和当前 SATA 磁盘已验证，但 USB 供电映射仍沿用可用的
 
 ## 安全与恢复
 
-### KI-11：没有强制 sysupgrade 签名信任链
+### KI-11：sysupgrade 签名正在验收
 
-manifest 和 SHA-256 只能发现损坏或不一致。设备有 `usign`，但没有 `ucert`，当前未启用 `REQUIRE_IMAGE_SIGNATURE`。
+候选实现已加入 `ucert`、固定 usign 公钥、`REQUIRE_IMAGE_SIGNATURE=1` 和写盘前重复验签；CI 使用独立持久 secret 并发布公钥。仍需用真实 CI 签名镜像完成迁移和升级验收，不能把“代码已加入”当作信任链已上线。
 
-APK 的 EC 签名与 OpenWrt usign/ucert 固件签名不同，不能混称。启用强制签名前必须同时解决密钥持久化、公钥预置和旧系统迁移。
+APK 的 EC 签名与 OpenWrt usign/ucert 固件签名不同，不能混称。
 
 ### KI-12：升级不是原子 A/B，恢复测试只覆盖已验证场景
 
