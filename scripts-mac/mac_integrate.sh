@@ -14,8 +14,10 @@ sync_hwnat() {
   HW_SRC="$WIN/port/hwnat"
   HW_DST=target/linux/armsr/files/drivers/soc/realtek/hwnat
   [ -d "$HW_SRC" ] || { echo "hwnat source not found: $HW_SRC"; exit 1; }
-  [ -f "$HW_DST/Makefile" ] && [ -f "$HW_DST/ars2_hwnat_cfg.h" ] || \
-    { echo "hwnat built-in Makefile/ars2_hwnat_cfg.h missing in $HW_DST"; exit 1; }
+  if [ ! -f "$HW_DST/Makefile" ] || [ ! -f "$HW_DST/ars2_hwnat_cfg.h" ]; then
+    echo "hwnat built-in Makefile/ars2_hwnat_cfg.h missing in $HW_DST"
+    exit 1
+  fi
   rsync -rlt --delete \
     --exclude='/Makefile' --exclude='/Makefile.Release' --exclude='/Makefile.vendor' \
     --exclude='/Kconfig' --exclude='/ars2_hwnat_cfg.h' --exclude='/.gitignore' \
