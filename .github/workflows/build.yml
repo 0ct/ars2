@@ -34,9 +34,10 @@ jobs:
             .build/istoreos/dl
             .cache/ccache
             .cache/go
-          key: ars2-${{ hashFiles('upstream.lock', 'istoreos-tree/config.fragment', 'Makefile') }}
+          key: ars2-${{ hashFiles('upstream.lock', 'istoreos-tree/config.fragment') }}
           restore-keys: |
             ars2-
+          save-always: true
 
       - name: Static verification
         run: make verify
