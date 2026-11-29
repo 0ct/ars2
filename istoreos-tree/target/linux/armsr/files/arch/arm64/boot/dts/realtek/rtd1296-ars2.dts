@@ -158,6 +158,11 @@
 			label = "red:router";
 			gpios = <&misc_gpio 98 GPIO_ACTIVE_HIGH>;
 		};
+		led_wan: wan {
+			label = "green:wan";
+			gpios = <&iso_gpio 29 GPIO_ACTIVE_LOW>;
+			default-state = "off";
+		};
 	};
 
 	/* 风扇：misc GPIO15，由 CPU 热区的 85°C active trip 控制。 */

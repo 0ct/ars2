@@ -1,4 +1,6 @@
 #!/bin/sh
+# shellcheck shell=sh
+# shellcheck disable=SC1091,SC3043
 
 . /lib/functions/system.sh
 . /lib/functions/uci-defaults.sh

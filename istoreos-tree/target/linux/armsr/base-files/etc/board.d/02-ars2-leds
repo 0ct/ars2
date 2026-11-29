@@ -1,0 +1,11 @@
+#!/bin/sh
+# shellcheck shell=sh
+# shellcheck disable=SC1091
+
+. /lib/functions/uci-defaults.sh
+
+board_config_update
+if [ "$(board_name)" = "linkease,ars2" ]; then
+	ucidef_set_led_netdev "wan" "WAN" "green:wan" "eth0" "link tx rx"
+fi
+board_config_flush
