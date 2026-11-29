@@ -69,7 +69,7 @@
 | SMP | 四核 `rtk-spin-table` | 四核同一启动语义，已验证 |
 | 内存 | 官方可见 4 GiB | 两段 RAM 排除 32 MiB MMIO 窗口；约 4 GiB 和 3 GiB 实际读写已验证 |
 | 温控 | RTK thermal、85°C active trip、3°C 回差 | RTD129x thermal zone、同温层风扇控制和连续读数已验证 |
-| 网络 | Realtek HWNAT 配置 | 双口数据面和软件 NAT；硬件 NAPT 未启用 |
+| 网络 | Realtek HWNAT，官方内核同样为 L2-only | 双口 L2 数据面和软件 NAT；无完整 L3/L4 hook 来源 |
 | 升级 | install_a 整机写入 | 只写主表、kernel、DTB、p1 |
 | 包管理 | opkg | apk，精确 ABI 的签名 kmod 仓库 |
 | Docker 存储 | 默认可位于系统 overlay | 等待真实 SATA，失败不回退 tmpfs |

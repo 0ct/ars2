@@ -33,7 +33,7 @@
 | 温控与风扇 | RTD129x thermal + `gpio-fan` | 连续温度读数和 QuickStart 显示正常；85°C 启用风扇，3°C 回差 |
 | 按键 | 轮询 GPIO + evdev | reset/power 仅记录事件，不自动重启、关机或恢复出厂 |
 | 看门狗 | RTD119X restart | 正常重启多次验证 |
-| 升级 | 强制 usign/ucert 验签的 ARS2 sysupgrade | 本地签名镜像的页面/命令行校验、命令行升级、配置保留和断电恢复通过 |
+| 升级 | 强制 usign/ucert 验签的 ARS2 sysupgrade | 本地签名镜像的命令行校验与升级、配置保留和断电恢复通过；页面与命令行共用相同校验实现 |
 
 QuickStart 首页“固件更新”指向 `/admin/system/flash`。WAN zone 管理输入为 `REJECT`，LAN 管理可用。
 

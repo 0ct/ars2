@@ -27,19 +27,20 @@ CI 为手动执行，现有 tag 尚未形成经过真机验收的 stable Release
 - RTD129x thermal 驱动已按厂商传感器源码和同代 6.x 实现接入。真机连续读数正常，QuickStart 显示实际温度；85°C active fan trip、3°C 回差和 130°C critical trip 已注册。
 - DTS 使用两段内存，排除 `0x98000000–0x981fffff` 的 MMIO/RBUS 窗口，同时保留厂商其他保留洞。真机约 4 GiB 可用，四核、3 GiB 逐页读写、eMMC、SATA、USB、温控和 Docker 回归通过；没有关闭内核 `ioremap` 的 RAM 保护。
 
-### KI-07：硬件 NAT 未适配
+### KI-07：硬件 NAT 不属于官方 ARS2 的已验证能力
 
-当前双网口使用已移植的数据面和软件 NAT。L3/L4 硬件 NAPT/offload 未启用，不能将驱动名 `hwnat` 或官方配置项当作硬件加速已经生效。
+当前双网口使用已移植的 L2 数据面和软件 NAT。官方内核配置同样为 `CONFIG_RTL_HW_L2_ONLY=y`，L3/L4、HW_NAPT 和 HARDWARE_NAT 均未编译，真机 ASIC netif 显示 `Routing disabled`。现有源码只有表操作和 hook 声明，没有完整协议栈 hook 实现。因此保持 `offload_enable=0`，不移植缺乏来源的 L3/L4 路径。证据见 `HARDWARE-EVIDENCE.md`。
 
 ### KI-08：调频和电源管理未完整适配
 
 - 真实温度驱动的自动风扇控制已完成并验证。
-- CPU 调频、电压调节和厂商 TEE 电源管理未实现。
-- 不采用官方 G2227 poweroff 路径；其关机后需要重新插拔电源的限制仍需单独评估。
+- CPU 调频、电压调节和厂商 TEE 电源管理未实现。已有 OPP/电压表，但 6.12 缺少 SCPU PLL、I2C 控制器和 G2227 稳压器驱动，不能只添加 OPP 表。
+- 不采用官方 G2227 poweroff 路径。反汇编和同代源码只确认 PMIC 位写入，尚缺 I2C/regmap 前置驱动，且官方说明关机后需重新插拔电源。
 
 ### KI-09：部分指示灯与按键功能未适配
 
-- 红/绿系统灯可用，但官方网口灯和 SATA 活动灯未完整适配。
+- 红/绿系统灯可用。WAN 灯已按官方 ISO 29 证据改用标准 gpio-leds/netdev，待当前候选确认真机灯效。
+- LAN 的 RTL8211F LED 写入目标和官方值已知，但寄存器位域缺少数据手册，暂不修改。官方 `led-io` 没有读取者，MISC 11/12 实际是 I2C4 复用脚，不能作为 SATA 灯使用。
 - reset/power 当前只记录输入事件，不执行重启、关机或恢复出厂。这是有意的安全默认，不是完整复刻官方行为。
 
 ### KI-10：USB 与存储的兼容性覆盖有限

@@ -64,5 +64,6 @@ ARS2 的板载 WAN/LAN L2 数据面已移植并通过真机验证，软件路由
 - [iStoreOS ARS2 官方固件与更新记录](https://fw.koolcenter.com/iStoreOS/ars2/)
 - [BPI-W2 同代时钟实现](https://github.com/BPI-SINOVOIP/BPI-W2-bsp/blob/rtk1296_ow/linux-rtk/drivers/soc/realtek/rtd129x/hw_nat/AsicDriver/rtd129x_clk.c)
 - [BPI-W2 同代 rtl_nic.c](https://github.com/BPI-SINOVOIP/BPI-W2-bsp/blob/rtk1296_ow/linux-rtk/drivers/soc/realtek/rtd129x/hw_nat/rtl_nic.c)
+- [ARS2 硬件移植证据核查](HARDWARE-EVIDENCE.md)
 
-BPI-W2 仅是同代参考，不是 ARS2 官方驱动逐字节同源证明。
+官方配置和真机符号证明 ARS2 的 HWNAT 为 L2-only，软件 NAT 是正确基线。BPI-W2 仅是同代参考，不是 ARS2 官方驱动逐字节同源证明。
