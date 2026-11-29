@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 import json
 import os
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 
@@ -27,19 +29,37 @@ def main():
         if head != source["commit"]:
             raise SystemExit("existing iStoreOS HEAD differs from upstream.lock; use a fresh tree")
     else:
-        if destination.exists() and any(destination.iterdir()):
+        cache_only = destination.exists() and all(
+            path.name == "dl" for path in destination.iterdir()
+        )
+        if destination.exists() and not cache_only:
             raise SystemExit("destination exists but is not a git checkout")
         destination.parent.mkdir(parents=True, exist_ok=True)
-        run(
-            "git",
-            "clone",
-            "--filter=blob:none",
-            "--no-checkout",
-            "--branch",
-            source["branch"],
-            source["repository"],
-            str(destination),
-        )
+        if cache_only:
+            with tempfile.TemporaryDirectory(dir=destination.parent) as temporary:
+                checkout = Path(temporary) / "checkout"
+                run(
+                    "git",
+                    "clone",
+                    "--filter=blob:none",
+                    "--no-checkout",
+                    "--branch",
+                    source["branch"],
+                    source["repository"],
+                    str(checkout),
+                )
+                shutil.move(str(checkout / ".git"), str(destination / ".git"))
+        else:
+            run(
+                "git",
+                "clone",
+                "--filter=blob:none",
+                "--no-checkout",
+                "--branch",
+                source["branch"],
+                source["repository"],
+                str(destination),
+            )
         run("git", "-C", destination, "checkout", source["commit"])
 
     lines = [
