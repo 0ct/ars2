@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+import json
+import os
+import subprocess
+from pathlib import Path
+
+
+def run(*args, cwd=None):
+    subprocess.run(args, cwd=cwd, check=True)
+
+
+def main():
+    root = Path(__file__).resolve().parent.parent
+    lock = json.loads((root / "upstream.lock").read_text())
+    destination = Path(os.environ.get("ISTOREOS", root / ".build" / "istoreos"))
+    source = lock["source"]
+
+    if (destination / ".git").exists():
+        origin = subprocess.check_output(
+            ["git", "-C", destination, "remote", "get-url", "origin"], text=True
+        ).strip()
+        if origin != source["repository"]:
+            raise SystemExit("existing iStoreOS tree has a different origin")
+        head = subprocess.check_output(
+            ["git", "-C", destination, "rev-parse", "HEAD"], text=True
+        ).strip()
+        if head != source["commit"]:
+            raise SystemExit("existing iStoreOS HEAD differs from upstream.lock; use a fresh tree")
+    else:
+        if destination.exists() and any(destination.iterdir()):
+            raise SystemExit("destination exists but is not a git checkout")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        run(
+            "git",
+            "clone",
+            "--filter=blob:none",
+            "--no-checkout",
+            "--branch",
+            source["branch"],
+            source["repository"],
+            str(destination),
+        )
+        run("git", "-C", destination, "checkout", source["commit"])
+
+    lines = [
+        f"src-git {feed['name']} {feed['repository']}^{feed['commit']}\n"
+        for feed in lock["feeds"]
+    ]
+    (destination / "feeds.conf.default").write_text("".join(lines))
+    print(f"ARS2 upstream prepared at {destination} ({source['commit']})")
+
+
+if __name__ == "__main__":
+    main()

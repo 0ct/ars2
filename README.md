@@ -1,0 +1,85 @@
+# EasePi ARS2 · iStoreOS 25.12
+
+面向 **LinkEase EasePi ARS2（RTD1296）** 的专用 iStoreOS 25.12 移植。仓库只支持这一款设备，不是通用 OpenWrt 固件，也不支持从官方 21.02 页面直接首刷。
+
+## 功能状态
+
+- 四核 Cortex-A53，Linux 6.12.94，正常重启与看门狗复位。
+- 板载 `eth0` WAN 和 `eth1` LAN，支持 IPv4/IPv6、软件 NAT 和公共/运营商 DNS。
+- LuCI、iStore、QuickStart、ttyd、DiskMan 和 Docker/Compose。
+- SATA 原分区挂载、eMMC overlay 持久化、USB RTL8153B 维护网络。
+- ARS2 专用 sysupgrade，保留配置，逐段写入并回读校验。
+- 已验证升级中途断电后的 rescue 恢复。
+
+详细支持范围和性能见 [PROJECT.md](PROJECT.md)。
+
+## 获取固件
+
+正式固件发布于 [GitHub Releases](https://github.com/0ct/ars2/releases)。每个 Release 应包含：
+
+- `ars2-sysupgrade.bin`：设备升级包；
+- `manifest.json`：版本、大小、SHA-256 和内核 ABI；
+- `SHA256SUMS`：全部发布文件校验；
+- 与固件内核精确匹配的签名 kmod 仓库及公钥。
+
+只有页面明确列出的 stable Release 才会被设备端 OTA 接受。CI 生成的 prerelease 需要先经过真机验收，再晋升为 stable。
+
+## 从源码构建
+
+仓库通过 `upstream.lock` 固定 iStoreOS 主树和全部 feeds。构建不会把上游完整历史复制进本仓库。
+
+```sh
+make prepare
+make build
+```
+
+其他常用入口：
+
+```sh
+make verify                 # Python、ShellCheck、Shell 语法和 diff 检查
+make -C .build/istoreos ... # 已准备构建树中的 OpenWrt 目标
+```
+
+- 默认构建目录：`.build/istoreos/`。
+- macOS 使用 `scripts-mac/mac_setup.sh`；Linux 使用 `scripts/apply_ars2.sh`。
+- 只有显式设置 `ARS2_AUTHORIZED_KEYS` 才注入 SSH 公钥。
+- 不生成 ARS2 不使用的 initramfs 或通用 EFI 固件。
+
+## 升级与恢复
+
+在已经运行本移植的设备上，使用 LuCI **系统 → 备份与更新** 上传固件，默认保留设置。首页“固件更新”进入同一页面。
+
+平台只更新主 fw table、主 kernel、主 DTB 和 p1；不写 bootloader、rescue、gold、MBR、p2、p3 或 SATA。升级不是原子 A/B，操作前仍应备份配置并准备 TTL/rescue。
+
+完整格式、校验和恢复说明见 [UPGRADE.md](UPGRADE.md)。
+
+## CI 与签名
+
+构建只在 **Actions → Build ARS2 → Run workflow** 手动启动，不因 push、PR 或创建 tag 自动运行。可手动选择 main 或已有 tag；选择 `v*` tag 运行时会生成 prerelease。CI 先下载全部源码，再编译、校验和上传必要产物。
+
+仓库使用持久 secret `ARS2_APK_SIGNING_KEY` 签名 APK 索引。公钥固定在 `ref/ars2-apk-signing-public-key.pub`，CI 会比对 secret 派生公钥，防止签名身份错配。
+
+**APK 签名不等于 sysupgrade 强制签名。** 当前镜像信任仍依赖发布渠道、manifest 和哈希校验，边界见升级文档。
+
+## 安全说明
+
+当前用户选择 root 空密码，LuCI 会持续提示设置密码。WAN 管理输入保持 `REJECT`；LAN 默认可管理。不要将空密码设备直接暴露到不受信网络。
+
+## 文档
+
+| 文件 | 内容 |
+| --- | --- |
+| [PROJECT.md](PROJECT.md) | 技术规格、支持矩阵、产物哈希、性能和限制 |
+| [UPGRADE.md](UPGRADE.md) | sysupgrade 格式、写入顺序、故障与 rescue 恢复 |
+| [HARDWARE.md](HARDWARE.md) | 网口、存储、GPIO、性能和未实现硬件能力 |
+| [TECHNICAL-REFERENCE.md](TECHNICAL-REFERENCE.md) | 官方 21.02.3、install_a 反汇编和第一方参考 |
+| [scripts/README.md](scripts/README.md) | 构建、打包和上游同步工具 |
+
+## 源码组织
+
+- `rtd1296-ars2.dts`：ARS2 设备树主副本。
+- `port/`：厂商驱动主副本，修复必须回写对应目录。
+- `istoreos-tree/`：应用到上游的 ARS2 覆盖层，不是完整上游镜像。
+- `ref/`：参考文件、构建注入文件和公开签名公钥。
+- `scripts/`、`scripts-mac/`：当前构建与恢复工具。
+- `output/`、`backup/`：本地构建和恢复材料，不进入 Git。

@@ -1,0 +1,68 @@
+# ARS2 硬件支持与网络实现
+
+## 当前能力
+
+ARS2 的板载 WAN/LAN L2 数据面已移植并通过真机验证，软件路由和软件 NAT 可用。驱动或节点名中的 `hwnat` 是厂商网络栈名称，不代表 L3/L4 硬件转发已经生效。
+
+| 接口 | 默认角色 | 官方拓扑 |
+| --- | --- | --- |
+| `eth0` | WAN，DHCP | HWNAT MAC4，成员掩码 `0x10`，嵌入式 GPHY，PHYAD4，VLAN 8 |
+| `eth1` | LAN，加入 `br-lan` | HWNAT MAC5，成员掩码 `0x20`，外置 RTL8211F，PHYAD1，VLAN 9 |
+
+官方设备树包含 RGMII 和 PHY 两侧延迟配置。不能机械替换为 `rgmii-id`，否则可能在两侧重复增加延迟。
+
+## 驱动修复
+
+`port/hwnat/rtl_nic.c`：
+
+- `netdev_state_change()` 外部获取 RTNL，避免通知路径锁顺序问题。
+- close 使用非阻塞 `cancel_work()`，避免持有 RTNL 时 `flush_work()` 自死锁。
+- RTD1295 LAN 单播直接 TX；需要软件校验和的 `CHECKSUM_PARTIAL` 包先经过 `skb_checksum_help()`。
+- `get_link_ksettings` 报告速率、双工和协商状态；`ndo_open` 触发 linkwatch，避免已有链路停留 `UNKNOWN`。
+
+`port/gmac/r8169soc.c` 的 OCP helper 使用文件内 `static` 声明，消除 missing-prototype 警告；这不是功能开关。
+
+## 真机验证
+
+- WAN DHCP、默认网关、公网 IPv4/IPv6 正常。
+- LAN 客户端获得 `192.168.100.0/24` 地址，TCP 和 HTTP 正常。
+- 独立 netns 验证 LAN→WAN ping、HTTPS 和软件 NAT。
+- 未观察到持续增长的接口错误、RTNL WARN 或 kernel panic。
+- RPS 后 LAN 单流约 938 Mbit/s，真实 NAT 四流约 784–778 Mbit/s。
+- 5 分钟 NAT + Jellyfin + SATA 并发通过；SATA 直读约 365.5 MB/s。
+
+测试口径、CPU 核数和并发条件见 `PROJECT.md`。短时测试不等于长期稳定性证明。
+
+## GPIO、存储和外设
+
+| 功能 | 当前实现与边界 |
+| --- | --- |
+| 红/绿灯 | MISC GPIO 98/97，高有效；已验证 |
+| 风扇 | MISC GPIO 15，标准 `gpio-fan`；无真实温度来源，不启用自动温控 |
+| reset | MISC GPIO 100，低有效，`KEY_RESTART`；只记录事件 |
+| power | ISO GPIO 5，低有效，`KEY_POWER`；只记录事件 |
+| SATA | Realtek AHCI/PHY；ata1 6.0 Gbps，原分区只读识别后按需挂载 |
+| USB | 两个 DWC3/xHCI host，RTL8153B 维护网络可用 |
+| eMMC | HS200，p3 overlay 持久化 |
+
+按键默认不执行重启、关机、恢复出厂或写 flash。SATA 不使用未经确认的电源 GPIO。
+
+## 未实现能力
+
+- L3/L4 硬件 NAPT/offload 未启用。
+- 官方网口灯、SATA 活动灯和现代 LED trigger 的对应关系未完整建立。
+- 没有 RTD1296 CPU thermal zone；QuickStart 不显示伪造温度。
+- 官方 4 GiB 依赖厂商内存重映射机制，当前只暴露低 2 GiB。
+- CPU 调频、电压调节和厂商 TEE 电源管理未实现。
+- 双向 TCP/UDP、小包、复杂 VLAN、EEE 和长期压力仍需独立验证。
+
+任何硬件加速实验都必须保留可回退的软件 NAT 基线，并单独审计 conntrack、flow 和 RTNL 路径。
+
+## 参考
+
+- [ARS2 官方产品与使用文档](https://doc.linkease.com/zh/guide/easepi-ars2/)
+- [iStoreOS ARS2 官方固件与更新记录](https://fw.koolcenter.com/iStoreOS/ars2/)
+- [BPI-W2 同代时钟实现](https://github.com/BPI-SINOVOIP/BPI-W2-bsp/blob/rtk1296_ow/linux-rtk/drivers/soc/realtek/rtd129x/hw_nat/AsicDriver/rtd129x_clk.c)
+- [BPI-W2 同代 rtl_nic.c](https://github.com/BPI-SINOVOIP/BPI-W2-bsp/blob/rtk1296_ow/linux-rtk/drivers/soc/realtek/rtd129x/hw_nat/rtl_nic.c)
+
+BPI-W2 仅是同代参考，不是 ARS2 官方驱动逐字节同源证明。

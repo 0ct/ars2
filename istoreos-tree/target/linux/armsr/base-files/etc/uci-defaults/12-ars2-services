@@ -1,0 +1,23 @@
+#!/bin/sh
+
+. /lib/functions/system.sh
+
+[ "$(board_name)" = "linkease,ars2" ] || exit 0
+[ "$(uci -q get ars2.system.services_schema)" = 1 ] && exit 0
+
+[ -x /etc/init.d/quickstart ] && /etc/init.d/quickstart enable
+[ -x /etc/init.d/startdhns ] && /etc/init.d/startdhns disable
+[ -x /etc/init.d/tasks ] && /etc/init.d/tasks enable
+[ -x /etc/init.d/dockerd ] && /etc/init.d/dockerd disable
+
+if [ -e /etc/config/quickstart ]; then
+	uci -q set quickstart.main.disable_update_check='1'
+	uci -q commit quickstart
+fi
+
+touch /etc/config/ars2
+uci -q set ars2.system=ars2
+uci -q set ars2.system.services_schema=1
+uci -q commit ars2
+
+exit 0

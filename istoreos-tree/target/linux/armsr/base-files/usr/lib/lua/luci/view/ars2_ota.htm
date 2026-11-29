@@ -1,0 +1,56 @@
+<%+header%>
+
+<h2>ARS2 OTA</h2>
+<p>仅从人工验收后的 stable Release 下载。先下载并校验，再单独确认升级；失败时仍可使用手工上传和 rescue。</p>
+<p><a href="/cgi-bin/luci/admin/system/flash">打开备份与更新（手工上传）</a></p>
+
+<% if message ~= "" then %>
+<pre style="white-space:pre-wrap;max-height:24em;overflow:auto"><%= message %></pre>
+<% end %>
+
+<h3>1. 查询 stable Release</h3>
+<form method="post" action="/cgi-bin/luci/admin/system/ars2_ota">
+	<input type="hidden" name="token" value="<%=token%>" />
+	<input type="hidden" name="action" value="check" />
+	<input type="submit" value="检查更新" />
+</form>
+
+<% if #releases > 0 then %>
+<h3>2. 下载并校验</h3>
+<table class="table">
+	<tr><th>版本</th><th>发布时间</th><th>大小</th></tr>
+	<% for _, release in ipairs(releases) do %>
+	<tr><td><%= pcdata(release.tag) %></td><td><%= pcdata(release.published) %></td><td><%= release.size %></td></tr>
+	<% end %>
+</table>
+<form method="post" action="/cgi-bin/luci/admin/system/ars2_ota">
+	<input type="hidden" name="token" value="<%=token%>" />
+	<input type="hidden" name="action" value="download" />
+	<select name="tag">
+		<% for _, release in ipairs(releases) do %>
+		<option value="<%= pcdata(release.tag) %>"><%= pcdata(release.tag) %></option>
+		<% end %>
+	</select>
+	<label><input type="checkbox" name="confirm" value="yes" /> 确认下载所选版本并校验，不写 flash</label>
+	<input type="submit" value="下载并校验" />
+</form>
+<% end %>
+
+<h3>3. 确认升级</h3>
+<% if #verified == 0 then %>
+<p>尚无通过校验的镜像。</p>
+<% else %>
+<form method="post" action="/cgi-bin/luci/admin/system/ars2_ota">
+	<input type="hidden" name="token" value="<%=token%>" />
+	<input type="hidden" name="action" value="upgrade" />
+	<select name="tag">
+		<% for _, image in ipairs(verified) do %>
+		<option value="<%= pcdata(image.tag) %>"><%= pcdata(image.tag) %> (<%= pcdata(image.hash) %>)</option>
+		<% end %>
+	</select>
+	<label><input type="checkbox" name="confirm" value="yes" /> 再次确认写入固件并重启</label>
+	<input type="submit" value="开始升级" />
+</form>
+<% end %>
+
+<%+footer%>

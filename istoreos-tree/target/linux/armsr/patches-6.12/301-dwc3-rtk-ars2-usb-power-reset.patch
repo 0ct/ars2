@@ -1,0 +1,90 @@
+From: Kimi <kimi@local>
+Subject: [PATCH] dwc3-rtk: power up and reset ARS2/RTD1296 USB (vendor sequence)
+
+Mainline rtk dwc3 glue only toggles l4_icg and releases one reset bit. RTD1296
+also needs the ISO power gate, SRAM power and the clk_en_usb gate, plus the
+vendor reset release order (assert all, release u2/u3 phy, pulse clk_en_usb,
+release u3mdio, then usb, then enable clk_en_usb) before the dwc3 core is
+visible. The PHY isolation bits (usb_phy_ctrl BIT0/1, utmi_reset BIT0) are
+only set by the vendor in the power-off path and must not be written here.
+
+Combines the former 301, 302, 305 and 306 without the diagnostic prints.
+
+--- a/drivers/usb/dwc3/dwc3-rtk.c
++++ b/drivers/usb/dwc3/dwc3-rtk.c
+@@ -6,6 +6,7 @@
+  *
+  */
+ 
++#include <linux/delay.h>
+ #include <linux/cleanup.h>
+ #include <linux/module.h>
+ #include <linux/kernel.h>
+@@ -204,6 +205,67 @@
+ 		{ .family = "Realtek Hercules", }, { /* empty */ } };
+ 	const struct soc_device_attribute rtk_soc_thor[] = {
+ 		{ .family = "Realtek Thor", }, { /* empty */ } };
++
++	/* ARS2/RTD1296 USB 上电序列（移植自厂商 rtk_usb.c 的 iso_power_ctrl + l4icg）：
++	 * 主线驱动原本只写 l4_icg，缺少电源门控/SRAM/PHY 上电，导致 dwc3 核不上电。 */
++	{
++		void __iomem *usb_ctrl = ioremap(0x98007fb0, 4);
++		void __iomem *clken = ioremap(0x9800000c, 4);
++		void __iomem *sram_pwr = ioremap(0x98007f80, 4);
++
++		if (usb_ctrl) {	/* 电源门控开：置 BIT0/4/6；关隔离：清 BIT8/9 */
++			writel((BIT(0) | BIT(4) | BIT(6)) | readl(usb_ctrl), usb_ctrl);
++			writel(~(BIT(8) | BIT(9)) & readl(usb_ctrl), usb_ctrl);
++			iounmap(usb_ctrl);
++		}
++		if (sram_pwr) {	/* port0-2 SRAM 上电 */
++			writel(0x00000f00, sram_pwr);
++			iounmap(sram_pwr);
++		}
++		if (clken) {	/* clk_en_usb：厂商 clk_enable@9800000c bit4 */
++			writel(BIT(4) | readl(clken), clken);
++			iounmap(clken);
++		}
++	}
++
++	/* 厂商 rtk-usb-manager __usb_init_clock_reset 顺序，仅首个 glue 实例执行一次：
++	 * 全部 assert -> deassert phy(+apply) -> 300us -> clk_en_usb 脉冲 -> deassert mdio
++	 * -> deassert usb -> 开 clk_en_usb。位表：
++	 * SW_RST1(0x98000000) u3phy0=2 u3mdio0=4 usb=6 u2phy0/1=8/9；
++	 * SW_RST2(0x98000004) u2phy3/2=2/3 u3phy1=4 u3mdio1=5。仅读改写 USB 位。 */
++	{
++		static bool rst_done;
++		void __iomem *rst = rst_done ? NULL : ioremap(0x98000000, 8);
++		void __iomem *clk = rst ? ioremap(0x9800000c, 4) : NULL;
++
++		if (rst && clk) {
++			u32 m1_phy = BIT(2) | BIT(8) | BIT(9);
++			u32 m1_mdio = BIT(4);
++			u32 m1_usb = BIT(6);
++			u32 m2_phy = BIT(2) | BIT(3) | BIT(4);
++			u32 m2_mdio = BIT(5);
++			u32 all1 = m1_phy | m1_mdio | m1_usb;
++			u32 all2 = m2_phy | m2_mdio;
++
++			writel(readl(rst) & ~all1, rst);
++			writel(readl(rst + 4) & ~all2, rst + 4);
++			wmb();
++			writel(readl(rst) | m1_phy, rst);
++			writel(readl(rst + 4) | m2_phy, rst + 4);
++			udelay(300);
++			writel(readl(clk) | BIT(4), clk);
++			writel(readl(clk) & ~BIT(4), clk);
++			writel(readl(rst) | m1_mdio, rst);
++			writel(readl(rst + 4) | m2_mdio, rst + 4);
++			writel(readl(rst) | m1_usb, rst);
++			writel(readl(clk) | BIT(4), clk);
++			rst_done = true;
++		}
++		if (clk)
++			iounmap(clk);
++		if (rst)
++			iounmap(rst);
++	}
+ 
+ 	if (soc_device_match(rtk_soc_kylin_a00)) {
+ 		reg = rtk->regs + WRAP_CTR_REG;

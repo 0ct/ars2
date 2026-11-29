@@ -1,0 +1,29 @@
+#!/bin/sh
+set -eu
+
+ROOT=${ARS2_ROOT:-/}
+file=$ROOT/etc/apk/repositories.d/distfeeds.list
+custom=$ROOT/etc/apk/repositories.d/ars2-kmods.list
+[ -f "$file" ] || exit 0
+kmod_pattern='https?://[^ ]+/releases/[^/]+/targets/[^ ]+/kmods/[^/]+/packages\.adb'
+target_pattern='https?://[^ ]+/releases/[^/]+/targets/[^ ]+/packages/packages\.adb'
+replace_target=0
+if [ -s "$custom" ]; then
+	active=$(sed -E '/^[[:space:]]*(#|$)/d' "$custom")
+	[ "$(printf '%s\n' "$active" | wc -l)" -eq 1 ]
+	printf '%s\n' "$active" | grep -Eq '^https?://[^ ]+/packages\.adb$'
+	replace_target=1
+fi
+
+dir=${file%/*}
+tmp=$dir/.distfeeds.ars2.$$
+if [ "$replace_target" = 1 ]; then
+	grep -Eq "$kmod_pattern|$target_pattern" "$file" || exit 0
+	sed -E -e "\#${kmod_pattern}#d" -e "\#${target_pattern}#d" "$file" > "$tmp"
+else
+	grep -Eq "$kmod_pattern" "$file" || exit 0
+	sed -E "\#${kmod_pattern}#d" "$file" > "$tmp"
+fi
+chmod 644 "$tmp"
+mv "$tmp" "$file"
+printf 'ars2-apk-repositories: removed unavailable or superseded generated sources\n' >&2

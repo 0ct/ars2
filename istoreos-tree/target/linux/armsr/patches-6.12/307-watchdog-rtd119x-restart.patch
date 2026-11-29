@@ -1,0 +1,88 @@
+From: Kimi <kimi@local>
+Subject: [PATCH] watchdog: rtd119x: add restart handler (ARS2/RTD1296)
+
+PSCI restart does not reset this SoC; the main system halts with
+"Reboot failed". Add a restart op mirroring the vendor rtk_wdt_restart
+(unlock, clear, short timeout, enable with 0x800000ff) at priority 192
+so it runs before PSCI. Add temporary diagnostics to verify registration
+and whether the callback is entered.
+
+--- a/drivers/watchdog/rtd119x_wdt.c
++++ b/drivers/watchdog/rtd119x_wdt.c
+@@ -11,6 +11,7 @@
+ #include <linux/io.h>
+ #include <linux/of.h>
+ #include <linux/of_address.h>
++#include <linux/delay.h>
+ #include <linux/platform_device.h>
+ #include <linux/watchdog.h>
+ 
+@@ -76,12 +77,37 @@
+ 	return 0;
+ }
+ 
++/* ARS2/RTD1296: PSCI restart does not reset this SoC. Mirror the vendor
++ * rtk_wdt_restart(): unlock, clear, program a short timeout, enable the
++ * watchdog (0x800000FF = enable + NMI), then wait for the reset. */
++static int rtd119x_wdt_restart(struct watchdog_device *wdev,
++			       unsigned long action, void *data)
++{
++	struct rtd119x_watchdog_device *wd = watchdog_get_drvdata(wdev);
++	u32 rate = clk_get_rate(wd->clk);
++
++	pr_emerg("rtd119x-wdt: restart entered\n");
++	writel(RTD119X_TCWCR_WDEN_DISABLED, wd->base + RTD119X_TCWCR);
++	writel(RTD119X_TCWTR_WDCLR, wd->base + RTD119X_TCWTR);
++	writel(rate / 10, wd->base + RTD119X_TCWOV);
++	writel(0x800000ff, wd->base + RTD119X_TCWCR);
++	pr_emerg("rtd119x-wdt: rate=%u TCWCR=%#x TCWOV=%#x\n",
++		 rate, readl(wd->base + RTD119X_TCWCR),
++		 readl(wd->base + RTD119X_TCWOV));
++
++	mdelay(500);
++	pr_emerg("rtd119x-wdt: reset did not occur after 500 ms\n");
++
++	return 0;
++}
++
+ static const struct watchdog_ops rtd119x_wdt_ops = {
+ 	.owner = THIS_MODULE,
+ 	.start		= rtd119x_wdt_start,
+ 	.stop		= rtd119x_wdt_stop,
+ 	.ping		= rtd119x_wdt_ping,
+ 	.set_timeout	= rtd119x_wdt_set_timeout,
++	.restart	= rtd119x_wdt_restart,
+ };
+ 
+ static const struct watchdog_info rtd119x_wdt_info = {
+@@ -98,6 +124,7 @@
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct rtd119x_watchdog_device *data;
++	int ret;
+ 
+ 	data = devm_kzalloc(dev, sizeof(*data), GFP_KERNEL);
+ 	if (!data)
+@@ -119,6 +146,7 @@
+ 	data->wdt_dev.parent = dev;
+ 
+ 	watchdog_stop_on_reboot(&data->wdt_dev);
++	watchdog_set_restart_priority(&data->wdt_dev, 192);
+ 	watchdog_set_drvdata(&data->wdt_dev, data);
+ 	platform_set_drvdata(pdev, data);
+ 
+@@ -126,7 +154,13 @@
+ 	rtd119x_wdt_set_timeout(&data->wdt_dev, data->wdt_dev.timeout);
+ 	rtd119x_wdt_stop(&data->wdt_dev);
+ 
+-	return devm_watchdog_register_device(dev, &data->wdt_dev);
++	ret = devm_watchdog_register_device(dev, &data->wdt_dev);
++	if (ret)
++		return ret;
++
++	dev_info(dev, "watchdog restart handler registered, priority=192\n");
++
++	return 0;
+ }
+ 
+ static struct platform_driver rtd119x_wdt_driver = {

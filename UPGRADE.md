@@ -1,0 +1,103 @@
+# ARS2 升级、校验与恢复
+
+## 适用范围
+
+本格式只适用于已经运行 ARS2 专用 25.12 移植的设备。不能从官方 21.02 页面首刷，也不能用于其他 `armsr` 设备。
+
+正常使用 LuCI **系统 → 备份与更新**，默认保留设置。平台不支持 `-n`：p3 overlay 本来就会被保留，不能把“不清空 p3”误当成标准的不保留配置模式。
+
+## 镜像格式
+
+sysupgrade 是带 fwtool metadata 的未压缩 tar：
+
+```text
+sysupgrade-ars2/
+├── CONTROL
+├── kernel
+├── dtb
+├── root
+└── manifest.json
+[fwtool metadata/trailer]
+```
+
+- `CONTROL` 必须为 `BOARD=ars2`。
+- kernel 是修复头部并按要求对齐的 ARM64 Image。
+- DTB 保存原始内容，写入时补零到 512 字节边界。
+- root 是恰好 134,209,536 字节的 SquashFS 镜像。
+- manifest 记录布局、绝对偏移、长度和 payload SHA-256。
+- metadata 包含 supported devices、target、兼容版本和 `ars2_layout=1`。
+
+打包由 `$ISTOREOS/scripts/ars2-sysupgrade-tar.py` 和设备定义 `$ISTOREOS/target/linux/armsr/image/Makefile` 完成。构建期拒绝错误容量、越界和布局重叠。
+
+## 固定 eMMC 布局
+
+| 对象 | 目标 | 当前长度 |
+| --- | --- | ---: |
+| 主 fw table | sector 12544，字节 `0x620000` | 512 B |
+| 主 kernel | sector 69632，字节 `0x2200000` | 21,672,448 B，42329 扇区 |
+| 主 DTB | sector 13185，字节 `0x670200` | 当前 20 扇区 |
+| p1 | `/dev/mmcblk0p1`，start sector 262144 | 134,209,536 B，262128 扇区 |
+
+32 MiB kernel 和 16 KiB DTB 是软件保守上限，不代表已测得硬件分区容量。打包器另要求 kernel 不越过 `0x6000000`，且 DTB 与 kernel 不重叠。
+
+fw table 校验和是 `bytes[12:496]` 的逐字节累加和，存放于 offset 8 的 little-endian u32。表结构变化时必须同步校验逻辑；当前守卫遇到未知结构会失败。
+
+## 校验内容
+
+页面检查和写盘前都会重新预检，不信任早先的 `/tmp` 状态：
+
+1. board、target、metadata、布局、CONTROL 和精确 tar 成员；
+2. MBR、p1 容量、启动盘和 overlay 关系；
+3. payload 大小、SHA-256、SquashFS/DTB magic 和 ARM64 kernel 头；
+4. 当前 fw table 的签名、版本、结构、checksum、条目和固定偏移；
+5. 新 kernel/DTB/root 边界和 `/tmp` 可用空间。
+
+硬校验失败返回 74，不能依赖页面 Force 绕过。tar 只按精确成员名提取，不执行镜像内脚本。
+
+## 写入与故障语义
+
+```text
+全部预检完成
+→ 旧主表失效并回读
+→ p1 → sync/回读
+→ DTB → sync/回读
+→ kernel → sync/回读
+→ 新主表 → sync/回读
+→ 最终 sync
+```
+
+致命错误不会继续进入自动重启。系统只有一套主 kernel 和 p1，没有原子 A/B；先失效旧表可避免启动半新 rootfs，但中途断电可能需要人工 rescue。
+
+## 页面实现
+
+ARS2 使用独立 `flash_ars2.js`，避免浏览器继续读取旧缓存。完整校验需要约 24–33 秒，因此页面 RPC 超时单独设为 120 秒，并且只运行一次完整 `sysupgrade --test`，不再串行执行两遍。
+
+正常镜像会进入包含大小、SHA-256 和“保留设置”的确认页。无效文件会显示错误并禁用“继续”。取消会删除上传文件。
+
+## 断电恢复验证
+
+已在 p1 写入阶段实际断电：
+
+- 串口确认旧主表已失效，p1 尚未完成回读。
+- rescue 中主表与合法表只差主动递增的校验和字节。
+- kernel、DTB 和 p1 内容均匹配 integrated，因此只恢复 512 字节合法主表。
+- 上电后四核、双网口、overlay、SATA、341 个包和 Jellyfin 全部恢复。
+
+这证明该场景的恢复路径有效，不证明所有断电时点都无需人工处理。
+
+## rescue 守卫
+
+当前基线使用 `scripts-mac/flash_integrated.sh`；回滚使用 `flash_rollback-quad-final.sh`。脚本由 `gen_flash_combined.py` 绑定固件、布局和哈希生成，不能手改旧哈希绕过检查。
+
+- 合法旧表：要求 p1 为脚本已知状态。
+- 已知的本基线失效表：允许完整重建 p1，包括部分写入状态。
+- 未知主表：拒绝写入。
+- 不写 bootloader、rescue、gold、MBR、p2、p3 或 SATA。
+
+旧 `flash_stable.sh` 和早期 WSL 写盘脚本不属于当前恢复路径。
+
+## 信任边界
+
+manifest、sidecar SHA-256 和页面校验能发现损坏及布局不一致，但不是强制数字签名。设备当前有 `usign`，没有 `ucert`，未启用 `REQUIRE_IMAGE_SIGNATURE`。APK 的 EC 签名与 OpenWrt usign/ucert 固件签名是两套机制，不能相互替代。
+
+在完整信任链实现前，应只从受信 Release 获取固件，并核对发布页哈希。

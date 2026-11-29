@@ -1,0 +1,69 @@
+Subject: [PATCH] arm64: support Realtek RTK spin-table boot protocol
+
+RTD129x bootcode polls an MMIO register rather than a cached 64-bit
+spin-table slot. Keep the generic spin-table implementation unchanged and
+add the vendor-compatible operations using a device mapping and a 32-bit
+write. CPU hotplug and the vendor TEE power-management stack are not part
+of this initial-boot protocol.
+--- a/arch/arm64/kernel/cpu_ops.c
++++ b/arch/arm64/kernel/cpu_ops.c
+@@ -15,6 +15,7 @@
+ #include <asm/smp_plat.h>
+ 
+ extern const struct cpu_operations smp_spin_table_ops;
++extern const struct cpu_operations rtk_smp_spin_table_ops;
+ #ifdef CONFIG_ARM64_ACPI_PARKING_PROTOCOL
+ extern const struct cpu_operations acpi_parking_protocol_ops;
+ #endif
+@@ -24,6 +25,7 @@ static const struct cpu_operations *cpu_ops[NR_CPUS] __ro_after_init;
+ 
+ static const struct cpu_operations *const dt_supported_cpu_ops[] __initconst = {
+ 	&smp_spin_table_ops,
++	&rtk_smp_spin_table_ops,
+ 	&cpu_psci_ops,
+ 	NULL,
+ };
+--- a/arch/arm64/kernel/smp_spin_table.c
++++ b/arch/arm64/kernel/smp_spin_table.c
+@@ -104,6 +104,30 @@ static int smp_spin_table_cpu_prepare(unsigned int cpu)
+ 	return 0;
+ }
+ 
++static int rtk_smp_spin_table_cpu_prepare(unsigned int cpu)
++{
++	__le32 __iomem *release_addr;
++
++	if (!cpu_release_addr[cpu])
++		return -ENODEV;
++
++	release_addr = ioremap(cpu_release_addr[cpu],
++			       sizeof(*release_addr));
++	if (!release_addr)
++		return -ENOMEM;
++
++	/* RTD129x bootcode reads a 32-bit entry address from this MMIO slot. */
++	writel_relaxed(__pa_symbol(secondary_holding_pen), release_addr);
++	dcache_clean_inval_poc((__force unsigned long)release_addr,
++			       (__force unsigned long)release_addr +
++			       sizeof(*release_addr));
++	sev();
++
++	iounmap(release_addr);
++
++	return 0;
++}
++
+ static int smp_spin_table_cpu_boot(unsigned int cpu)
+ {
+ 	/*
+@@ -125,3 +148,10 @@ const struct cpu_operations smp_spin_table_ops = {
+ 	.cpu_prepare	= smp_spin_table_cpu_prepare,
+ 	.cpu_boot	= smp_spin_table_cpu_boot,
+ };
++
++const struct cpu_operations rtk_smp_spin_table_ops = {
++	.name		= "rtk-spin-table",
++	.cpu_init	= smp_spin_table_cpu_init,
++	.cpu_prepare	= rtk_smp_spin_table_cpu_prepare,
++	.cpu_boot	= smp_spin_table_cpu_boot,
++};

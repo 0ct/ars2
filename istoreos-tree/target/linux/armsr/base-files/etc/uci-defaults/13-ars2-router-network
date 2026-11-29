@@ -1,0 +1,281 @@
+#!/bin/sh
+
+. /lib/functions/system.sh
+
+[ "$(board_name)" = "linkease,ars2" ] || exit 0
+[ "$(uci -q get ars2.system.network_schema)" = 3 ] && exit 0
+
+hwnat_up() {
+	local n drv
+
+	for n in eth0 eth1; do
+		drv="$(readlink "/sys/class/net/$n/device/driver" 2>/dev/null)"
+		[ "${drv##*/}" = "rtd1295-hwnat" ] || return 1
+	done
+
+	return 0
+}
+
+mgmt_dev() {
+	local p n drv
+
+	for p in /sys/class/net/eth[0-9]*; do
+		[ -e "$p" ] || continue
+		n="${p##*/}"
+		drv="$(readlink "$p/device/driver" 2>/dev/null)"
+		[ "${drv##*/}" = "rtd1295-hwnat" ] && continue
+		echo "$n"
+		return 0
+	done
+
+	return 1
+}
+
+del_sections() {
+	local i=0
+
+	while uci -q get "$1.@$2[$i]" >/dev/null; do
+		if [ "$(uci -q get "$1.@$2[$i].$3")" = "$4" ]; then
+			uci -q delete "$1.@$2[$i]"
+		else
+			i=$((i + 1))
+		fi
+	done
+}
+
+zone_idx() {
+	local i=0
+
+	while uci -q get "firewall.@zone[$i]" >/dev/null; do
+		if [ "$(uci -q get "firewall.@zone[$i].name")" = "$1" ]; then
+			echo "$i"
+			return 0
+		fi
+		i=$((i + 1))
+	done
+
+	return 1
+}
+
+zone_ref() {
+	local i
+
+	if i="$(zone_idx "$1")"; then
+		echo "firewall.@zone[$i]"
+	else
+		uci -q set "firewall.ars2_$1=zone"
+		uci -q set "firewall.ars2_$1.name=$1"
+		echo "firewall.ars2_$1"
+	fi
+}
+
+zones_drop_net() {
+	local i=0
+
+	while uci -q get "firewall.@zone[$i]" >/dev/null; do
+		uci -q del_list "firewall.@zone[$i].network=$1"
+		i=$((i + 1))
+	done
+}
+
+forward_exists() {
+	local i=0
+
+	while uci -q get "firewall.@forwarding[$i]" >/dev/null; do
+		if [ "$(uci -q get "firewall.@forwarding[$i].src")" = "$1" ] &&
+		   [ "$(uci -q get "firewall.@forwarding[$i].dest")" = "$2" ]; then
+			return 0
+		fi
+		i=$((i + 1))
+	done
+
+	return 1
+}
+
+set_default() {
+	uci -q get "$1" >/dev/null || uci -q set "$1=$2"
+}
+
+net_reset() {
+	local s
+
+	for s in wan wan6 lan lan6 mgmt mgmt6 dheth0; do
+		uci -q delete "network.$s"
+	done
+	del_sections network device name br-lan
+}
+
+net_router() {
+	net_reset
+	uci -q batch <<-EOF
+		add network device
+		set network.@device[-1].name='br-lan'
+		set network.@device[-1].type='bridge'
+		add_list network.@device[-1].ports='eth1'
+		set network.wan=interface
+		set network.wan.device='eth0'
+		set network.wan.proto='dhcp'
+		set network.wan.auto='1'
+		set network.wan.peerdns='1'
+		add_list network.wan.dns='223.5.5.5'
+		add_list network.wan.dns='119.29.29.29'
+		set network.lan=interface
+		set network.lan.device='br-lan'
+		set network.lan.proto='static'
+		set network.lan.auto='1'
+		set network.lan.ip6assign='60'
+		add_list network.lan.ipaddr='192.168.100.1/24'
+	EOF
+	if [ -n "$mgmt_if" ]; then
+		uci -q batch <<-EOF
+			set network.mgmt=interface
+			set network.mgmt.device='$mgmt_if'
+			set network.mgmt.proto='dhcp'
+			set network.mgmt.auto='0'
+			set network.mgmt.defaultroute='0'
+			set network.mgmt.peerdns='0'
+			set network.mgmt.metric='900'
+		EOF
+	fi
+	if [ -e /proc/sys/net/ipv6 ]; then
+		uci -q batch <<-EOF
+			set network.wan6=interface
+			set network.wan6.device='eth0'
+			set network.wan6.proto='dhcpv6'
+			set network.wan6.auto='1'
+			set network.wan6.peerdns='1'
+			add_list network.wan6.dns='2400:3200::1'
+			add_list network.wan6.dns='2402:4e00::'
+		EOF
+	fi
+}
+
+net_mgmt_only() {
+	net_reset
+	uci -q batch <<-EOF
+		set network.mgmt=interface
+		set network.mgmt.device='$mgmt_if'
+		set network.mgmt.proto='dhcp'
+	EOF
+}
+
+dhcp_setup() {
+	[ -e /etc/config/dhcp ] || return 0
+
+	uci -q delete dhcp.dheth0
+	uci -q batch <<-EOF
+		set dhcp.@dnsmasq[0].filter_aaaa='0'
+		set dhcp.lan=dhcp
+		set dhcp.lan.interface='lan'
+		set dhcp.wan=dhcp
+		set dhcp.wan.interface='wan'
+		set dhcp.wan.ignore='1'
+	EOF
+	if [ -n "$mgmt_if" ]; then
+		uci -q batch <<-EOF
+			set dhcp.mgmt=dhcp
+			set dhcp.mgmt.interface='mgmt'
+			set dhcp.mgmt.ignore='1'
+		EOF
+	else
+		uci -q delete dhcp.mgmt
+	fi
+
+	if [ "$1" = router ]; then
+		uci -q delete dhcp.lan.ignore
+		uci -q set dhcp.lan.dhcpv4='server'
+		uci -q set dhcp.lan.dhcpv6='server'
+		uci -q set dhcp.lan.ra='server'
+		uci -q set dhcp.lan.ndp='relay'
+		set_default dhcp.lan.start 100
+		set_default dhcp.lan.limit 150
+		set_default dhcp.lan.leasetime 12h
+	else
+		uci -q set dhcp.lan.ignore='1'
+		uci -q set dhcp.lan.dhcpv6='disabled'
+		uci -q set dhcp.lan.ra='disabled'
+		uci -q set dhcp.lan.ndp='disabled'
+	fi
+}
+
+fw_setup() {
+	local z
+
+	[ -e /etc/config/firewall ] || return 0
+
+	uci -q delete firewall.docker_nat
+	del_sections firewall zone name mgmt
+	del_sections firewall forwarding src mgmt
+	del_sections firewall forwarding dest mgmt
+	zones_drop_net mgmt
+	zones_drop_net dheth0
+	uci -q delete firewall.ars2_mgmt
+	if [ -n "$mgmt_if" ]; then
+		uci -q batch <<-EOF
+			set firewall.ars2_mgmt=zone
+			set firewall.ars2_mgmt.name='mgmt'
+			add_list firewall.ars2_mgmt.network='mgmt'
+			set firewall.ars2_mgmt.input='ACCEPT'
+			set firewall.ars2_mgmt.output='ACCEPT'
+			set firewall.ars2_mgmt.forward='REJECT'
+			set firewall.ars2_mgmt.masq='0'
+		EOF
+	fi
+
+	[ "$1" = router ] || return 0
+
+	z="$(zone_ref lan)"
+	uci -q batch <<-EOF
+		set $z.input='ACCEPT'
+		set $z.output='ACCEPT'
+		set $z.forward='ACCEPT'
+		del_list $z.network='lan'
+		add_list $z.network='lan'
+	EOF
+
+	z="$(zone_ref wan)"
+	uci -q batch <<-EOF
+		set $z.input='REJECT'
+		set $z.output='ACCEPT'
+		set $z.forward='DROP'
+		set $z.masq='1'
+		set $z.mtu_fix='1'
+		del_list $z.network='wan'
+		add_list $z.network='wan'
+		del_list $z.network='wan6'
+		add_list $z.network='wan6'
+	EOF
+
+	if ! forward_exists lan wan; then
+		uci -q batch <<-EOF
+			set firewall.ars2_lan_wan=forwarding
+			set firewall.ars2_lan_wan.src='lan'
+			set firewall.ars2_lan_wan.dest='wan'
+		EOF
+	fi
+}
+
+mgmt_if="$(mgmt_dev)"
+
+if hwnat_up; then
+	mode=router
+	net_router
+else
+	[ -n "$mgmt_if" ] || exit 0
+	mode=mgmt
+	net_mgmt_only
+fi
+
+dhcp_setup "$mode"
+fw_setup "$mode"
+
+uci commit network
+[ -e /etc/config/dhcp ] && uci commit dhcp
+[ -e /etc/config/firewall ] && uci commit firewall
+
+touch /etc/config/ars2
+uci -q set ars2.system=ars2
+uci -q set ars2.system.network_schema=3
+uci -q commit ars2
+
+exit 0

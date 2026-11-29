@@ -1,0 +1,134 @@
+name: Build ARS2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ars2-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
+      CCACHE_MAXSIZE: 2G
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential ca-certificates ccache clang cmake curl file flex gawk gettext git libelf-dev libncurses-dev libssl-dev ninja-build perl pkg-config python3 python3-dev rsync shellcheck swig unzip wget zlib1g-dev
+
+      - name: Restore downloads and compiler cache
+        uses: actions/cache@v5
+        with:
+          path: |
+            .build/istoreos/dl
+            .cache/ccache
+            .cache/go
+          key: ars2-${{ hashFiles('upstream.lock', 'istoreos-tree/config.fragment', 'Makefile') }}
+          restore-keys: |
+            ars2-
+
+      - name: Static verification
+        run: make verify
+
+      - name: Prepare ARS2 source tree
+        run: make prepare
+
+      - name: Prepare persistent package signing key for tagged builds
+        env:
+          ARS2_APK_SIGNING_KEY: ${{ secrets.ARS2_APK_SIGNING_KEY }}
+        run: |
+          if [ -n "$ARS2_APK_SIGNING_KEY" ]; then
+            mkdir -p .build/istoreos
+            printf '%s\n' "$ARS2_APK_SIGNING_KEY" > .build/istoreos/private-key.pem
+            chmod 600 .build/istoreos/private-key.pem
+            openssl ec -in .build/istoreos/private-key.pem -pubout -out .build/istoreos/public-key.pem
+            cmp ref/ars2-apk-signing-public-key.pub .build/istoreos/public-key.pem
+          elif [ "${GITHUB_REF_TYPE}" = tag ]; then
+            echo 'Tagged releases require the ARS2_APK_SIGNING_KEY secret.' >&2
+            exit 1
+          fi
+
+      - name: Download all sources
+        run: time make -C .build/istoreos -j"$(nproc)" download
+
+      - name: Build ARS2
+        run: time make -C .build/istoreos -j"$(nproc)" V=s
+
+      - name: Validate generated sysupgrade
+        run: |
+          mkdir -p output
+          python3 scripts-mac/make_rescue_pack.py ci .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.bin ref/ars2-fwtable-base.bin 408b95169a562b41bae850650287f5844580f5ad9b4b5dcfd0f9cd7c06d07481
+          python3 scripts/package_kmod_repo.py --packages-dir .build/istoreos/bin/targets/armsr/armv8/packages --apk .build/istoreos/staging_dir/host/bin/apk --keys-dir .build/istoreos --output output/ars2-kmods
+          cp .build/istoreos/public-key.pem output/ars2-kmods/ars2-signing-public-key.pem
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: ars2-ci-${{ github.run_id }}
+          path: |
+            .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.bin
+            output/ars2-p1-ci.pad.img
+            output/ars2-fwtable-ci.bin
+            output/ars2-kmods/**
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Download validated build
+        uses: actions/download-artifact@v6
+        with:
+          name: ars2-ci-${{ github.run_id }}
+          path: release
+
+      - name: Assemble prerelease assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          cp release/.build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.bin dist/ars2-sysupgrade.bin
+          cp -R release/output/ars2-kmods/. dist/
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          dist = Path('dist')
+          lock = json.loads(Path('upstream.lock').read_text())
+          kmod = json.loads((dist / 'ars2-kmod-manifest.json').read_text())
+          image = dist / 'ars2-sysupgrade.bin'
+          manifest = {
+              'schema': 1,
+              'tag': __import__('os').environ['GITHUB_REF_NAME'],
+              'run_id': int(__import__('os').environ['GITHUB_RUN_ID']),
+              'source_commit': lock['source']['commit'],
+              'sysupgrade': image.name,
+              'sysupgrade_size': image.stat().st_size,
+              'sysupgrade_sha256': hashlib.sha256(image.read_bytes()).hexdigest(),
+              'kernel_vermagic': kmod['kernel_vermagic'],
+          }
+          (dist / 'manifest.json').write_text(json.dumps(manifest, sort_keys=True, indent=2) + '\n')
+          files = sorted(path for path in dist.iterdir() if path.is_file() and path.name != 'SHA256SUMS')
+          sums = ''.join(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n" for path in files)
+          (dist / 'SHA256SUMS').write_text(sums)
+          PY
+          gh release create "$GITHUB_REF_NAME" --prerelease --title "ARS2 $GITHUB_REF_NAME" --generate-notes dist/*

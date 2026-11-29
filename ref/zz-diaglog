@@ -1,0 +1,13 @@
+#!/bin/sh /etc/rc.common
+# 诊断脚本：启动后把 dmesg 写入 eMMC 空闲区（0x5000000），供 rescue 回读
+# 0x5000000 = 块 102400；位于内核区(~68.6MB 结束)之后、part 区(128MB)之前
+START=99
+
+boot() {
+	( sleep 25
+	  dmesg > /tmp/dmesg.txt 2>&1
+	  echo "=== DIAG-MARKER boot done ===" >> /tmp/dmesg.txt
+	  dd if=/tmp/dmesg.txt of=/dev/mmcblk0 bs=512 seek=102400 conv=fsync 2>/dev/null
+	  sync
+	) &
+}

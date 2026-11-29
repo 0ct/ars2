@@ -1,0 +1,3 @@
+config settings 'config'
+	option repository '0ct/ars2'
+	option channel 'stable'

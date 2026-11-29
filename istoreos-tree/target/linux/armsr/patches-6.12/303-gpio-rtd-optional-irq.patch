@@ -1,0 +1,117 @@
+From: Kimi <kimi@local>
+Subject: [PATCH] gpio-rtd: support ARS2 GPIO without vendor IRQ/pinctrl
+
+RTD129x GPIO interrupts route through the vendor mux_intc which has no
+mainline driver, so the ARS2 dts provides no interrupts property. Make
+the IRQs optional and register a plain GPIO controller when absent.
+
+The ARS2 front-panel LEDs also need the MISC/ISO GPIO clocks enabled and
+the GPIO97/98 CR mux/pad fields cleared. Match the official 21.02.3
+register state with read-modify-write operations restricted to this board.
+
+--- a/drivers/gpio/gpio-rtd.c
++++ b/drivers/gpio/gpio-rtd.c
+@@ -8,11 +8,13 @@
+ #include <linux/bitops.h>
+ #include <linux/cleanup.h>
+ #include <linux/gpio/driver.h>
++#include <linux/io.h>
+ #include <linux/interrupt.h>
+ #include <linux/irqchip.h>
+ #include <linux/irqchip/chained_irq.h>
+ #include <linux/irqdomain.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/property.h>
+ #include <linux/spinlock.h>
+@@ -519,7 +521,29 @@
+ 	.irq_set_type = rtd_gpio_irq_set_type,
+ 	.flags = IRQCHIP_IMMUTABLE,
+ };
++
++static void rtd_ars2_misc_gpio_init(struct device *dev)
++{
++	void __iomem *crt, *cr;
++
++	if (!of_machine_is_compatible("linkease,ars2") ||
++	    !of_device_is_compatible(dev->of_node, "realtek,rtd1295-misc-gpio"))
++		return;
++
++	crt = devm_ioremap(dev, 0x98000000, 0x1000);
++	cr = devm_ioremap(dev, 0x98012000, 0x1000);
++	if (IS_ERR(crt) || IS_ERR(cr)) {
++		dev_warn(dev, "failed to map ARS2 GPIO clock/pinmux registers\n");
++		return;
++	}
+ 
++	writel(readl(crt + 0x0c) | 0x00000041, crt + 0x0c);
++	writel(readl(cr + 0x61c) & ~0x000003c0, cr + 0x61c);
++	writel(readl(cr + 0x618) & ~0x000ff000, cr + 0x618);
++	dev_info(dev, "ARS2 GPIO clock/pinmux: %08x %08x %08x\n",
++		 readl(crt + 0x0c), readl(cr + 0x61c), readl(cr + 0x618));
++}
++
+ static int rtd_gpio_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+@@ -531,20 +555,25 @@
+ 	if (!data)
+ 		return -ENOMEM;
+ 
++	/* ARS2/RTD1296：GPIO 中断经厂商私有 mux_intc（主线无驱动），dts 不提供
++	 * interrupts；IRQ 缺失时降级为纯 GPIO（输出/轮询可用），不注册 irqchip。 */
+ 	ret = platform_get_irq(pdev, 0);
+-	if (ret < 0)
+-		return ret;
+-	data->irqs[0] = ret;
+-
+-	ret = platform_get_irq(pdev, 1);
+-	if (ret < 0)
+-		return ret;
+-	data->irqs[1] = ret;
++	if (ret < 0) {
++		data->irqs[0] = 0;
++		data->irqs[1] = 0;
++	} else {
++		data->irqs[0] = ret;
++		ret = platform_get_irq(pdev, 1);
++		if (ret < 0)
++			return ret;
++		data->irqs[1] = ret;
++	}
+ 
+ 	data->info = device_get_match_data(dev);
+ 	if (!data->info)
+ 		return -EINVAL;
+ 
++	rtd_ars2_misc_gpio_init(dev);
+ 	raw_spin_lock_init(&data->lock);
+ 
+ 	data->base = devm_platform_ioremap_resource(pdev, 0);
+@@ -568,15 +597,17 @@
+ 	data->gpio_chip.set_config = rtd_gpio_set_config;
+ 	data->gpio_chip.parent = dev;
+ 
+-	irq_chip = &data->gpio_chip.irq;
+-	irq_chip->handler = handle_bad_irq;
+-	irq_chip->default_type = IRQ_TYPE_NONE;
+-	irq_chip->parent_handler = rtd_gpio_irq_handle;
+-	irq_chip->parent_handler_data = data;
+-	irq_chip->num_parents = 2;
+-	irq_chip->parents = data->irqs;
++	if (data->irqs[0]) {
++		irq_chip = &data->gpio_chip.irq;
++		irq_chip->handler = handle_bad_irq;
++		irq_chip->default_type = IRQ_TYPE_NONE;
++		irq_chip->parent_handler = rtd_gpio_irq_handle;
++		irq_chip->parent_handler_data = data;
++		irq_chip->num_parents = 2;
++		irq_chip->parents = data->irqs;
+ 
+-	gpio_irq_chip_set_chip(irq_chip, &rtd_gpio_irq_chip);
++		gpio_irq_chip_set_chip(irq_chip, &rtd_gpio_irq_chip);
++	}
+ 
+ 	return devm_gpiochip_add_data(dev, &data->gpio_chip, data);
+ }

@@ -1,0 +1,165 @@
+#!/bin/sh
+set -eu
+
+ROOT=${ARS2_ROOT:-/}
+ROM=${ARS2_ROM:-$ROOT/rom}
+OVERLAY=${ARS2_OVERLAY:-$ROOT/overlay}
+UPPER=$OVERLAY/upper
+ACTIVE_DB=$ROOT/lib/apk/db/installed
+ROM_DB=$ROM/lib/apk/db/installed
+ACTIVE_WORLD=$ROOT/etc/apk/world
+ROM_WORLD=$ROM/etc/apk/world
+UPPER_WORLD=$UPPER/etc/apk/world
+MARKER=$ROOT/etc/uci-defaults/.upgrading
+
+kernel_version() {
+	awk '
+		$0 == "P:kernel" { found = 1; next }
+		found && /^V:/ { print substr($0, 3); exit }
+		/^$/ { found = 0 }
+	' "$1"
+}
+
+[ -f "$UPPER/lib/apk/db/installed" ] || exit 0
+[ -f "$ACTIVE_DB" ] && [ -f "$ROM_DB" ] && [ -f "$ROM_WORLD" ] || exit 1
+
+rom_kernel=$(kernel_version "$ROM_DB")
+upper_kernel=$(kernel_version "$UPPER/lib/apk/db/installed")
+[ -n "$rom_kernel" ] && [ -n "$upper_kernel" ] || exit 1
+
+if [ "${ARS2_APK_RECONCILE_FORCE:-0}" != 1 ] && [ ! -f "$MARKER" ] && [ "$rom_kernel" = "$upper_kernel" ]; then
+	exit 0
+fi
+
+work=${TMPDIR:-/tmp}/ars2-apk-overlay.$$
+mkdir "$work"
+trap 'rm -rf "$work"' EXIT HUP INT TERM
+: > "$work/selected"
+: > "$work/dropped-kmods"
+
+for path in "$UPPER/lib/apk/packages/"*.list; do
+	[ -f "$path" ] || continue
+	pkg=${path##*/}
+	pkg=${pkg%.list}
+	case "$pkg" in
+		kernel)
+			continue
+			;;
+		kmod-*)
+			if [ "$rom_kernel" != "$upper_kernel" ]; then
+				echo "$pkg" >> "$work/dropped-kmods"
+				continue
+			fi
+			;;
+	esac
+	echo "$pkg" >> "$work/selected"
+done
+sort -u "$work/selected" > "$work/selected.sorted"
+mv "$work/selected.sorted" "$work/selected"
+
+awk '
+	FNR == 1 {
+		if (NR != 1) flush()
+		if (FILENAME == ARGV[2]) source = "rom"
+		if (FILENAME == ARGV[3]) source = "upper"
+	}
+	FILENAME == ARGV[1] { selected[$1] = 1; next }
+	function flush() {
+		if (pkg == "") return
+		if (source == "rom") {
+			rom_record[pkg] = record
+			rom_seen[pkg] = 1
+			rom_order[++rom_count] = pkg
+		} else {
+			upper_record[pkg] = record
+			upper_order[++upper_count] = pkg
+		}
+		pkg = ""
+		record = ""
+	}
+	/^$/ { flush(); next }
+	{
+		record = record == "" ? $0 : record "\n" $0
+		if (/^P:/) pkg = substr($0, 3)
+	}
+	END {
+		flush()
+		for (i = 1; i <= rom_count; i++) {
+			pkg = rom_order[i]
+			if (selected[pkg] && (pkg in upper_record))
+				print upper_record[pkg] "\n"
+			else
+				print rom_record[pkg] "\n"
+		}
+		for (i = 1; i <= upper_count; i++) {
+			pkg = upper_order[i]
+			if (!rom_seen[pkg] && selected[pkg])
+				print upper_record[pkg] "\n"
+		}
+	}
+' "$work/selected" "$ROM_DB" "$UPPER/lib/apk/db/installed" > "$work/installed"
+
+[ "$(kernel_version "$work/installed")" = "$rom_kernel" ]
+awk '
+	FILENAME == ARGV[1] && /^P:/ { needed[substr($0, 3)] = 1; next }
+	FILENAME == ARGV[2] && /^P:/ { present[substr($0, 3)] = 1; next }
+	END { for (pkg in needed) if (!(pkg in present)) exit 1 }
+' "$ROM_DB" "$work/installed"
+
+if [ -f "$UPPER_WORLD" ]; then
+	upper_world=$UPPER_WORLD
+else
+	upper_world=$work/empty-world
+	: > "$upper_world"
+fi
+
+awk '
+	FILENAME == ARGV[1] { selected[$1] = 1; next }
+	FILENAME == ARGV[2] {
+		line = $0
+		pkg = line
+		sub(/[=<>~].*$/, "", pkg)
+		if (!seen[pkg]++) print line
+		rom[pkg] = 1
+		next
+	}
+	FILENAME == ARGV[3] {
+		line = $0
+		pkg = line
+		sub(/[=<>~].*$/, "", pkg)
+		if (pkg == "kernel" || rom[pkg] || seen[pkg] || !selected[pkg]) next
+		print line
+		seen[pkg] = 1
+	}
+' "$work/selected" "$ROM_WORLD" "$upper_world" > "$work/world"
+
+awk '
+	FILENAME == ARGV[1] { needed[$0] = 1; next }
+	FILENAME == ARGV[2] { present[$0] = 1; next }
+	END { for (line in needed) if (!(line in present)) exit 1 }
+' "$ROM_WORLD" "$work/world"
+
+backup=$OVERLAY/ars2-apk-overlay-backup
+mkdir -p "$backup"
+cp "$ACTIVE_DB" "$backup/installed"
+[ ! -f "$ACTIVE_WORLD" ] || cp "$ACTIVE_WORLD" "$backup/world"
+cp "$work/selected" "$backup/selected-packages"
+cp "$work/dropped-kmods" "$backup/dropped-kmods"
+
+db_tmp=$ROOT/lib/apk/db/.installed.ars2.$$
+world_tmp=$ROOT/etc/apk/.world.ars2.$$
+cp "$work/installed" "$db_tmp"
+cp "$work/world" "$world_tmp"
+mv "$db_tmp" "$ACTIVE_DB"
+mv "$world_tmp" "$ACTIVE_WORLD"
+
+if [ -s "$work/dropped-kmods" ]; then
+	mkdir -p "$ROOT/etc/ars2"
+	cp "$work/dropped-kmods" "$ROOT/etc/ars2/apk-overlay-dropped-kmods"
+fi
+
+rom_count=$(awk '/^P:/ { count++ } END { print count + 0 }' "$ROM_DB")
+merged_count=$(awk '/^P:/ { count++ } END { print count + 0 }' "$work/installed")
+upper_count=$(awk 'NF { count++ } END { print count + 0 }' "$work/selected")
+printf 'ars2-apk-overlay: rom=%s merged=%s upper-selected=%s kernel=%s\n' \
+	"$rom_count" "$merged_count" "$upper_count" "$rom_kernel" >&2

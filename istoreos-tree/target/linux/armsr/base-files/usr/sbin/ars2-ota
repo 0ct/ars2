@@ -1,0 +1,101 @@
+#!/bin/sh
+# shellcheck disable=SC3043
+set -eu
+
+IMAGE_NAME=ars2-sysupgrade.bin
+ROOT=/tmp/ars2-ota
+REPOSITORY=${ARS2_OTA_REPOSITORY:-$(uci -q get ars2_ota.config.repository 2>/dev/null || true)}
+[ -n "$REPOSITORY" ] || REPOSITORY=0ct/ars2
+
+usage() {
+	echo "usage: $0 list|download TAG|upgrade TAG|status" >&2
+	exit 1
+}
+
+valid_tag() {
+	case "$1" in
+		''|*[!A-Za-z0-9._-]*) return 1 ;;
+	esac
+	return 0
+}
+
+base_url() {
+	local override
+	override=${ARS2_OTA_BASE_URL:-$(uci -q get ars2_ota.config.base_url 2>/dev/null || true)}
+	if [ -n "$override" ]; then
+		printf '%s/%s\n' "${override%/}" "$1"
+	else
+		printf 'https://github.com/%s/releases/download/%s\n' "$REPOSITORY" "$1"
+	fi
+}
+
+fetch() {
+	curl --fail --location --silent --show-error --retry 2 --retry-delay 1 \
+		--connect-timeout 10 --max-time 600 "$1"
+}
+
+manifest_value() {
+	jsonfilter -i "$1/manifest.json" -e "$2"
+}
+
+verify_image() {
+	local dir="$1" tag="$2" size hash actual_size actual_hash manifest_tag
+	manifest_tag=$(manifest_value "$dir" '@.tag')
+	[ "$manifest_tag" = "$tag" ]
+	[ "$(manifest_value "$dir" '@.schema')" = 1 ]
+	[ -n "$(manifest_value "$dir" '@.kernel_vermagic')" ]
+	size=$(manifest_value "$dir" '@.sysupgrade_size')
+	hash=$(manifest_value "$dir" '@.sysupgrade_sha256')
+	actual_size=$(wc -c < "$dir/$IMAGE_NAME" | tr -d '[:space:]')
+	actual_hash=$(sha256sum "$dir/$IMAGE_NAME" | awk '{print $1}')
+	[ "$size" = "$actual_size" ]
+	[ "$hash" = "$actual_hash" ]
+	(
+		cd "$dir"
+		printf '%s  %s\n' "$hash" "$IMAGE_NAME" | sha256sum -c -
+	)
+	sysupgrade -T "$dir/$IMAGE_NAME"
+	printf '%s %s\n' "$tag" "$hash" > "$dir/verified"
+	printf 'Verified ARS2 %s (%s bytes, %s)\n' "$tag" "$size" "$hash"
+}
+
+case "${1:-}" in
+	list)
+		api=${ARS2_OTA_API_URL:-$(uci -q get ars2_ota.config.api_url 2>/dev/null || true)}
+		[ -n "$api" ] || api="https://api.github.com/repos/$REPOSITORY/releases?per_page=20"
+		fetch "$api"
+		;;
+	download)
+		valid_tag "${2:-}" || usage
+		tag=$2
+		dir=$ROOT/$tag
+		mkdir -p "$dir"
+		base=$(base_url "$tag")
+		for name in manifest.json SHA256SUMS "$IMAGE_NAME"; do
+			fetch "$base/$name" > "$dir/.$name.part"
+			mv "$dir/.$name.part" "$dir/$name"
+		done
+		verify_image "$dir" "$tag"
+		;;
+	upgrade)
+		valid_tag "${2:-}" || usage
+		tag=$2
+		dir=$ROOT/$tag
+		[ -f "$dir/verified" ] || {
+			echo 'Image has not passed download verification' >&2
+			exit 1
+		}
+		[ "$(cat "$dir/verified")" = "$tag $(sha256sum "$dir/$IMAGE_NAME" | awk '{print $1}')" ] || {
+			echo 'Verified tag or image hash changed' >&2
+			exit 1
+		}
+		sysupgrade -T "$dir/$IMAGE_NAME"
+		exec sysupgrade "$dir/$IMAGE_NAME"
+		;;
+	status)
+		find "$ROOT" -maxdepth 2 -name verified -type f -exec cat {} \; 2>/dev/null || true
+		;;
+	*)
+		usage
+		;;
+esac

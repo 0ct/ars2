@@ -1,0 +1,24 @@
+#!/bin/sh
+# Diagnostic init. Persistent records use only the verified eMMC gap 0x03000000-0x0300a000.
+# Boot argument: init=/diag-init
+
+DIAG_BLOCK=98304
+DIAG_BASE=50331648
+DIAG_END=50372608
+GOLD_RESCUE_START=100663296
+
+[ "$DIAG_BASE" -ge 33264640 ] && [ "$DIAG_END" -lt "$GOLD_RESCUE_START" ] || exec /sbin/init
+
+mount -t proc proc /proc 2>/dev/null
+mount -t sysfs sys /sys 2>/dev/null
+mount -t devtmpfs dev /dev 2>/dev/null
+
+emark() {
+	printf '%s uptime=%s\n' "$1" "$(cat /proc/uptime 2>/dev/null)" |
+		dd of=/dev/mmcblk0 bs=512 seek="$((DIAG_BLOCK + $2))" count=1 conv=fsync 2>/dev/null
+}
+
+emark DIAG_INIT_ENTER 0
+( sleep 20; dmesg | tail -c 32768 | dd of=/dev/mmcblk0 bs=512 seek="$((DIAG_BLOCK + 16))" count=64 conv=fsync 2>/dev/null; emark DIAG_DMESG_SAVED 1 ) >/dev/null 2>&1 &
+emark BEFORE_INIT 2
+exec /sbin/init

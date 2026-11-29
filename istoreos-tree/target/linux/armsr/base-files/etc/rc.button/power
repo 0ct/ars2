@@ -1,0 +1,3 @@
+#!/bin/sh
+logger -t button-power "action=${ACTION:-unknown} duration=${SEEN:-0}s; no automatic action"
+exit 0

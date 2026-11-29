@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config RTD_1295_HWNAT
+	bool "Realtek RTD129x HWNAT Ethernet driver"
+	depends on ARCH_REALTEK && NET && OF
+	default n
+	help
+	  Built-in driver for the RTD1295/RTD1296 switch core that provides
+	  the on-board eth0/eth1 ports. It registers before USB network
+	  adapters so the on-board ports keep the lowest interface names.
+	  Layer 3/4 offload is selected through the device tree.

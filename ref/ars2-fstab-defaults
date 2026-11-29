@@ -1,0 +1,15 @@
+#!/bin/sh
+
+. /lib/functions/system.sh
+
+[ "$(board_name)" = "linkease,ars2" ] || exit 0
+
+[ -f /etc/config/fstab ] || block detect > /etc/config/fstab
+uci set fstab.@global[0].anon_swap='0'
+uci set fstab.@global[0].anon_mount='0'
+uci set fstab.@global[0].port_mount='0'
+uci set fstab.@global[0].auto_swap='0'
+uci set fstab.@global[0].auto_mount='0'
+uci commit fstab
+
+exit 0

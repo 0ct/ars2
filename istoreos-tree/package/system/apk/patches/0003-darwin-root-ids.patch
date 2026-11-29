@@ -1,0 +1,20 @@
+--- a/src/io.c
++++ b/src/io.c
+@@ -1480,5 +1480,8 @@ apk_blob_t apk_id_cache_resolve_user(struct apk_id_cache *idc, uid_t uid)
+ {
+ 	struct cache_item *ci;
++#ifdef __APPLE__
++	if (uid == 0) return APK_BLOB_STRLIT("root");
++#endif
+ 	idcache_load_users(idc->root_fd, &idc->uid_cache);
+ 	ci = idcache_by_id(&idc->uid_cache, uid);
+ 	if (ci) return APK_BLOB_PTR_LEN(ci->name, ci->len);
+@@ -1490,5 +1493,8 @@ apk_blob_t apk_id_cache_resolve_group(struct apk_id_cache *idc, gid_t gid)
+ {
+ 	struct cache_item *ci;
++#ifdef __APPLE__
++	if (gid == 0) return APK_BLOB_STRLIT("root");
++#endif
+ 	idcache_load_groups(idc->root_fd, &idc->gid_cache);
+ 	ci = idcache_by_id(&idc->gid_cache, gid);
+ 	if (ci) return APK_BLOB_PTR_LEN(ci->name, ci->len);

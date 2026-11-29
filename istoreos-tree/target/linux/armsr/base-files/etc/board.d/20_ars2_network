@@ -1,0 +1,47 @@
+#!/bin/sh
+
+. /lib/functions/system.sh
+. /lib/functions/uci-defaults.sh
+
+ars2_hwnat_up() {
+	local n drv
+
+	for n in eth0 eth1; do
+		drv="$(readlink "/sys/class/net/$n/device/driver" 2>/dev/null)"
+		[ "${drv##*/}" = "rtd1295-hwnat" ] || return 1
+	done
+
+	return 0
+}
+
+ars2_mgmt_dev() {
+	local p n drv
+
+	for p in /sys/class/net/eth[0-9]*; do
+		[ -e "$p" ] || continue
+		n="${p##*/}"
+		drv="$(readlink "$p/device/driver" 2>/dev/null)"
+		[ "${drv##*/}" = "rtd1295-hwnat" ] && continue
+		echo "$n"
+		return 0
+	done
+
+	return 1
+}
+
+board_config_update
+
+if [ "$(board_name)" = "linkease,ars2" ]; then
+	mgmt_if="$(ars2_mgmt_dev)"
+	if ars2_hwnat_up; then
+		ucidef_set_interface wan device eth0 protocol dhcp
+		ucidef_set_interface lan device eth1 protocol static ipaddr 192.168.100.1 netmask 255.255.255.0 ip6assign 60
+		[ -n "$mgmt_if" ] && ucidef_set_interface mgmt device "$mgmt_if" protocol dhcp metric 900 auto 0 defaultroute 0 peerdns 0
+	elif [ -n "$mgmt_if" ]; then
+		ucidef_set_interface mgmt device "$mgmt_if" protocol dhcp
+	fi
+fi
+
+board_config_flush
+
+exit 0

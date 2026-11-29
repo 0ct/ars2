@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+# gen_flash_combined.py <name> <old_table_sha256[,old2,...]> [old_p1_sha256]
+# 读 output/ 中对应 kernel/dtb/fwtable；提供第三参数时同时刷入 ars2-p1-<name>.pad.img。
+# 只生成脚本，不碰设备。
+import sys, hashlib, os
+from pathlib import Path
+
+name = sys.argv[1]
+olds = sys.argv[2].split(',')
+old_p1 = sys.argv[3] if len(sys.argv) > 3 else None
+S = str(Path(__file__).resolve().parent) + '/'
+O = str(Path(os.environ.get('ARS2_WORK', Path(__file__).resolve().parent.parent.parent)) / 'output') + '/'
+kf, df, tf = (O + 'ars2-25.12-kernel-%s-hdrfix.bin' % name,
+              O + 'ars2-dtb-%s.pad.bin' % name,
+              O + 'ars2-fwtable-%s.bin' % name)
+k, d, t = (open(p, 'rb').read() for p in (kf, df, tf))
+
+assert len(k) % 512 == 0, 'kernel size not sector aligned'
+assert len(k) <= 32 * 1024 * 1024, 'kernel too large for 0x2200000 slot'
+assert len(d) % 512 == 0 and len(d) <= 262144, 'dtb size unexpected'
+assert len(t) == 512 and t[:8] == b'VERONA__', 'bad fw table'
+assert sum(t[12:496]) & 0xffffffff == int.from_bytes(t[8:12], 'little'), 'fw table checksum (byte-sum) mismatch'
+
+sh = lambda b: hashlib.sha256(b).hexdigest()
+bad_t = bytearray(t)
+bad_t[8:12] = ((int.from_bytes(t[8:12], 'little') + 1) & 0xffffffff).to_bytes(4, 'little')
+KSEEK, DSEEK, TSEEK = 69632, 13185, 12544
+KCOUNT, DCOUNT = len(k) // 512, len(d) // 512
+
+lines = ['#!/bin/sh',
+'# flash_%s.sh - rescue 中执行：内核(0x2200000)+DTB(0x670200)+fw table（由 gen_flash_combined.py 生成）' % name,
+'# 不写 bootcode/rescue/gold/p2/p3。',
+'set -e',
+'K=/tmp/k-%s.bin; D=/tmp/d-%s.bin; TAB=/tmp/t-%s.bin' % (name, name, name),
+'K_WANT=%s; KSIZE=%d; KSEEK=%d; KCOUNT=%d' % (sh(k), len(k), KSEEK, KCOUNT),
+'D_WANT=%s; DSIZE=%d; DSEEK=%d; DCOUNT=%d' % (sh(d), len(d), DSEEK, DCOUNT),
+'TAB_WANT=%s; TSEEK=%d' % (sh(t), TSEEK)]
+
+if old_p1:
+    p1 = open(O + 'ars2-p1-%s.pad.img' % name, 'rb').read()
+    assert len(p1) == 134209536, 'p1 image must exactly match the partition capacity'
+    lines += [
+        'P1=/tmp/p1-%s.bin' % name,
+        'P1_WANT=%s; P1SIZE=%d' % (sh(p1), len(p1)),
+        'P1_OLD=%s' % old_p1,
+    ]
+
+lines += [
+    'OLDS="%s"' % ' '.join(olds),
+    'BAD=%s' % sh(bad_t),
+    'chk() { G=$(sha256sum "$1"); G=${G%% *}; [ "$G" = "$2" ] || { echo "ABORT: hash $1: $G"; exit 1; }; S=$(wc -c < "$1" | tr -d "[:space:]"); [ "$S" = "$3" ] || { echo "ABORT: size $1: $S"; exit 1; }; }',
+]
+lines += (['for f in "$K" "$D" "$TAB" "$P1"; do [ -f "$f" ] || { echo "ABORT: missing $f"; exit 1; }; done'] if old_p1 else
+          ['for f in "$K" "$D" "$TAB"; do [ -f "$f" ] || { echo "ABORT: missing $f"; exit 1; }; done'])
+lines += [
+    'chk "$K" "$K_WANT" "$KSIZE"; chk "$D" "$D_WANT" "$DSIZE"; chk "$TAB" "$TAB_WANT" 512' + ('; chk "$P1" "$P1_WANT" "$P1SIZE"' if old_p1 else ''),
+    'echo "staged files ok"',
+    'CURT=$(dd if=/dev/mmcblk0 bs=512 skip=$TSEEK count=1 2>/dev/null | sha256sum); CURT=${CURT%% *}',
+    'echo "current table: $CURT"',
+    'OK=0; for o in $OLDS $TAB_WANT $BAD; do [ "$CURT" = "$o" ] && OK=1; done',
+    '[ "$OK" = 1 ] || { echo "ABORT: unknown table content"; exit 1; }',
+]
+if old_p1:
+    lines += [
+        'CURP1=$(dd if=/dev/mmcblk0p1 2>/dev/null | sha256sum); CURP1=${CURP1%% *}',
+        'echo "current p1: $CURP1"',
+        '[ "$CURT" = "$BAD" ] || [ "$CURP1" = "$P1_OLD" ] || [ "$CURP1" = "$P1_WANT" ] || { echo "ABORT: unknown p1 content"; exit 1; }',
+    ]
+lines += [
+    'dd if="$K" of=/dev/mmcblk0 bs=512 seek=$KSEEK count=$KCOUNT conv=notrunc 2>&1',
+    'dd if="$D" of=/dev/mmcblk0 bs=512 seek=$DSEEK count=$DCOUNT conv=notrunc 2>&1',
+    'dd if="$TAB" of=/dev/mmcblk0 bs=512 seek=$TSEEK count=1 conv=notrunc 2>&1',
+]
+if old_p1:
+    lines += ['dd if="$P1" of=/dev/mmcblk0p1 bs=1M conv=notrunc 2>&1']
+lines += [
+    'sync',
+    'rb() { R=$(dd if=/dev/mmcblk0 bs=512 skip="$1" count="$2" 2>/dev/null | sha256sum); R=${R%% *}; echo "$4 readback: $R"; [ "$R" = "$3" ] || { echo "WRITE_FAIL $4"; exit 1; }; }',
+    'rb $KSEEK $KCOUNT "$K_WANT" kernel; rb $DSEEK $DCOUNT "$D_WANT" dtb; rb $TSEEK 1 "$TAB_WANT" table',
+]
+if old_p1:
+    lines += ['R=$(dd if=/dev/mmcblk0p1 2>/dev/null | sha256sum); R=${R%% *}; echo "p1 readback: $R"; [ "$R" = "$P1_WANT" ] || { echo "WRITE_FAIL p1"; exit 1; }']
+lines += ['echo WRITE_OK', '']
+
+out = S + 'flash_%s.sh' % name
+open(out, 'w').write('\n'.join(lines))
+print('wrote', out)
+print('kernel', sh(k)[:16], len(k), 'B', KCOUNT, 'sectors')
+print('dtb   ', sh(d)[:16], len(d), 'B', DCOUNT, 'sectors')
+print('table ', sh(t)[:16])
+if old_p1:
+    print('p1    ', sh(p1)[:16], len(p1), 'B')

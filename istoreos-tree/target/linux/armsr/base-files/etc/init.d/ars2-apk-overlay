@@ -1,0 +1,9 @@
+#!/bin/sh /etc/rc.common
+
+# shellcheck disable=SC2034
+START=13
+
+boot() {
+	/usr/sbin/ars2-apk-overlay-reconcile 2>&1 | logger -t ars2-apk-overlay
+	/usr/sbin/ars2-apk-repositories 2>&1 | logger -t ars2-apk-overlay
+}

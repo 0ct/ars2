@@ -1,0 +1,4 @@
+#!/bin/sh
+# diag: mount_root 之后检查点 → eMMC 黑板 0x5000000+801*512
+echo "PREINIT90 up=$(cat /proc/uptime)" > /tmp/.dm1
+dd if=/tmp/.dm1 of=/dev/mmcblk0 bs=512 seek=102801 count=1 conv=fsync 2>/dev/null

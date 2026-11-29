@@ -1,0 +1,14 @@
+#!/bin/sh
+
+. /lib/functions/system.sh
+. /lib/functions/uci-defaults.sh
+
+board_config_update
+
+if [ "$(board_name)" = "linkease,ars2" ] && [ -d /sys/class/net/eth0 ]; then
+	ucidef_set_interface lan device eth0 protocol dhcp
+fi
+
+board_config_flush
+
+exit 0

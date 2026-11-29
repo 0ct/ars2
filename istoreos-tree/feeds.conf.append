@@ -1,0 +1,4 @@
+# ARS2 25.12 构建所需的 feeds 追加项（追加到 feeds.conf.default 末尾）
+# QuickStart and NAS components
+src-git nas https://github.com/linkease/nas-packages.git;master
+src-git nas_luci https://github.com/linkease/nas-packages-luci.git;main

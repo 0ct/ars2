@@ -1,0 +1,30 @@
+# 产物与二进制不入库（可随时用 scripts/ 管线重建）
+output/
+.build/
+.cache/
+*.install.img
+*.bin
+!ref/ars2-fwtable-base.bin
+*.dtb
+*.img.gz
+*.manifest
+
+# 系统杂项
+Thumbs.db
+.DS_Store
+backup/
+.ssh/
+*.local
+*.pem
+
+# 内核与 Python 构建产物
+*.o
+*.ko
+*.cmd
+*.mod
+*.mod.c
+Module.symvers
+modules.order
+.tmp_versions/
+__pycache__/
+*.pyc

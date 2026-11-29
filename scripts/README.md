@@ -1,0 +1,38 @@
+# 构建与维护工具
+
+统一入口位于仓库根目录：
+
+```sh
+make prepare   # 按 upstream.lock 获取主树和 feeds，并应用 ARS2 修改
+make build     # 准备源码并构建 armsr/armv8 的 ARS2 固件
+make verify    # Python、Shell、ShellCheck 和 diff 静态检查
+```
+
+默认构建树为 `.build/istoreos/`；可通过 `ISTOREOS` 指定已有目录。macOS 由 `scripts-mac/mac_setup.sh` 处理 Homebrew 工具，Linux 使用 `scripts/apply_ars2.sh`。
+
+## 当前工具
+
+| 文件 | 用途 |
+| --- | --- |
+| `scripts/prepare_upstream.py` | 按 lock 获取固定上游，不允许意外前进到分支头 |
+| `scripts/check_upstream.py` | 生成供人工审核的上游 lock 更新 |
+| `scripts/prepare_go.py` | 下载并校验固定 Go 工具链 |
+| `scripts/apply_ars2.sh` | 注入 DTS、驱动、配置、页面和系统修复 |
+| `scripts/package_kmod_repo.py` | 生成精确 ABI 的签名 kmod 仓库并拒绝元数据污染 |
+| `scripts-mac/make_rescue_pack.py` | 从 sysupgrade 提取并校验恢复材料 |
+| `scripts-mac/gen_flash_combined.py` | 生成绑定固件哈希和布局的 rescue 脚本 |
+| `scripts-mac/flash_integrated.sh` | 当前 integrated 基线恢复 |
+| `scripts-mac/flash_rollback-quad-final.sh` | 早期 quad-final 回滚 |
+
+只有显式设置 `ARS2_AUTHORIZED_KEYS` 才注入 SSH 公钥。CI 不读取本机 `.local` 文件。
+
+## 修改约定
+
+- DTS 修改 `rtd1296-ars2.dts`；驱动修改 `port/` 中对应主副本。
+- 页面修改通过 `patch_ars2_sysupgrade_ui.py` 或 `patch_quickstart_home.py` 注入。
+- Docker 启动修改通过 `patch_ars2_docker.py` 注入。
+- 构建产物、备份、私钥和本地配置不进入 Git。
+
+## 旧脚本边界
+
+目录中其余 WSL 脚本属于早期实验管线，可能包含旧地址、旧布局或整包写入逻辑。它们不是当前构建或恢复入口，不得直接用于当前设备。当前恢复只使用由最新固件哈希生成并带守卫的 `scripts-mac/flash_*.sh`。

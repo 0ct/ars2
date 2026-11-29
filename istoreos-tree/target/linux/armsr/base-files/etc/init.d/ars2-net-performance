@@ -1,0 +1,13 @@
+#!/bin/sh /etc/rc.common
+
+# shellcheck disable=SC2034
+START=19
+
+boot() {
+	echo 32768 > /proc/sys/net/core/rps_sock_flow_entries
+	for dev in eth0 eth1; do
+		[ -w "/sys/class/net/$dev/queues/rx-0/rps_cpus" ] || continue
+		echo f > "/sys/class/net/$dev/queues/rx-0/rps_cpus"
+		echo 4096 > "/sys/class/net/$dev/queues/rx-0/rps_flow_cnt"
+	done
+}

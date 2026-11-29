@@ -1,0 +1,4 @@
+#!/bin/sh
+# diag: preinit 入口检查点 → eMMC 黑板 0x5000000+800*512
+echo "PREINIT00 up=$(cat /proc/uptime)" > /tmp/.dm0
+dd if=/tmp/.dm0 of=/dev/mmcblk0 bs=512 seek=102800 count=1 conv=fsync 2>/dev/null

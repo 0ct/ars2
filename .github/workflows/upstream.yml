@@ -1,0 +1,38 @@
+name: Sync ARS2 upstream
+
+on:
+  schedule:
+    - cron: '17 2 * * 4'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Check locked upstreams
+        run: python3 scripts/check_upstream.py
+
+      - name: Create reviewed update PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- upstream.lock; then
+            exit 0
+          fi
+          branch="upstream-sync/${GITHUB_RUN_ID}"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -b "$branch"
+          git add upstream.lock
+          git commit -m "chore: update locked upstreams"
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --title 'Update ARS2 locked upstreams' --body 'Automated lockfile update. A maintainer must review the PR and wait for the ARS2 build before merging.' --head "$branch" --base main

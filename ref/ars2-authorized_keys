@@ -1,0 +1,2 @@
+# Do not publish authorized keys. Create ref/ars2-authorized_keys.local (ignored by git)
+# with one SSH public key per line before running the setup script.
