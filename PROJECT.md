@@ -89,6 +89,8 @@ integrated 已实际安装并完成断电恢复验证。早期 quad-final 只作
 
 ## 明确限制
 
+完整缺陷和适配边界集中维护于 [KNOWN-ISSUES.md](KNOWN-ISSUES.md)。
+
 - L3/L4 硬件 NAT 未启用。
 - 当前只暴露低 2 GiB 内存；官方 4 GiB 依赖尚未掌握的厂商内存重映射机制，不能只修改 DTS 长度。
 - 没有可用 CPU thermal zone，QuickStart 显示“—”。

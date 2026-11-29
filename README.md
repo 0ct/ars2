@@ -73,6 +73,7 @@ make -C .build/istoreos ... # 已准备构建树中的 OpenWrt 目标
 | [UPGRADE.md](UPGRADE.md) | sysupgrade 格式、写入顺序、故障与 rescue 恢复 |
 | [HARDWARE.md](HARDWARE.md) | 网口、存储、GPIO、性能和未实现硬件能力 |
 | [TECHNICAL-REFERENCE.md](TECHNICAL-REFERENCE.md) | 官方 21.02.3、install_a 反汇编和第一方参考 |
+| [KNOWN-ISSUES.md](KNOWN-ISSUES.md) | 已知缺陷、未实现能力和验证边界 |
 | [scripts/README.md](scripts/README.md) | 构建、打包和上游同步工具 |
 
 ## 源码组织
