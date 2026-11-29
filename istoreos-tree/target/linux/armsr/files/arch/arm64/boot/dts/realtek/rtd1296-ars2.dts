@@ -5,10 +5,11 @@
  * 基于主线 rtd1296.dtsi（内核 6.12+）的移植版设备树。
  * 参考：iStoreOS istoreos-21.02 分支 target/linux/realtek/dts-4.9/ars2.dts（厂商 SDK 4.9）
  *
- * 已在真机验证（配套驱动见 port/ 目录与 ARS2-驱动移植记录.md）：
+ * 已在真机验证（配套驱动见 port/ 目录）：
  *  - eMMC（rtkemmc_port）、SATA（rtk_sata_port）
  *  - USB3 + RTL8153B、GPIO（主线 gpio-rtd）+ LED/风扇/按键
  *  - UART 控制台、看门狗复位、overlay 持久化
+ *  - 约 4 GiB 内存、真实温度与自动风扇控制
  *  - 内存保留洞已按厂商 memory.h 精确化
  * HWNAT（rtd1295_hwnat，内建 CONFIG_RTD_1295_HWNAT=y，offload 关闭、软件路由）：
  *  - 提供 eth0（MAC4=内置 GPHY PHY4，WAN）与 eth1（MAC5=外置 RTL8211F PHY1，LAN）
@@ -49,14 +50,13 @@
 	model = "LinkEase EasePi ARS2";
 
 	/*
-	 * 本移植只向主线暴露低 2GB，避免覆盖 0x98000000 外设 MMIO。
-	 * 主线 rtd129x.dtsi 使用 32 位地址单元，且起始 0x1f000 之前为 boot ROM，
-	 * 参照 rtd1296-ds418.dts 的写法预留低端区域；
-	 * 硬件保留洞见下方 reserved-memory（值来自厂商 memory.h）。
+	 * 使用 ARS2 的 4 GiB 内存，但将 0x98000000–0x981fffff 的 32 MiB
+	 * RBUS/MMIO 窗口从内存范围排除。两段内存均不覆盖 boot ROM 或厂商保留洞；
+	 * 不需要关闭内核 ioremap 的 RAM 保护。
 	 */
 	memory@1f000 {
 		device_type = "memory";
-		reg = <0x1f000 0x7fe01000>; /* 2GB：避开 0x98000000 外设 MMIO 区（ioremap pfn_valid 限制） */
+		reg = <0x1f000 0x97fe1000>, <0x98200000 0x67df0000>;
 	};
 
 	/*
@@ -160,14 +160,41 @@
 		};
 	};
 
-	/* 风扇：misc GPIO15，接 CPU 温度区（主线无 RTD129x thermal 驱动，
-	 * cooling-maps 暂不挂，先固定低速档由用户态控制） */
+	/* 风扇：misc GPIO15，由 CPU 热区的 85°C active trip 控制。 */
 	gpio_fan: gpio-fan {
 		compatible = "gpio-fan";
 		gpios = <&misc_gpio 15 GPIO_ACTIVE_HIGH>;
 		gpio-fan,speed-map = <0 0>,
 				     <5000 1>;
 		#cooling-cells = <2>;
+	};
+
+	thermal-zones {
+		cpu-thermal {
+			polling-delay = <1000>;
+			polling-delay-passive = <1000>;
+			thermal-sensors = <&cpu_tm>;
+
+			trips {
+				fan_alert0: fan-alert0 {
+					temperature = <85000>;
+					hysteresis = <3000>;
+					type = "active";
+				};
+				cpu_crit: cpu-crit {
+					temperature = <130000>;
+					hysteresis = <2000>;
+					type = "critical";
+				};
+			};
+
+			cooling-maps {
+				map_fan {
+					trip = <&fan_alert0>;
+					cooling-device = <&gpio_fan 1 1>;
+				};
+			};
+		};
 	};
 
 	/* 按键：GPIO 中断依赖厂商 mux_intc（主线无），先用轮询 */
@@ -185,6 +212,13 @@
 			gpios = <&misc_gpio 100 GPIO_ACTIVE_LOW>;
 			linux,code = <KEY_RESTART>;
 		};
+	};
+
+	cpu_tm: thermal-sensor@9801d150 {
+		compatible = "realtek,rtd129x-thermal-sensor";
+		reg = <0x9801d150 0x1c>;
+		#thermal-sensor-cells = <0>;
+		status = "okay";
 	};
 
 	/*
@@ -212,14 +246,9 @@
 	};
 
 	/*
-	 * GMAC 控制器（驱动 r8169soc_port）。
-	 * ⚠ 真机实证（2026-11-26，官方固件 ethtool -i）：ARS2 的 eth0/eth1
-	 * 两个物理网口均由 rtd1295-hwnat 驱动——本 GMAC 控制器在 ARS2 上
-	 * 未接任何外部 RJ45/PHY。节点保留供调试参考，25.12 的可用网络
-	 * 路径是 USB3 + USB 网卡（见 usb3_glue 节点与 PROJECT.md）。
-	 * ⚠ 2026-11-28：overlay 生效后 netifd 会 ifup eth0，r8169soc 的
-	 * open/链路轮询路径疑似导致启动卡死（两次复现），先禁用排查；
-	 * 该控制器在 ARS2 上无实际用途。
+	 * GMAC 控制器（驱动 r8169soc_port）。ARS2 的两个物理网口均由
+	 * rtd1295-hwnat 提供，本节点没有连接外部 RJ45/PHY。节点保持 disabled，
+	 * 仅为 HWNAT 在未提供 local-mac-address 时保留官方 MAC 基址读取路径。
 	 */
 	/* 节点名必须保持官方的 gmac@98016000：HWNAT 驱动在 DT 未给 MAC 时
 	 * 经 of_find_node_by_path("/gmac@98016000") 读 uMAC 寄存器取 MAC 基址。 */
