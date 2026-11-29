@@ -244,6 +244,8 @@ platform_pre_upgrade() {
 	[ -d /overlay/upper ] || ars2_upgrade_fatal "overlay is unavailable"
 	for path in \
 		etc/init.d/ars2-apk-overlay \
+		etc/init.d/ars2-net-performance \
+		etc/rc.d/S19ars2-net-performance \
 		lib/upgrade/ars2.sh \
 		usr/sbin/ars2-ota \
 		usr/lib/lua/luci/controller/ars2_ota.lua \
