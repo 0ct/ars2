@@ -10,6 +10,7 @@ cp -R "$ROOT/istoreos-tree/." .
 rm -f target/linux/armsr/base-files/etc/uci-defaults/12-ars2-quickstart-off
 rm -f target/linux/armsr/base-files/etc/uci-defaults/11-ars2-dhcp-client
 rm -f target/linux/armsr/base-files/usr/lib/lua/luci/controller/admin/ars2_upgrade.lua
+rm -f target/linux/armsr/base-files/etc/init.d/ars2-net-performance
 rm -f package/feeds/third/luci-app-baidupcs-web package/feeds/packages/prosody package/feeds/luci/luci-app-weechat
 python3 "$ROOT/scripts-mac/patch_quickstart_home.py" feeds/nas_luci/luci/luci-app-quickstart
 python3 "$ROOT/scripts-mac/patch_ars2_sysupgrade_ui.py" feeds/luci/modules/luci-mod-system/htdocs/luci-static/resources/view/system/flash.js feeds/luci/modules/luci-mod-system/root/usr/share/luci/menu.d/luci-mod-system.json
