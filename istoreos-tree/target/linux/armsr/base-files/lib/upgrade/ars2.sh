@@ -235,6 +235,21 @@ ars2_write_verify() {
 	v "ARS2: verified $device sector $sector"
 }
 
+platform_pre_upgrade() {
+	local path
+	[ "$(board_name)" = "linkease,ars2" ] || ars2_upgrade_fatal "wrong board"
+	[ -d /overlay/upper ] || ars2_upgrade_fatal "overlay is unavailable"
+	for path in \
+		etc/init.d/ars2-apk-overlay \
+		lib/upgrade/ars2.sh \
+		usr/sbin/ars2-ota \
+		usr/lib/lua/luci/controller/ars2_ota.lua \
+		usr/lib/lua/luci/view/ars2_ota.htm; do
+		rm -f "/overlay/upper/$path" || ars2_upgrade_fatal "failed to remove stale $path"
+	done
+	sync
+}
+
 platform_check_image() {
 	[ "$#" -eq 1 ] || return 74
 	[ "${SAVE_CONFIG:-1}" = 1 ] || {

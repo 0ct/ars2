@@ -139,8 +139,8 @@ define Device/ars2
   DEVICE_COMPAT_VERSION := 1.0
   KERNEL := kernel-bin | ars2-kernel-header | pad-to 21672448 | check-size 21672448
   KERNEL_INSTALL := 1
-  IMAGES := sysupgrade.bin
-  IMAGE/sysupgrade.bin/squashfs := append-rootfs | pad-to 134209536 | check-size 134209536 | ars2-sysupgrade-tar dtb=$$(KDIR)/image-$$(notdir $$(DEVICE_DTS)).dtb | append-metadata
+  IMAGES := sysupgrade.img
+  IMAGE/sysupgrade.img/squashfs := append-rootfs | pad-to 134209536 | check-size 134209536 | ars2-sysupgrade-tar dtb=$$(KDIR)/image-$$(notdir $$(DEVICE_DTS)).dtb | append-metadata
 endef
 TARGET_DEVICES += ars2
 

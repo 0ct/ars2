@@ -1,9 +1,27 @@
 #!/bin/sh /etc/rc.common
 
-# shellcheck disable=SC2034
+# shellcheck disable=SC2034,SC3043
 START=13
 
+sync_managed_files() {
+	local path
+	for path in \
+		etc/init.d/ars2-apk-overlay \
+		lib/upgrade/ars2.sh \
+		usr/sbin/ars2-ota \
+		usr/lib/lua/luci/controller/ars2_ota.lua \
+		usr/lib/lua/luci/view/ars2_ota.htm; do
+		if [ -f "/rom/$path" ] && ! cmp -s "/rom/$path" "/$path"; then
+			cp "/rom/$path" "/$path" && logger -t ars2-apk-overlay "updated managed file $path"
+		fi
+	done
+	if [ ! -f /etc/config/ars2_ota ] && [ -f /rom/etc/config/ars2_ota ]; then
+		cp /rom/etc/config/ars2_ota /etc/config/ars2_ota
+	fi
+}
+
 boot() {
+	sync_managed_files
 	/usr/sbin/ars2-apk-overlay-reconcile 2>&1 | logger -t ars2-apk-overlay
 	/usr/sbin/ars2-apk-repositories 2>&1 | logger -t ars2-apk-overlay
 }

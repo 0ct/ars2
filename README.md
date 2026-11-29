@@ -17,7 +17,7 @@
 
 正式固件发布于 [GitHub Releases](https://github.com/0ct/ars2/releases)。每个 Release 应包含：
 
-- `ars2-sysupgrade.bin`：设备升级包；
+- `ars2-sysupgrade.img`：设备升级包；
 - `manifest.json`：版本、大小、SHA-256 和内核 ABI；
 - `SHA256SUMS`：全部发布文件校验；
 - 与固件内核精确匹配的签名 kmod 仓库及公钥。

@@ -8,8 +8,8 @@ D_WANT=620c1e306d5d179458059e976c3aa30b341ccb162e87bb872eb5e5c30a325f22; DSIZE=1
 TAB_WANT=408b95169a562b41bae850650287f5844580f5ad9b4b5dcfd0f9cd7c06d07481; TSEEK=12544
 P1=/tmp/p1-integrated.bin
 P1_WANT=cadf795e2e5b05e17daae05756b572a8ff32f0d27349c3f07b858097d3840bd7; P1SIZE=134209536
-P1_OLD=133ed4b9122306df9902b238a020c3f09e4861cce0d8feb707e09bf4f8809621
-OLDS="408b95169a562b41bae850650287f5844580f5ad9b4b5dcfd0f9cd7c06d07481"
+P1_OLD=fabea51ff032a52d8206473d9681a80b08c879d3a0497010f8924fccf663bf2d
+OLDS="7a568ec06f7d2826fd1f62efd83f099b47e3dbdd61f53fd6d9e3abb3c13aba9a"
 BAD=c1f25a87e659f9b72c1df23c8c276107c3a72e805bd680cf784f504d4bd7372f
 chk() { G=$(sha256sum "$1"); G=${G%% *}; [ "$G" = "$2" ] || { echo "ABORT: hash $1: $G"; exit 1; }; S=$(wc -c < "$1" | tr -d "[:space:]"); [ "$S" = "$3" ] || { echo "ABORT: size $1: $S"; exit 1; }; }
 for f in "$K" "$D" "$TAB" "$P1"; do [ -f "$f" ] || { echo "ABORT: missing $f"; exit 1; }; done

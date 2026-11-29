@@ -21,7 +21,7 @@ mkdir -p target/linux/armsr/files/arch/arm64/boot/dts/realtek
 cp "$ROOT/rtd1296-ars2.dts" target/linux/armsr/files/arch/arm64/boot/dts/realtek/rtd1296-ars2.dts
 cp "$ROOT/ref/realtek-dts-Makefile" target/linux/armsr/files/arch/arm64/boot/dts/realtek/Makefile
 cp "$ROOT/ref/armsr-image-Makefile" target/linux/armsr/image/Makefile
-sh "$ROOT/scripts-mac/mac_integrate.sh" hwnat
+sh "$ROOT/scripts-mac/mac_integrate.sh" all
 
 mkdir -p target/linux/armsr/base-files/etc/dropbear target/linux/armsr/base-files/etc/apk/keys
 cp "$ROOT/ref/ars2-apk-signing-public-key.pub" target/linux/armsr/base-files/etc/apk/keys/ars2-ci.pem

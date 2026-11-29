@@ -19,9 +19,11 @@ make verify    # Python、Shell、ShellCheck 和 diff 静态检查
 | `scripts/prepare_go.py` | 下载并校验固定 Go 工具链 |
 | `scripts/apply_ars2.sh` | 注入 DTS、驱动、配置、页面和系统修复 |
 | `scripts/package_kmod_repo.py` | 生成精确 ABI 的签名 kmod 仓库并拒绝元数据污染 |
+| `scripts-mac/mac_integrate.sh` | 在无 KDIR 的全新树或已有构建树中统一集成 eMMC、GMAC、SATA 和 HWNAT |
 | `scripts-mac/make_rescue_pack.py` | 从 sysupgrade 提取并校验恢复材料 |
 | `scripts-mac/gen_flash_combined.py` | 生成绑定固件哈希和布局的 rescue 脚本 |
-| `scripts-mac/flash_integrated.sh` | 当前 integrated 基线恢复 |
+| `scripts-mac/flash_release.sh` | 当前 release 基线恢复 |
+| `scripts-mac/flash_integrated.sh` | 旧 integrated 基线恢复 |
 | `scripts-mac/flash_rollback-quad-final.sh` | 早期 quad-final 回滚 |
 
 只有显式设置 `ARS2_AUTHORIZED_KEYS` 才注入 SSH 公钥。CI 不读取本机 `.local` 文件。

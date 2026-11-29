@@ -8,6 +8,16 @@
 <pre style="white-space:pre-wrap;max-height:24em;overflow:auto"><%= message %></pre>
 <% end %>
 
+<h3>下载设置</h3>
+<form method="post" action="/cgi-bin/luci/admin/system/ars2_ota">
+	<input type="hidden" name="token" value="<%=token%>" />
+	<input type="hidden" name="action" value="save_proxy" />
+	<label for="proxy_url">下载加速地址（可选）</label>
+	<input id="proxy_url" type="text" name="proxy_url" value="<%= pcdata(proxy_url) %>" placeholder="https://gh-proxy.com/" size="60" />
+	<input type="submit" value="保存加速地址" />
+</form>
+<p>留空表示直连 GitHub。只影响 Release 文件下载，不影响版本 API 查询；请使用可信的 HTTP(S) 代理。</p>
+
 <h3>1. 查询 stable Release</h3>
 <form method="post" action="/cgi-bin/luci/admin/system/ars2_ota">
 	<input type="hidden" name="token" value="<%=token%>" />

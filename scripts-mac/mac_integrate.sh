@@ -1,6 +1,6 @@
 #!/bin/sh
-# mac_integrate.sh — 把三个移植驱动内置集成进内核树（在首次编译产出 KDIR 后运行）
-# 适配自 repo/scripts/{emmc,gmac,sata}_integrate.sh
+# mac_integrate.sh — 把移植驱动内置集成进内核树；无 KDIR 时使用仓库内上游 Makefile
+# shellcheck disable=SC2016
 set -ex
 ISTREE=${ISTOREOS:?set ISTOREOS to the iStoreOS source directory}
 WIN=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
@@ -27,8 +27,7 @@ sync_hwnat() {
 # 只同步 hwnat 源码，不需要 KDIR：mac_integrate.sh hwnat
 if [ "${1:-}" = hwnat ]; then sync_hwnat; echo "=== hwnat sync done ==="; exit 0; fi
 
-KDIR=$(ls -d build_dir/target-aarch64*/linux-armsr_armv8/linux-6.12.* | head -1)
-[ -d "$KDIR" ] || { echo "KDIR not found - run first compile"; exit 1; }
+KDIR=$(find build_dir -maxdepth 3 -type d -path '*linux-armsr_armv8/linux-6.12.*' 2>/dev/null | head -1)
 sync_hwnat
 
 # ===== eMMC =====
@@ -40,7 +39,10 @@ cp "$WIN/port/emmc/rtkemmc.c" "$WIN/port/emmc/rtkemmc.h" \
    "$WIN/port/emmc/lockapi_stub.c" "$DST/"
 cp "$WIN/port/emmc/Kbuild.builtin" "$DST/Makefile"
 cp -r "$WIN/port/emmc/include" "$DST/"
-cp "$KDIR/drivers/mmc/host/Makefile" target/linux/armsr/files/drivers/mmc/host/Makefile
+if [ -n "$KDIR" ]; then
+  cp "$KDIR/drivers/mmc/host/Makefile" target/linux/armsr/files/drivers/mmc/host/Makefile
+fi
+[ -f target/linux/armsr/files/drivers/mmc/host/Makefile ] || { echo "mmc host Makefile missing"; exit 1; }
 grep -q rtkemmc_port target/linux/armsr/files/drivers/mmc/host/Makefile || \
   echo 'obj-$(CONFIG_ARCH_REALTEK)		+= rtkemmc_port/' >> target/linux/armsr/files/drivers/mmc/host/Makefile
 
@@ -50,8 +52,11 @@ rm -rf "$DST"; mkdir -p "$DST"
 cp "$WIN/port/gmac/r8169soc.c" "$WIN/port/gmac/chip_stub.c" "$DST/"
 cp "$WIN/port/gmac/Kbuild.builtin" "$DST/Makefile"
 cp -r "$WIN/port/gmac/include" "$DST/"
-cp "$KDIR/drivers/net/ethernet/realtek/Makefile" \
-   target/linux/armsr/files/drivers/net/ethernet/realtek/Makefile
+if [ -n "$KDIR" ]; then
+  cp "$KDIR/drivers/net/ethernet/realtek/Makefile" \
+     target/linux/armsr/files/drivers/net/ethernet/realtek/Makefile
+fi
+[ -f target/linux/armsr/files/drivers/net/ethernet/realtek/Makefile ] || { echo "realtek net Makefile missing"; exit 1; }
 grep -q r8169soc_port target/linux/armsr/files/drivers/net/ethernet/realtek/Makefile || \
   echo 'obj-$(CONFIG_ARCH_REALTEK)	+= r8169soc_port/' >> target/linux/armsr/files/drivers/net/ethernet/realtek/Makefile
 # MII 由 8139CP 拉起
@@ -69,7 +74,10 @@ rm -rf "$DST"; mkdir -p "$DST"
 cp "$WIN/port/sata/ahci_rtk.c" "$WIN/port/sata/phy-rtk-sata.c" "$DST/"
 cp -r "$WIN/port/gmac/include" "$DST/"
 cp "$WIN/port/sata/Kbuild.builtin" "$DST/Makefile"
-cp "$KDIR/drivers/ata/Makefile" target/linux/armsr/files/drivers/ata/Makefile
+if [ -n "$KDIR" ]; then
+  cp "$KDIR/drivers/ata/Makefile" target/linux/armsr/files/drivers/ata/Makefile
+fi
+[ -f target/linux/armsr/files/drivers/ata/Makefile ] || { echo "ATA Makefile missing"; exit 1; }
 grep -q rtk_sata_port target/linux/armsr/files/drivers/ata/Makefile || \
   echo 'obj-$(CONFIG_ARCH_REALTEK)	+= rtk_sata_port/' >> target/linux/armsr/files/drivers/ata/Makefile
 

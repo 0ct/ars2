@@ -4,26 +4,11 @@
 
 ## 构建、发布与 OTA
 
-### KI-01：sysupgrade 产物契约不一致
+### 已关闭：KI-01 / KI-02
 
-**级别：高，发布阻断项。**
-
-预期使用 `.img` 作为升级镜像，且 `ars2-sysupgrade.bin` 应已停止生成；但当前 tag 的 `ref/armsr-image-Makefile` 仍包含 `IMAGES := sysupgrade.bin`，`ars2-ota` 也固定使用 `ars2-sysupgrade.bin`。
-
-这不是单纯修改 README 后缀的问题。需要统一：
-
-- OpenWrt image Makefile 和实际生成文件；
-- CI 校验路径、artifact 和 Release 文件名；
-- manifest 字段、SHA256SUMS、OTA 下载名和设备校验；
-- README、PROJECT 和 UPGRADE 中的示例。
-
-在完成前，不能认定 tag 的 CI/Release/OTA 链路可用。
-
-### KI-02：GitHub OTA 默认直连，缺少加速器配置
-
-当前默认下载地址为 `https://github.com/.../releases/download/...`，版本查询使用 `https://api.github.com/...`。在部分网络中可能超时或失败。
-
-需要支持可配置的下载加速前缀，例如 `https://gh-proxy.com/`，同时保留直连回退和自定义地址。Release 下载与 GitHub API 查询应分别处理，不能假定一个代理同时支持两者。不得为了绕过错误而关闭 TLS 校验。
+- 构建、CI、Release、OTA 和文档已统一使用 `ars2-sysupgrade.img`，旧 `.bin` 不再生成。
+- OTA 页面已提供可保存和清空的下载加速前缀；直连与代理拼接均通过真实下载、SHA-256 和 `sysupgrade -T` 验证。
+- 升级会保留认证信息并更新受管 overlay 文件，避免旧页面遮挡新 ROM。
 
 ### KI-03：首个 tag 尚未完成 CI/Release/OTA 闭环
 

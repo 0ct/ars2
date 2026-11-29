@@ -40,33 +40,22 @@ QuickStart 首页“固件更新”指向 `/admin/system/flash`。WAN zone 管�
 
 ### 当前真机基线
 
+当前运行的是完整 Linux 构建的 `.img` 版本，已实际 sysupgrade 并验证认证、配置、应用和受管文件同步。
+
 | 对象 | 文件 | SHA-256 | 大小 |
 | --- | --- | --- | ---: |
-| sysupgrade | `output/ars2-25.12-integrated-sysupgrade.bin` | `470f640d3eb96b740bab2b1c48235cdfecf7200526b59553ac4759f10b77b8c8` | 155,904,262 B |
-| kernel | `output/ars2-25.12-kernel-integrated-hdrfix.bin` | `1851f95153bca86a55b78d29a32e13e0b3c89420a4045c15d6a3529223f51932` | 21,672,448 B |
-| DTB（对齐） | `output/ars2-dtb-integrated.pad.bin` | `620c1e306d5d179458059e976c3aa30b341ccb162e87bb872eb5e5c30a325f22` | 10,240 B |
-| 主 fw table | `output/ars2-fwtable-integrated.bin` | `408b95169a562b41bae850650287f5844580f5ad9b4b5dcfd0f9cd7c06d07481` | 512 B |
-| p1 | `output/ars2-p1-integrated.pad.img` | `cadf795e2e5b05e17daae05756b572a8ff32f0d27349c3f07b858097d3840bd7` | 134,209,536 B |
-| rescue 脚本 | `scripts-mac/flash_integrated.sh` | `8c75adfa5711c54ad0c020c6e32d4691afc74644484067cb94bc40ba600cdf0d` | 文本 |
+| sysupgrade | `output/ars2-25.12-release-sysupgrade.img` | `7eb338a63209c320459b1e4804c73fe54586a7c9d271b78c216078660ca0b9b2` | 155,904,000 B |
+| kernel | `output/ars2-25.12-kernel-release-hdrfix.bin` | `c932df1087da8a5f7eb0ec70e460343c3667b3d1f91ae5db6430e3c26937c4b3` | 21,672,448 B |
+| DTB（对齐） | `output/ars2-dtb-release.pad.bin` | `620c1e306d5d179458059e976c3aa30b341ccb162e87bb872eb5e5c30a325f22` | 10,240 B |
+| 主 fw table | `output/ars2-fwtable-release.bin` | `53651c10b4f6cb2910d3d169721c4b2c79f5600c4a956a263ab1285dcc533899` | 512 B |
+| p1 | `output/ars2-p1-release.pad.img` | `3b681a3b9e27cee4faab5364c0a44cf6156d401a87a028a6202896c4b382cbd3` | 134,209,536 B |
+| rescue 脚本 | `scripts-mac/flash_release.sh` | `989c281ba2eacd9809d136851171e69bdc46650f4d692450624089c33365c0e9` | 文本 |
 
-integrated 已实际安装并完成断电恢复验证。早期 quad-final 只作为回滚材料，使用 `scripts-mac/flash_rollback-quad-final.sh`。
-
-### Linux 构建候选
-
-最新候选关闭未使用的 initramfs，并包含 APK、RPS、按键、OTA 和页面修复：
-
-| 对象 | 文件 | SHA-256 |
-| --- | --- | --- |
-| sysupgrade | `output/ars2-25.12-noinitramfs-sysupgrade.bin` | `c338d9292804ee9b63a81f02e20f535e0a40445d439c2f67c4b8c973834c0de5` |
-| kernel | `output/ars2-25.12-kernel-noinitramfs-hdrfix.bin` | `d12dcf2e0bf1afc5d7944dded21e3fe1380cbc4ceb43172e89b9e6cac8c036ae` |
-| DTB | `output/ars2-dtb-noinitramfs.pad.bin` | `620c1e306d5d179458059e976c3aa30b341ccb162e87bb872eb5e5c30a325f22` |
-| 主 fw table | `output/ars2-fwtable-noinitramfs.bin` | `6b98fd493683c0da0f36b33a40daf36ba7b83b33965d4401db7099c0dbbd32df` |
-| p1 | `output/ars2-p1-noinitramfs.pad.img` | `f002bb0213604bee04253b52cee6a519275531c145cec423d755de002b19d556` |
-
-该候选通过真机 `sysupgrade -T`，但未作为当前运行基线。Release 以 CI 实际产物为准，不能把本地候选哈希写成线上哈希。
+integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线上产物仍以 CI 实际输出和 SHA256SUMS 为准。
 
 ## 关键实现
 
+- **统一驱动集成**：`mac_integrate.sh` 在全新树或已有构建树中同步 eMMC、GMAC、SATA 和 HWNAT，确保 sysupgrade 使用的 kernel 包含启动盘驱动。
 - **四核启动**：私有 `rtk-spin-table` ops 使用 `ioremap()`、32 位 `writel_relaxed()` 和 `sev` 启动次级 CPU。
 - **链路状态**：`get_link_ksettings` 报告端口速率和双工，`ndo_open` 触发 `linkwatch_fire_event()`。
 - **首页稳定性**：Unix socket 有界等待，i18n 请求有界取消，普通 GET 仅一次退避重试，POST 不重放。

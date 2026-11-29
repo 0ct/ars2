@@ -6,6 +6,8 @@
 
 正常使用 LuCI **系统 → 备份与更新**，默认保留设置。平台不支持 `-n`：p3 overlay 本来就会被保留，不能把“不清空 p3”误当成标准的不保留配置模式。
 
+除常规配置外，ARS2 明确保留 `/etc/passwd`、`/etc/shadow` 和 `/etc/dropbear/authorized_keys`，避免升级改变既有登录方式。升级切换前会移除明确列出的受管 upper 文件，启动时再同步 OTA 和升级脚本，避免旧 overlay 覆盖新 ROM；已有 `/etc/config/ars2_ota` 不被覆盖，只在缺失时创建。
+
 ## 镜像格式
 
 sysupgrade 是带 fwtool metadata 的未压缩 tar：
@@ -87,7 +89,7 @@ ARS2 使用独立 `flash_ars2.js`，避免浏览器继续读取旧缓存。完�
 
 ## rescue 守卫
 
-当前基线使用 `scripts-mac/flash_integrated.sh`；回滚使用 `flash_rollback-quad-final.sh`。脚本由 `gen_flash_combined.py` 绑定固件、布局和哈希生成，不能手改旧哈希绕过检查。
+当前基线使用 `scripts-mac/flash_release.sh`；旧 integrated 和 quad-final 分别使用对应的旧基线脚本，回滚使用 `flash_rollback-quad-final.sh`。脚本由 `gen_flash_combined.py` 绑定固件、布局和哈希生成，不能手改旧哈希绕过检查。
 
 - 合法旧表：要求 p1 为脚本已知状态。
 - 已知的本基线失效表：允许完整重建 p1，包括部分写入状态。
@@ -95,6 +97,12 @@ ARS2 使用独立 `flash_ars2.js`，避免浏览器继续读取旧缓存。完�
 - 不写 bootloader、rescue、gold、MBR、p2、p3 或 SATA。
 
 旧 `flash_stable.sh` 和早期 WSL 写盘脚本不属于当前恢复路径。
+
+## OTA 下载设置
+
+Release 固件统一命名为 `ars2-sysupgrade.img`。OTA 页面提供可选“下载加速地址”，保存后按 `加速前缀 + 完整 GitHub Release URL` 请求文件，例如 `https://gh-proxy.com/https://github.com/0ct/ars2/releases/download/...`。留空表示直连，末尾 `/` 可省略。
+
+加速地址只影响 Release 文件下载，不改变 GitHub API 查询、manifest 校验、SHA-256 或 `sysupgrade -T`。自定义 `base_url` 覆盖地址保持原样，不再叠加代理。应使用可信代理，不能关闭 TLS 校验。
 
 ## 信任边界
 

@@ -2,7 +2,7 @@
 # shellcheck disable=SC3043
 set -eu
 
-IMAGE_NAME=ars2-sysupgrade.bin
+IMAGE_NAME=ars2-sysupgrade.img
 ROOT=/tmp/ars2-ota
 REPOSITORY=${ARS2_OTA_REPOSITORY:-$(uci -q get ars2_ota.config.repository 2>/dev/null || true)}
 [ -n "$REPOSITORY" ] || REPOSITORY=0ct/ars2
@@ -20,12 +20,22 @@ valid_tag() {
 }
 
 base_url() {
-	local override
+	local override proxy url
 	override=${ARS2_OTA_BASE_URL:-$(uci -q get ars2_ota.config.base_url 2>/dev/null || true)}
 	if [ -n "$override" ]; then
 		printf '%s/%s\n' "${override%/}" "$1"
+		return 0
+	fi
+	proxy=${ARS2_OTA_PROXY_URL:-$(uci -q get ars2_ota.config.proxy_url 2>/dev/null || true)}
+	url="https://github.com/$REPOSITORY/releases/download/$1"
+	if [ -n "$proxy" ]; then
+		case "$proxy" in
+			*/) ;;
+			*) proxy="$proxy/" ;;
+		esac
+		printf '%s%s\n' "$proxy" "$url"
 	else
-		printf 'https://github.com/%s/releases/download/%s\n' "$REPOSITORY" "$1"
+		printf '%s\n' "$url"
 	fi
 }
 

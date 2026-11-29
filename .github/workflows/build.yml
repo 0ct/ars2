@@ -68,7 +68,7 @@ jobs:
       - name: Validate generated sysupgrade
         run: |
           mkdir -p output
-          python3 scripts-mac/make_rescue_pack.py ci .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.bin ref/ars2-fwtable-base.bin 408b95169a562b41bae850650287f5844580f5ad9b4b5dcfd0f9cd7c06d07481
+          python3 scripts-mac/make_rescue_pack.py ci .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img ref/ars2-fwtable-base.bin 408b95169a562b41bae850650287f5844580f5ad9b4b5dcfd0f9cd7c06d07481
           python3 scripts/package_kmod_repo.py --packages-dir .build/istoreos/bin/targets/armsr/armv8/packages --apk .build/istoreos/staging_dir/host/bin/apk --keys-dir .build/istoreos --output output/ars2-kmods
           cp .build/istoreos/public-key.pem output/ars2-kmods/ars2-signing-public-key.pem
 
@@ -77,7 +77,7 @@ jobs:
         with:
           name: ars2-ci-${{ github.run_id }}
           path: |
-            .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.bin
+            .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img
             output/ars2-p1-ci.pad.img
             output/ars2-fwtable-ci.bin
             output/ars2-kmods/**
@@ -107,7 +107,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p dist
-          cp release/.build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.bin dist/ars2-sysupgrade.bin
+          cp release/.build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img dist/ars2-sysupgrade.img
           cp -R release/output/ars2-kmods/. dist/
           python3 - <<'PY'
           import hashlib, json
@@ -115,7 +115,7 @@ jobs:
           dist = Path('dist')
           lock = json.loads(Path('upstream.lock').read_text())
           kmod = json.loads((dist / 'ars2-kmod-manifest.json').read_text())
-          image = dist / 'ars2-sysupgrade.bin'
+          image = dist / 'ars2-sysupgrade.img'
           manifest = {
               'schema': 1,
               'tag': __import__('os').environ['GITHUB_REF_NAME'],

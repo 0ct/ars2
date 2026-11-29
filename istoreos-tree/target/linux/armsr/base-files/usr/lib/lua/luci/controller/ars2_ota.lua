@@ -15,6 +15,13 @@ local function run(arguments)
 	return sys.exec("/usr/sbin/ars2-ota " .. arguments .. " 2>&1")
 end
 
+local function valid_proxy_url(value)
+	if value == "" then
+		return true
+	end
+	return #value <= 240 and not value:find("%s") and value:match("^https?://[%w%-%._~:/]+$") ~= nil
+end
+
 local function releases_from_json(raw)
 	local result = {}
 	local data = jsonc.parse(raw)
@@ -27,11 +34,11 @@ local function releases_from_json(raw)
 			for _, asset in ipairs(release.assets or {}) do
 				assets[asset.name] = asset.size
 			end
-			if assets["ars2-sysupgrade.bin"] and assets.SHA256SUMS and assets["manifest.json"] then
+			if assets["ars2-sysupgrade.img"] and assets.SHA256SUMS and assets["manifest.json"] then
 				result[#result + 1] = {
 					tag = release.tag_name,
 					published = release.published_at or "",
-					size = assets["ars2-sysupgrade.bin"],
+					size = assets["ars2-sysupgrade.img"],
 				}
 			end
 		end
@@ -46,7 +53,15 @@ function render_ota()
 	local message = ""
 	local releases = {}
 
-	if action == "check" then
+	if action == "save_proxy" then
+		local proxy_url = http.formvalue("proxy_url") or ""
+		if not valid_proxy_url(proxy_url) then
+			message = "加速地址必须为空或以 http:// 或 https:// 开头，且不能包含空格。"
+		else
+			local rc = sys.call("/sbin/uci set ars2_ota.config.proxy_url=" .. util.shellquote(proxy_url) .. " && /sbin/uci commit ars2_ota")
+			message = rc == 0 and "下载加速地址已保存。" or "保存加速地址失败。"
+		end
+	elseif action == "check" then
 		releases = releases_from_json(run("list"))
 		if #releases == 0 then
 			message = "没有找到包含完整 ARS2 资产的 stable Release；请检查网络、权限或稍后再试。"
@@ -80,6 +95,7 @@ function render_ota()
 		releases = releases,
 		verified = verified,
 		status = xml.pcdata(status),
+		proxy_url = util.trim(sys.exec("/sbin/uci -q get ars2_ota.config.proxy_url 2>/dev/null")),
 		pcdata = xml.pcdata,
 	})
 end
