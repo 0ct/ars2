@@ -35,6 +35,6 @@ make verify    # Python、Shell、ShellCheck 和 diff 静态检查
 - Docker 启动修改通过 `patch_ars2_docker.py` 注入。
 - 构建产物、备份、私钥和本地配置不进入 Git。
 
-## 旧脚本边界
+## 恢复边界
 
-目录中其余 WSL 脚本属于早期实验管线，可能包含旧地址、旧布局或整包写入逻辑。它们不是当前构建或恢复入口，不得直接用于当前设备。当前恢复只使用由最新固件哈希生成并带守卫的 `scripts-mac/flash_*.sh`。
+旧实验脚本已删除。当前恢复只使用由最新固件哈希生成并带守卫的 `scripts-mac/flash_*.sh`；不要把上游 `scripts/feeds` 或旧安装器当作本仓库写盘工具。
