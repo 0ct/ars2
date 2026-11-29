@@ -83,6 +83,7 @@ jobs:
 
       - name: Validate generated sysupgrade
         run: |
+          export PATH="$PWD/.build/istoreos/staging_dir/host/bin:$PATH"
           mkdir -p output
           .build/istoreos/staging_dir/host/bin/fwtool -q -s output/ars2-ci.ucert .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img
           .build/istoreos/staging_dir/host/bin/fwtool -q -T -s /dev/null .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img | \
