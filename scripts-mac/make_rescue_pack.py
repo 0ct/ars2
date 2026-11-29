@@ -10,7 +10,8 @@ if len(sys.argv) != 5:
     raise SystemExit("usage: make_rescue_pack.py NAME SYSUPGRADE CURRENT_TABLE CURRENT_TABLE_SHA256")
 
 name, image, table_path, old_table_sha = sys.argv[1:]
-out = Path(os.environ.get("ARS2_WORK", Path(__file__).resolve().parent.parent.parent)) / "output"
+out = Path(os.environ.get("ARS2_WORK", Path(__file__).resolve().parent.parent)) / "output"
+out.mkdir(parents=True, exist_ok=True)
 old = Path(table_path).read_bytes()
 sha = lambda b: hashlib.sha256(b).hexdigest()
 assert len(old) == 512 and old[:8] == b"VERONA__"
