@@ -90,6 +90,25 @@ jobs:
           .build/istoreos/staging_dir/host/bin/fwtool -q -T -s /dev/null .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img | \
             .build/istoreos/staging_dir/host/bin/ucert -V -m - -c output/ars2-ci.ucert -p .build/istoreos/key-build.pub
           python3 scripts-mac/make_rescue_pack.py ci .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img ref/ars2-fwtable-base.bin 408b95169a562b41bae850650287f5844580f5ad9b4b5dcfd0f9cd7c06d07481
+
+      - name: Upload validated image and public signing evidence
+        uses: actions/upload-artifact@v6
+        with:
+          name: ars2-image-${{ github.run_id }}
+          path: |
+            .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img
+            .build/istoreos/bin/targets/armsr/armv8/packages/packages.adb
+            .build/istoreos/public-key.pem
+            output/ars2-p1-ci.pad.img
+            output/ars2-fwtable-ci.bin
+            ref/ars2-sysupgrade-signing-public-key.pub
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Package and verify signed kmod repository
+        run: |
+          export PATH="$PWD/.build/istoreos/staging_dir/host/bin:$PATH"
+          cmp ref/ars2-apk-signing-public-key.pub .build/istoreos/public-key.pem
           python3 scripts/package_kmod_repo.py --packages-dir .build/istoreos/bin/targets/armsr/armv8/packages --apk .build/istoreos/staging_dir/host/bin/apk --keys-dir .build/istoreos --output output/ars2-kmods
           cp .build/istoreos/public-key.pem output/ars2-kmods/ars2-signing-public-key.pem
 
