@@ -4,7 +4,8 @@
 
 ## 功能状态
 
-- 四核 Cortex-A53，Linux 6.12.94，正常重启与看门狗复位。
+- 四核 Cortex-A53、约 4 GiB 可用内存，Linux 6.12.94，正常重启与看门狗复位。
+- 真实 CPU 温度、QuickStart 温度显示和 85°C 自动风扇控制。
 - 板载 `eth0` WAN 和 `eth1` LAN，支持 IPv4/IPv6、软件 NAT 和公共/运营商 DNS。
 - LuCI、iStore、QuickStart、ttyd、DiskMan 和 Docker/Compose。
 - SATA 原分区挂载、eMMC overlay 持久化、USB RTL8153B 维护网络。
@@ -59,7 +60,7 @@ make -C .build/istoreos ... # 已准备构建树中的 OpenWrt 目标
 
 仓库使用持久 secret `ARS2_APK_SIGNING_KEY` 签名 APK 索引，并使用 `ARS2_SYSUPGRADE_SIGNING_KEY` 对 sysupgrade 进行 OpenWrt usign/ucert 签名。对应公钥分别固定在 `ref/ars2-apk-signing-public-key.pub` 和 `ref/ars2-sysupgrade-signing-public-key.pub`，CI 会校验密钥和签名身份。
 
-**APK 签名不等于 sysupgrade 强制签名。** 当前镜像信任仍依赖发布渠道、manifest 和哈希校验，边界见升级文档。
+sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查签名；APK 签名使用另一套密钥，不能替代固件签名。本地测试签名已完成真机升级验收，正式 CI 签名 Release 和 OTA 仍需闭环验收，边界见升级文档。
 
 ## 安全说明
 

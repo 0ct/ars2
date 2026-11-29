@@ -19,7 +19,7 @@ sysupgrade-ars2/
 ├── dtb
 ├── root
 └── manifest.json
-[fwtool metadata/trailer]
+[fwtool metadata/usign-ucert signature/trailer]
 ```
 
 - `CONTROL` 必须为 `BOARD=ars2`。
@@ -48,11 +48,12 @@ fw table 校验和是 `bytes[12:496]` 的逐字节累加和，存放于 offset 8
 
 页面检查和写盘前都会重新预检，不信任早先的 `/tmp` 状态：
 
-1. board、target、metadata、布局、CONTROL 和精确 tar 成员；
-2. MBR、p1 容量、启动盘和 overlay 关系；
-3. payload 大小、SHA-256、SquashFS/DTB magic 和 ARM64 kernel 头；
-4. 当前 fw table 的签名、版本、结构、checksum、条目和固定偏移；
-5. 新 kernel/DTB/root 边界和 `/tmp` 可用空间。
+1. fwtool usign/ucert 签名、证书有效期和受信公钥；
+2. board、target、metadata、布局、CONTROL 和精确 tar 成员；
+3. MBR、p1 容量、启动盘和 overlay 关系；
+4. payload 大小、SHA-256、SquashFS/DTB magic 和 ARM64 kernel 头；
+5. 当前 fw table 的签名、版本、结构、checksum、条目和固定偏移；
+6. 新 kernel/DTB/root 边界和 `/tmp` 可用空间。
 
 硬校验失败返回 74，不能依赖页面 Force 绕过。tar 只按精确成员名提取，不执行镜像内脚本。
 
@@ -72,7 +73,7 @@ fw table 校验和是 `bytes[12:496]` 的逐字节累加和，存放于 offset 8
 
 ## 页面实现
 
-ARS2 使用独立 `flash_ars2.js`，避免浏览器继续读取旧缓存。完整校验需要约 24–33 秒，因此页面 RPC 超时单独设为 120 秒，并且只运行一次完整 `sysupgrade --test`，不再串行执行两遍。
+ARS2 使用独立 `flash_ars2.js`，避免浏览器继续读取旧缓存。完整签名和布局校验可能需要约 30–45 秒，因此页面 RPC 超时单独设为 120 秒，并且只运行一次完整 `sysupgrade --test`，不再串行执行两遍。
 
 正常镜像会进入包含大小、SHA-256 和“保留设置”的确认页。无效文件会显示错误并禁用“继续”。取消会删除上传文件。
 
@@ -106,6 +107,8 @@ Release 固件统一命名为 `ars2-sysupgrade.img`。OTA 页面提供可选“�
 
 ## 信任边界
 
-manifest、sidecar SHA-256 和页面校验能发现损坏及布局不一致，但不是强制数字签名。设备当前有 `usign`，没有 `ucert`，未启用 `REQUIRE_IMAGE_SIGNATURE`。APK 的 EC 签名与 OpenWrt usign/ucert 固件签名是两套机制，不能相互替代。
+当前镜像启用 `REQUIRE_IMAGE_SIGNATURE=1`，包含 `ucert`，并在 fwtool trailer 中携带 OpenWrt usign/ucert 签名。页面检查、命令行 `sysupgrade -T` 和 stage2 写盘前都使用 `/etc/opkg/keys` 中的公钥验签；manifest 和 SHA-256 继续负责布局与逐段完整性检查。
 
-在完整信任链实现前，应只从受信 Release 获取固件，并核对发布页哈希。
+正式 CI 公钥固定于 `ref/ars2-sysupgrade-signing-public-key.pub`，指纹为 `bbd9fa16c5b13031`。本地验收使用独立测试公钥，不属于正式 Release 信任链。APK 的 EC 签名与固件 usign/ucert 签名是两套机制，不能混用。
+
+证书包含有效期，设备时间必须已通过 NTP 或人工校准。时间早于证书生效时间时验签会拒绝镜像；不要使用 `-F` 绕过。真实 CI 签名 Release 和 OTA 仍需单独完成闭环验收。

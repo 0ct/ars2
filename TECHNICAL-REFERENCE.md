@@ -67,8 +67,8 @@
 | --- | --- | --- |
 | 内核 / Docker | 4.9 / Docker 20.10 | 6.12.94 / Docker 29 |
 | SMP | 四核 `rtk-spin-table` | 四核同一启动语义，已验证 |
-| 内存 | 官方可见 4 GiB | 当前低 2 GiB，厂商重映射机制未知 |
-| 温控 | RTK thermal、85°C active trip、3°C 回差 | 无 thermal zone；gpio-fan 保留 |
+| 内存 | 官方可见 4 GiB | 两段 RAM 排除 32 MiB MMIO 窗口；约 4 GiB 和 3 GiB 实际读写已验证 |
+| 温控 | RTK thermal、85°C active trip、3°C 回差 | RTD129x thermal zone、同温层风扇控制和连续读数已验证 |
 | 网络 | Realtek HWNAT 配置 | 双口数据面和软件 NAT；硬件 NAPT 未启用 |
 | 升级 | install_a 整机写入 | 只写主表、kernel、DTB、p1 |
 | 包管理 | opkg | apk，精确 ABI 的签名 kmod 仓库 |
@@ -82,7 +82,7 @@
 
 当前设备的只读备份已确认 eMMC boot0/boot1 为全零，主/gold 表可独立校验；没有依赖 install_a 的启动恢复。实际 p1 写入断电后，rescue 恢复已验证。
 
-仍未知的项目包括官方温度/调频驱动本体、4 GiB 高端内存处理、部分 HWNAT 能力和若干 GPIO 与外壳灯的一一对应。这些项目需要源码、原理图或新的只读证据，不通过猜寄存器实现。
+官方温度寄存器、换算和风扇温层已完成移植；4 GiB 也已通过显式排除 MMIO 窗口实现并完成真机验证。仍未知的项目包括调频/电压调节、部分 HWNAT 能力和若干 GPIO 与外壳灯的一一对应。这些项目需要源码、原理图或新的只读证据，不通过猜寄存器实现。
 
 ## 第一方来源
 

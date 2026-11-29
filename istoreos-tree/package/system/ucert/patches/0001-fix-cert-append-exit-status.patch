@@ -1,0 +1,15 @@
+--- a/ucert.c
++++ b/ucert.c
+@@ -228,11 +228,11 @@
+ 
+ 	blob_buf_init(&sigbuf, 0);
+ 	blob_put(&sigbuf, CERT_ATTR_SIGNATURE, filebuf, len);
+ 	ret = write_file(certfile, sigbuf.head, blob_raw_len(sigbuf.head), true);
+ 	blob_buf_free(&sigbuf);
+-	return ret;
++	return ret ? 0 : 1;
+ }
+ #endif
+ 
+ /* verify the signature of a single chain element */
+ static int cert_verify_blob(struct blob_attr *cert[CERT_ATTR_MAX],

@@ -10,9 +10,9 @@
 - OTA 页面已提供可保存和清空的下载加速前缀；直连与代理拼接均通过真实下载、SHA-256 和 `sysupgrade -T` 验证。
 - 升级会保留认证信息并更新受管 overlay 文件，避免旧页面遮挡新 ROM。
 
-### KI-03：首个 tag 尚未完成 CI/Release/OTA 闭环
+### KI-03：CI/Release/OTA 闭环尚未完成
 
-`v25.12.5-ars2.1` 已创建，但 CI 改为手动执行，当前没有 stable Release。只有 tag 构建成功、资产校验通过、真机验收并晋升 stable 后，OTA 才会列出该版本。
+CI 为手动执行，现有 tag 尚未形成经过真机验收的 stable Release。只有新 tag 构建成功、资产校验通过、真机验收并晋升 stable 后，OTA 才会列出该版本。
 
 本地候选通过 `sysupgrade -T` 不等于线上 Release 已验收；本地候选哈希也不能代替 CI 产物哈希。
 
@@ -22,23 +22,18 @@
 
 ## 首页与硬件适配
 
-### KI-05：CPU 温度仍未知
+### 已关闭：KI-05 / KI-06
 
-当前系统没有 CPU thermal zone，只有 gpio-fan 的 cooling device/hwmon。QuickStart 显示“—”是避免伪造读数，并不表示温度功能已经实现。
-
-需要找到可确认兼容的 RTD1296 传感器驱动、寄存器和标定依据，再接入 thermal zone 与风扇 cooling map。没有证据前不显示 0℃ 或猜测温度。
-
-### KI-06：仅暴露低 2 GiB 内存
-
-官方规格为 4 GiB，当前为避免 `0x98000000` 外设窗口问题只暴露低 2 GiB。官方厂商内存重映射机制尚未掌握，不能直接扩大 DTS memory 范围。
+- RTD129x thermal 驱动已按厂商传感器源码和同代 6.x 实现接入。真机连续读数正常，QuickStart 显示实际温度；85°C active fan trip、3°C 回差和 130°C critical trip 已注册。
+- DTS 使用两段内存，排除 `0x98000000–0x981fffff` 的 MMIO/RBUS 窗口，同时保留厂商其他保留洞。真机约 4 GiB 可用，四核、3 GiB 逐页读写、eMMC、SATA、USB、温控和 Docker 回归通过；没有关闭内核 `ioremap` 的 RAM 保护。
 
 ### KI-07：硬件 NAT 未适配
 
 当前双网口使用已移植的数据面和软件 NAT。L3/L4 硬件 NAPT/offload 未启用，不能将驱动名 `hwnat` 或官方配置项当作硬件加速已经生效。
 
-### KI-08：风扇、调频和电源管理未完整适配
+### KI-08：调频和电源管理未完整适配
 
-- 没有真实温度驱动的自动风扇控制。
+- 真实温度驱动的自动风扇控制已完成并验证。
 - CPU 调频、电压调节和厂商 TEE 电源管理未实现。
 - 不采用官方 G2227 poweroff 路径；其关机后需要重新插拔电源的限制仍需单独评估。
 
@@ -53,9 +48,9 @@ RTL8153B 和当前 SATA 磁盘已验证，但 USB 供电映射仍沿用可用的
 
 ## 安全与恢复
 
-### KI-11：sysupgrade 签名正在验收
+### KI-11：正式 CI 签名链路正在验收
 
-候选实现已加入 `ucert`、固定 usign 公钥、`REQUIRE_IMAGE_SIGNATURE=1` 和写盘前重复验签；CI 使用独立持久 secret 并发布公钥。仍需用真实 CI 签名镜像完成迁移和升级验收，不能把“代码已加入”当作信任链已上线。
+本地独立测试密钥已完成真实签名镜像的 `sysupgrade -T` 和写盘升级。`ucert` 追加签名成功却返回 1 的上游问题已用精确补丁修复，并验证失败路径仍返回非零。正式设备镜像包含 `ucert`、固定 CI usign 公钥、`REQUIRE_IMAGE_SIGNATURE=1` 和写盘前重复验签；仍需用真实 CI 签名镜像完成迁移、公开 Release 和 OTA 验收。
 
 APK 的 EC 签名与 OpenWrt usign/ucert 固件签名不同，不能混称。
 

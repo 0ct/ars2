@@ -38,9 +38,11 @@ ARS2 的板载 WAN/LAN L2 数据面已移植并通过真机验证，软件路由
 | 功能 | 当前实现与边界 |
 | --- | --- |
 | 红/绿灯 | MISC GPIO 98/97，高有效；已验证 |
-| 风扇 | MISC GPIO 15，标准 `gpio-fan`；无真实温度来源，不启用自动温控 |
+| 温控 | RTD129x 传感器，真实 CPU thermal zone 和 hwmon；连续读数及首页显示正常 |
+| 风扇 | MISC GPIO 15，标准 `gpio-fan`；85°C 启动，82°C 停止 |
 | reset | MISC GPIO 100，低有效，`KEY_RESTART`；只记录事件 |
 | power | ISO GPIO 5，低有效，`KEY_POWER`；只记录事件 |
+| 内存 | 约 4 GiB；两段 RAM 排除 32 MiB MMIO 窗口，3 GiB 逐页读写通过 |
 | SATA | Realtek AHCI/PHY；ata1 6.0 Gbps，原分区只读识别后按需挂载 |
 | USB | 两个 DWC3/xHCI host，RTL8153B 维护网络可用 |
 | eMMC | HS200，p3 overlay 持久化 |
@@ -51,8 +53,6 @@ ARS2 的板载 WAN/LAN L2 数据面已移植并通过真机验证，软件路由
 
 - L3/L4 硬件 NAPT/offload 未启用。
 - 官方网口灯、SATA 活动灯和现代 LED trigger 的对应关系未完整建立。
-- 没有 RTD1296 CPU thermal zone；QuickStart 不显示伪造温度。
-- 官方 4 GiB 依赖厂商内存重映射机制，当前只暴露低 2 GiB。
 - CPU 调频、电压调节和厂商 TEE 电源管理未实现。
 - 双向 TCP/UDP、小包、复杂 VLAN、EEE 和长期压力仍需独立验证。
 

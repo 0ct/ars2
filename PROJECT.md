@@ -19,28 +19,29 @@
 | 功能 | 实现 | 验证结果 |
 | --- | --- | --- |
 | SMP | 私有 `rtk-spin-table` | `possible/present/online=0-3`，重启后保持四核 |
+| 内存 | 两段 RAM，排除 32 MiB MMIO 窗口 | 约 4 GiB 可用；3 GiB 逐页读写通过 |
 | WAN | 板载 `eth0`，DHCP | 千兆全双工，公网 IPv4/IPv6 和默认路由正常 |
 | LAN | 板载 `eth1` 加入 `br-lan` | 千兆全双工，客户端 DHCP、TCP、HTTP 正常 |
 | NAT | 软件 NAT + RPS | LAN→WAN 转发、DNS 和 HTTPS 正常 |
-| LuCI | 完整 LuCI、iStore、QuickStart、ttyd | 首页请求、链路显示和页面升级校验通过 |
+| LuCI | 完整 LuCI、iStore、QuickStart、ttyd | 首页请求、链路显示、CPU 温度和页面升级校验通过 |
 | DNS | 公共 DNS + 运营商 DNS | IPv4/IPv6、AAAA 和多路径解析正常 |
 | Docker | Docker、Compose、containerd、runc | 容器跨升级和重启运行，存储位于 SATA |
 | SATA | Realtek AHCI/PHY | ata1 6.0 Gbps，原 ext4 分区挂载，不格式化 |
 | eMMC | HS200，p3 overlay | 配置和软件包记录持久化 |
 | USB 维护网络 | RTL8153B 驱动及固件 | 可用于板载网口不可用时的维护 |
 | LED | GPIO 红/绿灯 | 已验证 |
-| 风扇 | `gpio-fan` | 有 cooling device；无真实温度传感器和自动温控 |
+| 温控与风扇 | RTD129x thermal + `gpio-fan` | 连续温度读数和 QuickStart 显示正常；85°C 启用风扇，3°C 回差 |
 | 按键 | 轮询 GPIO + evdev | reset/power 仅记录事件，不自动重启、关机或恢复出厂 |
 | 看门狗 | RTD119X restart | 正常重启多次验证 |
-| 升级 | ARS2 专用 sysupgrade | 页面校验、命令行升级、配置保留和断电恢复通过 |
+| 升级 | 强制 usign/ucert 验签的 ARS2 sysupgrade | 本地签名镜像的页面/命令行校验、命令行升级、配置保留和断电恢复通过 |
 
 QuickStart 首页“固件更新”指向 `/admin/system/flash`。WAN zone 管理输入为 `REJECT`，LAN 管理可用。
 
 ## 固件基线
 
-### 当前真机基线
+### 已验证回滚基线
 
-当前运行的是完整 Linux 构建的 `.img` 版本，已实际 sysupgrade 并验证认证、配置、应用和受管文件同步。
+以下完整 Linux 构建的 `.img` 已实际 sysupgrade 并验证认证、配置、应用和受管文件同步，作为后续候选版本的回滚基线。当前源码还包含已单独验收的 4 GiB 内存、真实温控和强制 sysupgrade 验签修复；正式发布哈希以新 CI Release 为准。
 
 | 对象 | 文件 | SHA-256 | 大小 |
 | --- | --- | --- | ---: |
@@ -57,6 +58,8 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 
 - **统一驱动集成**：`mac_integrate.sh` 在全新树或已有构建树中同步 eMMC、GMAC、SATA 和 HWNAT，确保 sysupgrade 使用的 kernel 包含启动盘驱动。
 - **四核启动**：私有 `rtk-spin-table` ops 使用 `ioremap()`、32 位 `writel_relaxed()` 和 `sev` 启动次级 CPU。
+- **完整内存**：两段 RAM 避开 32 MiB MMIO/RBUS 窗口，保留厂商其他内存洞；不关闭内核 `ioremap` 保护。
+- **温控**：RTD129x 传感器使用厂商的两次 ARM 写入、18 位有符号读数和换算；85°C active trip 控制风扇。
 - **链路状态**：`get_link_ksettings` 报告端口速率和双工，`ndo_open` 触发 `linkwatch_fire_event()`。
 - **首页稳定性**：Unix socket 有界等待，i18n 请求有界取消，普通 GET 仅一次退避重试，POST 不重放。
 - **页面升级**：独立 `flash_ars2.js` 避免旧缓存；页面 RPC 超时为 120 秒，只执行一次完整 `sysupgrade --test`。
@@ -81,10 +84,8 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 完整缺陷和适配边界集中维护于 [KNOWN-ISSUES.md](KNOWN-ISSUES.md)。
 
 - L3/L4 硬件 NAT 未启用。
-- 当前只暴露低 2 GiB 内存；官方 4 GiB 依赖尚未掌握的厂商内存重映射机制，不能只修改 DTS 长度。
-- 没有可用 CPU thermal zone，QuickStart 显示“—”。
-- CPU 热插拔、厂商 TEE 电源管理和电压调节不在支持范围。
-- 没有强制 sysupgrade 签名信任链；manifest 和 SHA-256 不是数字签名。
+- CPU 热插拔、调频、电压调节和厂商 TEE 电源管理不在支持范围。
+- 本地 usign/ucert 签名链路已验收，真实 CI 签名 Release 和公开 OTA 尚未闭环。
 - Docker registry mirror 可配置，公共镜像的可用性不作保证。
 
 ## 构建与发布
@@ -95,6 +96,6 @@ make build
 make verify
 ```
 
-CI 使用独立下载、完整编译、产物校验和必要文件上传。tag 构建需要 `ARS2_APK_SIGNING_KEY`，并验证其公钥与 `ref/ars2-apk-signing-public-key.pub` 一致。
+CI 使用独立下载、完整编译、产物校验和必要文件上传。tag 构建同时需要 `ARS2_APK_SIGNING_KEY` 和 `ARS2_SYSUPGRADE_SIGNING_KEY`，分别校验固定的 APK 公钥与 usign/ucert 固件公钥。
 
 公开仓库不包含私钥、现场地址或临时密码。设备恢复材料、构建产物和本地 authorized keys 不进入 Git。
