@@ -29,6 +29,7 @@ def main():
 
     packages = Path(args.packages_dir)
     output = Path(args.output)
+    keys_dir = Path(args.keys_dir).resolve() if args.keys_dir else None
     if not packages.is_dir():
         raise SystemExit("packages directory does not exist")
     if output.exists():
@@ -74,9 +75,9 @@ def main():
         raise SystemExit(
             f"{len(mismatched)} kmod packages do not match {expected_dependency}: {names}"
         )
-    if args.keys_dir:
+    if keys_dir:
         subprocess.run(
-            [apk, "--keys-dir", args.keys_dir, "verify", packages / "packages.adb"],
+            [apk, "--keys-dir", str(keys_dir), "verify", packages / "packages.adb"],
             check=True,
         )
 
