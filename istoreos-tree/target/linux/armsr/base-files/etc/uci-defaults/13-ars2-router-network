@@ -5,7 +5,7 @@
 . /lib/functions/system.sh
 
 [ "$(board_name)" = "linkease,ars2" ] || exit 0
-[ "$(uci -q get ars2.system.network_schema)" = 4 ] && exit 0
+[ "$(uci -q get ars2.system.network_schema)" = 5 ] && exit 0
 
 hwnat_up() {
 	local n drv
@@ -271,7 +271,9 @@ fi
 dhcp_setup "$mode"
 fw_setup "$mode"
 set_default network.globals.packet_steering 2
-set_default network.globals.steering_flows 4096
+set_default network.globals.steering_flows 32768
+[ "$(uci -q get network.globals.steering_flows)" = 4096 ] && \
+	uci -q set network.globals.steering_flows=32768
 
 uci commit network
 [ -e /etc/config/dhcp ] && uci commit dhcp
@@ -279,7 +281,7 @@ uci commit network
 
 touch /etc/config/ars2
 uci -q set ars2.system=ars2
-uci -q set ars2.system.network_schema=4
+uci -q set ars2.system.network_schema=5
 uci -q commit ars2
 
 exit 0
