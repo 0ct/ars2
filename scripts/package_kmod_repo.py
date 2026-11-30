@@ -116,7 +116,7 @@ def main():
         "kernel_version": match.group("version"),
         "kernel_release": int(match.group("release")),
         "kernel_vermagic": match.group("vermagic"),
-        "kernel_package": kernel_names[0],
+        "kernel_package": kernel_names[0].replace("~", "."),
         "package_count": len(package_files),
         "kernel_kmod_count": kmod_count,
         "repository": "packages.adb",
@@ -131,7 +131,7 @@ def main():
         if (packages / "index.json").is_file():
             sources.append(packages / "index.json")
         for source in sources:
-            shutil.copyfile(source, temporary / source.name)
+            shutil.copyfile(source, temporary / source.name.replace("~", "."))
         (temporary / "ars2-kmod-manifest.json").write_text(
             json.dumps(metadata, sort_keys=True, separators=(",", ":")) + "\n",
             encoding="utf-8",
