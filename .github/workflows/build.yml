@@ -109,7 +109,10 @@ jobs:
         run: |
           export PATH="$PWD/.build/istoreos/staging_dir/host/bin:$PATH"
           cmp ref/ars2-apk-signing-public-key.pub .build/istoreos/public-key.pem
-          python3 scripts/package_kmod_repo.py --packages-dir .build/istoreos/bin/targets/armsr/armv8/packages --apk .build/istoreos/staging_dir/host/bin/apk --keys-dir .build/istoreos --output output/ars2-kmods
+          rm -rf output/apk-verify-keys
+          mkdir -p output/apk-verify-keys
+          cp .build/istoreos/public-key.pem output/apk-verify-keys/public-key.pem
+          python3 scripts/package_kmod_repo.py --packages-dir .build/istoreos/bin/targets/armsr/armv8/packages --apk .build/istoreos/staging_dir/host/bin/apk --keys-dir output/apk-verify-keys --output output/ars2-kmods
           cp .build/istoreos/public-key.pem output/ars2-kmods/ars2-signing-public-key.pem
 
       - name: Upload build artifacts

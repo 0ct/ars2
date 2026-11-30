@@ -47,6 +47,10 @@ grep -q 'std=gnu11' tools/bc/Makefile || \
 grep -q -- '--xattrs=no' include/package-pack.mk || \
   "$SED" -i 's|^\t  --files|\t  $(if $(findstring Darwin,$(HOST_OS)),--xattrs=no) \\\n\t  --files|' include/package-pack.mk
 
+if grep -q 'bool "Use ccache" if DEVEL' config/Config-devel.in; then
+	"$SED" -i 's|bool "Use ccache" if DEVEL|bool "Use ccache"|' config/Config-devel.in
+fi
+
 cat > .config <<'EOF'
 CONFIG_TARGET_armsr=y
 CONFIG_TARGET_armsr_armv8=y
@@ -54,6 +58,9 @@ CONFIG_TARGET_armsr_armv8_DEVICE_ars2=y
 CONFIG_TARGET_ROOTFS_PARTSIZE=128
 EOF
 cat "$ROOT/istoreos-tree/config.fragment" >> .config
+if [ -n "${CCACHE_DIR:-}" ]; then
+	printf 'CONFIG_CCACHE_DIR="%s"\n' "$CCACHE_DIR" >> .config
+fi
 if [ -z "${GOLANG_EXTERNAL_BOOTSTRAP_ROOT:-}" ]; then
 	if [ "$(uname)" = Linux ]; then
 		GOLANG_EXTERNAL_BOOTSTRAP_ROOT=$(python3 "$ROOT/scripts/prepare_go.py")
