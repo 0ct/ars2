@@ -25,7 +25,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential ca-certificates ccache clang cmake curl file flex gawk gettext git libelf-dev libncurses-dev libssl-dev ninja-build perl pkg-config python3 python3-dev rsync shellcheck swig unzip wget zlib1g-dev
+          sudo apt-get install -y build-essential ca-certificates ccache clang cmake curl file flex gawk gettext git libelf-dev libncurses-dev libssl-dev ninja-build perl pkg-config python3 python3-dev rsync shellcheck swig unzip wget zlib1g-dev zstd
 
       - name: Restore downloads and compiler cache
         id: cache
@@ -35,6 +35,7 @@ jobs:
             .build/istoreos/dl
             .cache/ccache
             .cache/go
+            .cache/openwrt-sdk-25.12.5-x86_64.tar.zst
           key: ars2-${{ hashFiles('upstream.lock', 'istoreos-tree/config.fragment') }}
           restore-keys: |
             ars2-
@@ -112,7 +113,15 @@ jobs:
           rm -rf output/apk-verify-keys
           mkdir -p output/apk-verify-keys
           cp .build/istoreos/public-key.pem output/apk-verify-keys/public-key.pem
-          python3 scripts/package_kmod_repo.py --packages-dir .build/istoreos/bin/targets/armsr/armv8/packages --apk .build/istoreos/staging_dir/host/bin/apk --keys-dir output/apk-verify-keys --output output/ars2-kmods
+          sdk_archive=.cache/openwrt-sdk-25.12.5-x86_64.tar.zst
+          if [ ! -f "$sdk_archive" ]; then
+            curl -fL --retry 3 --connect-timeout 15 -o "$sdk_archive" https://downloads.openwrt.org/releases/25.12.5/targets/armsr/armv8/openwrt-sdk-25.12.5-armsr-armv8_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+          fi
+          echo '1b0316604a3e820b2b008a1baff3f9dac6716af942bef800930e58c7de98c98b  .cache/openwrt-sdk-25.12.5-x86_64.tar.zst' | sha256sum -c -
+          sdk_root=.build/openwrt-sdk-25.12.5-armsr-armv8_gcc-14.3.0_musl.Linux-x86_64
+          rm -rf .build/openwrt-sdk-25.12.5-armsr-armv8_gcc-14.3.0_musl.Linux-x86_64
+          tar --zstd -xf "$sdk_archive" -C .build "$sdk_root/staging_dir/host"
+          python3 scripts/package_kmod_repo.py --packages-dir .build/istoreos/bin/targets/armsr/armv8/packages --apk "$sdk_root/staging_dir/host/bin/apk" --keys-dir output/apk-verify-keys --output output/ars2-kmods
           cp .build/istoreos/public-key.pem output/ars2-kmods/ars2-signing-public-key.pem
 
       - name: Upload build artifacts
@@ -136,6 +145,7 @@ jobs:
             .build/istoreos/dl
             .cache/ccache
             .cache/go
+            .cache/openwrt-sdk-25.12.5-x86_64.tar.zst
           key: ars2-${{ hashFiles('upstream.lock', 'istoreos-tree/config.fragment') }}
 
   release:
