@@ -118,9 +118,10 @@ jobs:
             curl -fL --retry 3 --connect-timeout 15 -o "$sdk_archive" https://downloads.openwrt.org/releases/25.12.5/targets/armsr/armv8/openwrt-sdk-25.12.5-armsr-armv8_gcc-14.3.0_musl.Linux-x86_64.tar.zst
           fi
           echo '1b0316604a3e820b2b008a1baff3f9dac6716af942bef800930e58c7de98c98b  .cache/openwrt-sdk-25.12.5-x86_64.tar.zst' | sha256sum -c -
-          sdk_root=.build/openwrt-sdk-25.12.5-armsr-armv8_gcc-14.3.0_musl.Linux-x86_64
-          rm -rf .build/openwrt-sdk-25.12.5-armsr-armv8_gcc-14.3.0_musl.Linux-x86_64
-          tar --zstd -xf "$sdk_archive" -C .build "$sdk_root/staging_dir/host"
+          sdk_name=openwrt-sdk-25.12.5-armsr-armv8_gcc-14.3.0_musl.Linux-x86_64
+          sdk_root=.build/$sdk_name
+          rm -rf "$sdk_root"
+          tar --zstd -xf "$sdk_archive" -C .build "$sdk_name/staging_dir/host"
           python3 scripts/package_kmod_repo.py --packages-dir .build/istoreos/bin/targets/armsr/armv8/packages --apk "$sdk_root/staging_dir/host/bin/apk" --keys-dir output/apk-verify-keys --output output/ars2-kmods
           cp .build/istoreos/public-key.pem output/ars2-kmods/ars2-signing-public-key.pem
 
