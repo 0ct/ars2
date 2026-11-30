@@ -31,6 +31,9 @@ verify:
 	test -x istoreos-tree/target/linux/armsr/base-files/etc/board.d/02-ars2-leds
 	test -x istoreos-tree/target/linux/armsr/base-files/etc/board.d/20_ars2_network
 	test -x istoreos-tree/target/linux/armsr/base-files/usr/libexec/platform/packet-steering.sh
+	test -x istoreos-tree/target/linux/armsr/base-files/usr/sbin/ars2-apk-overlay-reconcile
+	test -x istoreos-tree/target/linux/armsr/base-files/usr/sbin/ars2-apk-repositories
+	test -x istoreos-tree/target/linux/armsr/base-files/usr/sbin/ars2-ota
 	sh -n istoreos-tree/target/linux/armsr/base-files/lib/upgrade/ars2.sh
 	shellcheck scripts/apply_ars2.sh scripts-mac/mac_setup.sh scripts-mac/mac_integrate.sh istoreos-tree/target/linux/armsr/base-files/usr/sbin/* istoreos-tree/target/linux/armsr/base-files/etc/init.d/* istoreos-tree/target/linux/armsr/base-files/etc/uci-defaults/* istoreos-tree/target/linux/armsr/base-files/etc/board.d/* istoreos-tree/target/linux/armsr/base-files/etc/rc.button/* istoreos-tree/target/linux/armsr/base-files/usr/libexec/platform/packet-steering.sh istoreos-tree/target/linux/armsr/base-files/lib/upgrade/ars2.sh
 	git diff --check
