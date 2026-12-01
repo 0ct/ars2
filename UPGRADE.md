@@ -113,4 +113,4 @@ Release 固件统一命名为 `ars2-sysupgrade.img`。OTA 页面提供可选“�
 
 证书包含有效期，设备时间必须已通过 NTP 或人工校准。时间早于证书生效时间时验签会拒绝镜像；不要使用 `-F` 绕过。
 
-`v25.12.5-ars2.6` 已完成 CI 签名、全部资产 SHA-256、真机升级和 stable/latest 发布。设备端 OTA 已通过同一份公开 Release 文件的下载、manifest、签名和 `sysupgrade -T`；公网 API 与直连下载需要 WAN 上联后补验。
+`v25.12.5-ars2.7` 已完成 CI 签名、全部资产 SHA-256、真机升级和 stable/latest 发布。设备端 OTA 已通过同一份公开 Release 文件的下载、manifest、签名和 `sysupgrade -T`；公网 API 与直连下载需要 WAN 上联后补验。

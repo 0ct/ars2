@@ -41,21 +41,21 @@ QuickStart 首页“固件更新”指向 `/admin/system/flash`。WAN zone 管�
 
 ### 当前 stable Release
 
-`v25.12.5-ars2.6` 已完成 CI 构建、全部资产 SHA-256、正式公钥验签、真机 sysupgrade、stable/latest 发布和设备端 OTA 下载验证。
+`v25.12.5-ars2.7` 已完成 CI 构建、全部资产 SHA-256、正式公钥验签、真机 sysupgrade、stable/latest 发布和设备端 OTA 下载验证。
 
 | 对象 | 值 |
 | --- | --- |
-| sysupgrade SHA-256 | `0abd804adab690a7ce35273bfc1bb9493133dec0102bc6584db81075e88b8568` |
+| sysupgrade SHA-256 | `7b340805e6d0238e42e37fc4e4d5646bbfe02660372569833b82184a20b5d4a2` |
 | sysupgrade 大小 | 155,904,803 B |
 | kernel vermagic | `bdafe4283c04262206c856a868aaf936` |
-| CI run | `46529191442` |
+| CI run | `46641881042` |
 | 固件公钥指纹 | `bbd9fa16c5b13031` |
 
 公网 OTA 直连依赖 WAN 上联；已用同一份公开 Release 文件完成设备端下载和 `sysupgrade -T`。
 
 ### 历史回滚基线
 
-以下历史完整 Linux 构建的 `.img` 已实际 sysupgrade 并验证认证、配置、应用和受管文件同步，保留为旧设备回滚材料。正式 Release 以 `v25.12.5-ars2.6` 的 CI 产物和 SHA256SUMS 为准。
+以下历史完整 Linux 构建的 `.img` 已实际 sysupgrade 并验证认证、配置、应用和受管文件同步，保留为旧设备回滚材料。正式 Release 以 `v25.12.5-ars2.7` 的 CI 产物和 SHA256SUMS 为准。
 
 | 对象 | 文件 | SHA-256 | 大小 |
 | --- | --- | --- | ---: |
@@ -87,7 +87,7 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 
 | 场景 | 结果 |
 | --- | ---: |
-| LAN 单流 / 四流（纯 RPS，三轮中位数） | 约 940.5 / 942.9 Mbit/s |
+| LAN 单流 / 四流（纯 RPS，三轮中位数） | 约 933.7 / 943.2 Mbit/s |
 | LAN→WAN NAT 单流 / 四流（历史基线） | 约 688 / 778 Mbit/s |
 | 5 分钟 LAN + Jellyfin + SATA 并发 | 约 907 Mbit/s，CPU 约 70%，无新增内核异常 |
 | SATA 临时文件写入 / 读取 | 约 202.5 / 456.4 MB/s |

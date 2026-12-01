@@ -12,7 +12,7 @@
 
 ### 已关闭：KI-03
 
-`v25.12.5-ars2.6` 已完成手动 tag 构建、固件签名、全部资产 SHA-256、真机 sysupgrade、stable/latest 发布和设备端 OTA 下载验证。当前镜像的 SHA-256 为 `0abd804adab690a7ce35273bfc1bb9493133dec0102bc6584db81075e88b8568`。
+`v25.12.5-ars2.7` 已完成手动 tag 构建、固件签名、全部资产 SHA-256、真机 sysupgrade、stable/latest 发布和设备端 OTA 下载验证。当前镜像的 SHA-256 为 `7b340805e6d0238e42e37fc4e4d5646bbfe02660372569833b82184a20b5d4a2`。
 
 设备通过本地 HTTP 服务取得同一份公开 Release 文件并完成 manifest、签名和 `sysupgrade -T`；由于 WAN 未上联，公网 API 和直连下载仍需上联后补验。
 
@@ -51,7 +51,7 @@ RTL8153B 和当前 SATA 磁盘已验证，但 USB 供电映射仍沿用可用的
 
 ### 已关闭：KI-11
 
-本地独立测试密钥和正式 CI 密钥均已完成真实签名镜像的 `sysupgrade -T` 和写盘升级。`ucert` 追加签名成功却返回 1 的上游问题已用精确补丁修复，失败路径仍返回非零。`v25.12.5-ars2.6` 包含固定 CI 公钥、`REQUIRE_IMAGE_SIGNATURE=1` 和写盘前重复验签，已完成 stable Release 和设备端 OTA 下载验证。
+本地独立测试密钥和正式 CI 密钥均已完成真实签名镜像的 `sysupgrade -T` 和写盘升级。`ucert` 追加签名成功却返回 1 的上游问题已用精确补丁修复，失败路径仍返回非零。`v25.12.5-ars2.7` 包含固定 CI 公钥、`REQUIRE_IMAGE_SIGNATURE=1` 和写盘前重复验签，已完成 stable Release 和设备端 OTA 下载验证。
 
 Release 同时附带从同一镜像生成的 `ars2-rescue-flash.sh`，并静态检查语法；没有在本次验证中实际进入 rescue 执行它。
 

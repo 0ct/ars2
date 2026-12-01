@@ -61,7 +61,7 @@ make -C .build/istoreos ... # 已准备构建树中的 OpenWrt 目标
 
 仓库使用持久 secret `ARS2_APK_SIGNING_KEY` 签名 APK 索引，并使用 `ARS2_SYSUPGRADE_SIGNING_KEY` 对 sysupgrade 进行 OpenWrt usign/ucert 签名。对应公钥分别固定在 `ref/ars2-apk-signing-public-key.pub` 和 `ref/ars2-sysupgrade-signing-public-key.pub`，CI 会校验密钥和签名身份。
 
-sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查签名；APK 签名使用另一套密钥，不能替代固件签名。`v25.12.5-ars2.6` 已完成 CI 签名、全部资产校验、真机升级、stable Release 和 OTA 下载验收。公网直连仍需设备具有上联网络，边界见升级文档。
+sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查签名；APK 签名使用另一套密钥，不能替代固件签名。`v25.12.5-ars2.7` 已完成 CI 签名、全部资产校验、真机升级、stable Release 和 OTA 下载验收。公网直连仍需设备具有上联网络，边界见升级文档。
 
 ## 安全说明
 
