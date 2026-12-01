@@ -113,6 +113,6 @@ make build
 make verify
 ```
 
-CI 使用独立下载、完整编译、产物校验和必要文件上传。tag 构建同时需要 `ARS2_APK_SIGNING_KEY` 和 `ARS2_SYSUPGRADE_SIGNING_KEY`，分别校验固定的 APK 公钥与 usign/ucert 固件公钥。
+CI 使用独立下载、完整编译、产物校验和必要文件上传。tag 构建需要 `ARS2_SYSUPGRADE_SIGNING_KEY`，并校验固定的 usign/ucert 固件公钥。Release 只保留固件、manifest、SHA256SUMS、固件公钥和恢复脚本，不发布 APK/kmod 仓库。
 
 公开仓库不包含私钥、现场地址或临时密码。设备恢复材料、构建产物和本地 authorized keys 不进入 Git。

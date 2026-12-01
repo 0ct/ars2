@@ -29,13 +29,12 @@ jobs:
 
       - name: Restore downloads and compiler cache
         id: cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: |
             .build/istoreos/dl
             .cache/ccache
             .cache/go
-            .cache/openwrt-sdk-25.12.5-x86_64.tar.zst
           key: ars2-${{ hashFiles('upstream.lock', 'istoreos-tree/config.fragment') }}
           restore-keys: |
             ars2-
@@ -48,19 +47,8 @@ jobs:
 
       - name: Prepare persistent package signing keys
         env:
-          ARS2_APK_SIGNING_KEY: ${{ secrets.ARS2_APK_SIGNING_KEY }}
           ARS2_SYSUPGRADE_SIGNING_KEY: ${{ secrets.ARS2_SYSUPGRADE_SIGNING_KEY }}
         run: |
-          if [ -n "$ARS2_APK_SIGNING_KEY" ]; then
-            mkdir -p .build/istoreos
-            printf '%s\n' "$ARS2_APK_SIGNING_KEY" > .build/istoreos/private-key.pem
-            chmod 600 .build/istoreos/private-key.pem
-            openssl ec -in .build/istoreos/private-key.pem -pubout -out .build/istoreos/public-key.pem
-            cmp ref/ars2-apk-signing-public-key.pub .build/istoreos/public-key.pem
-          elif [ "${GITHUB_REF_TYPE}" = tag ]; then
-            echo 'Tagged releases require the ARS2_APK_SIGNING_KEY secret.' >&2
-            exit 1
-          fi
           if [ -n "$ARS2_SYSUPGRADE_SIGNING_KEY" ]; then
             printf '%s\n' "$ARS2_SYSUPGRADE_SIGNING_KEY" > .build/istoreos/key-build
             chmod 600 .build/istoreos/key-build
@@ -91,62 +79,51 @@ jobs:
           .build/istoreos/staging_dir/host/bin/fwtool -q -T -s /dev/null .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img | \
             .build/istoreos/staging_dir/host/bin/ucert -V -m - -c output/ars2-ci.ucert -p .build/istoreos/key-build.pub
           python3 scripts-mac/make_rescue_pack.py ci .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img ref/ars2-fwtable-base.bin 408b95169a562b41bae850650287f5844580f5ad9b4b5dcfd0f9cd7c06d07481
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+          packages = Path('.build/istoreos/bin/targets/armsr/armv8/packages')
+          kernels = list(packages.glob('kernel-*.apk'))
+          assert len(kernels) == 1
+          match = re.fullmatch(r'kernel-([0-9.]+)~([0-9a-f]+)-r([0-9]+)\.apk', kernels[0].name)
+          assert match
+          Path('output/ars2-kernel-metadata.json').write_text(json.dumps({'kernel_vermagic': match[2]}) + '\n')
+          PY
 
       - name: Upload validated image and public signing evidence
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: ars2-image-${{ github.run_id }}
           path: |
             .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img
-            .build/istoreos/bin/targets/armsr/armv8/packages/packages.adb
-            .build/istoreos/public-key.pem
+            output/ars2-kernel-metadata.json
             output/ars2-p1-ci.pad.img
             output/ars2-fwtable-ci.bin
             ref/ars2-sysupgrade-signing-public-key.pub
           if-no-files-found: error
           retention-days: 14
 
-      - name: Package and verify signed kmod repository
-        run: |
-          export PATH="$PWD/.build/istoreos/staging_dir/host/bin:$PATH"
-          cmp ref/ars2-apk-signing-public-key.pub .build/istoreos/public-key.pem
-          rm -rf output/apk-verify-keys
-          mkdir -p output/apk-verify-keys
-          cp .build/istoreos/public-key.pem output/apk-verify-keys/public-key.pem
-          sdk_archive=.cache/openwrt-sdk-25.12.5-x86_64.tar.zst
-          if [ ! -f "$sdk_archive" ]; then
-            curl -fL --retry 3 --connect-timeout 15 -o "$sdk_archive" https://downloads.openwrt.org/releases/25.12.5/targets/armsr/armv8/openwrt-sdk-25.12.5-armsr-armv8_gcc-14.3.0_musl.Linux-x86_64.tar.zst
-          fi
-          echo '1b0316604a3e820b2b008a1baff3f9dac6716af942bef800930e58c7de98c98b  .cache/openwrt-sdk-25.12.5-x86_64.tar.zst' | sha256sum -c -
-          sdk_name=openwrt-sdk-25.12.5-armsr-armv8_gcc-14.3.0_musl.Linux-x86_64
-          sdk_root=.build/$sdk_name
-          rm -rf "$sdk_root"
-          tar --zstd -xf "$sdk_archive" -C .build "$sdk_name/staging_dir/host"
-          python3 scripts/package_kmod_repo.py --packages-dir .build/istoreos/bin/targets/armsr/armv8/packages --apk "$sdk_root/staging_dir/host/bin/apk" --keys-dir output/apk-verify-keys --output output/ars2-kmods
-          cp .build/istoreos/public-key.pem output/ars2-kmods/ars2-signing-public-key.pem
-
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: ars2-ci-${{ github.run_id }}
           path: |
             .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img
             output/ars2-p1-ci.pad.img
             output/ars2-fwtable-ci.bin
-            output/ars2-kmods/**
+            output/ars2-kernel-metadata.json
             ref/ars2-sysupgrade-signing-public-key.pub
           if-no-files-found: error
           retention-days: 14
 
       - name: Save downloads and compiler cache
         if: always() && steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: |
             .build/istoreos/dl
             .cache/ccache
             .cache/go
-            .cache/openwrt-sdk-25.12.5-x86_64.tar.zst
           key: ars2-${{ hashFiles('upstream.lock', 'istoreos-tree/config.fragment') }}
 
   release:
@@ -162,7 +139,7 @@ jobs:
           fetch-depth: 1
 
       - name: Download validated build
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: ars2-ci-${{ github.run_id }}
           path: release
@@ -174,13 +151,12 @@ jobs:
           mkdir -p dist
           cp release/.build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img dist/ars2-sysupgrade.img
           cp release/ref/ars2-sysupgrade-signing-public-key.pub dist/
-          cp -R release/output/ars2-kmods/. dist/
           python3 - <<'PY'
           import hashlib, json
           from pathlib import Path
           dist = Path('dist')
           lock = json.loads(Path('upstream.lock').read_text())
-          kmod = json.loads((dist / 'ars2-kmod-manifest.json').read_text())
+          kernel_metadata = json.loads(Path('release/output/ars2-kernel-metadata.json').read_text())
           image = dist / 'ars2-sysupgrade.img'
           import subprocess
           env = dict(__import__('os').environ, ARS2_WORK=str(Path.cwd()))
@@ -207,7 +183,7 @@ jobs:
               'sysupgrade': image.name,
               'sysupgrade_size': image.stat().st_size,
               'sysupgrade_sha256': hashlib.sha256(image.read_bytes()).hexdigest(),
-              'kernel_vermagic': kmod['kernel_vermagic'],
+              'kernel_vermagic': kernel_metadata['kernel_vermagic'],
           }
           (dist / 'manifest.json').write_text(json.dumps(manifest, sort_keys=True, indent=2) + '\n')
           files = sorted(path for path in dist.iterdir() if path.is_file() and path.name != 'SHA256SUMS')
