@@ -292,3 +292,4 @@ LED 寄存器快照、`rtk_led_probe`、`rtd129x_phy_8211f_init` 和官方 `/sys
 - 按 BPI-W2 `pinctrl-rtd129x.h` 的字段布局，ISO 27/28 在 `0x98007310` 的 bit 26/28。官方值对应 `etn_led`，当前为 `gpio`。ISO 29 在 `0x98007314` 的 bit 16/17，当前与官方均为 `gpio`。
 - 因此，当前 ISO 29 的标准 `gpio-leds/netdev` 能改变 GPIO 状态，但 WAN 灯没有实物变化；不能把 ISO 29 当作已完成的 WAN 修复。
 - 临时测试模块只对 ISO 27/28 执行字段级读改写：`0x00001400 -> 0x14001400`，卸载恢复原值。实物结果尚未确认，不能据此宣称灯已修复。
+- 同一只读模块确认 ASIC `LEDCR0=0x00200000`，即 `LEDMODE_DIRECT` 已启用。当前证据把 WAN 灯问题限制在引脚复用、物理灯位或硬件连接，而不是缺少 ASIC DIRECT 配置。
