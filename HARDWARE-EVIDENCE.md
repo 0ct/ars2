@@ -15,7 +15,7 @@
 | 项目 | 结论 | 能否在 6.12 安全移植 |
 | --- | --- | --- |
 | HWNAT L3/L4 | A：官方 ARS2 内核自身只启用 L2（`CONFIG_RTL_HW_L2_ONLY=y`，L3/L4 驱动未编译）。没有 ARS2 上 L3/L4 可工作的证据。内核侧 hook 实现未找到 | 否。继续 L2 加软件 NAT |
-| 网口灯 | A：ISO 27/28 官方为 `etn_led`，当前为 GPIO；ISO 29 虽被官方驱动使用，但标准 LED 实测无实物变化。C：临时切换 `etn_led` 的实物效果、8211F 位域、ASIC 直驱语义 | ISO 29 不算修复完成；正在验证 ISO 27/28 的官方 `etn_led` 路径，不写未知位域 |
+| 网口灯 | A：ISO 27/28 官方为 `etn_led`，当前为 GPIO；ISO 29 虽被官方驱动使用，但标准 LED 实测无实物变化。8211F 位域已由数据手册确认。C：临时切换 `etn_led` 的实物效果、ASIC 直驱语义 | ISO 29 不算修复完成；LAN 8211F 候选只写官方值 `0x6c11`，WAN 不写未知位域 |
 | SATA 灯 | A：`led-io` 在官方内核中无读取者；MISC 11、12 运行时是 I2C4 输入。没有软件驱动 SATA 灯的证据 | 否，无可移植对象（见第 7 节） |
 | CPU 调频与电压 | A：OPP 表、电压、PMIC 拓扑、运行快照。C：SCPU PLL 编程、G2227 电压编码、ccsc 作用 | 暂不。缺主线时钟与 PMIC 驱动 |
 | G2227 poweroff | A：DTS、内核配置、符号，以及官方函数的只读反汇编（只写 SYS_CONTROL 0x04 的 bit 7，与 BPI 源码相符） | 技术可行，但依赖 I2C 与 G2227 驱动；关机后需重新插拔电源，不建议默认启用 |
@@ -89,13 +89,13 @@ L3/L4 offload 除 ASIC 表函数外，还需要协议栈在 conntrack 建立与�
 - 前面板每个灯分别接 ASIC 直驱脚、ISO 29，还是 8211F 的 LED 脚。
 - ISO 27（`gpios`）在官方里的用途：第 7.1 节已确认官方 `re865x_probe` 不读 `gpios`，ISO 27 是 `etn_led_link` 复用输入。剩余未知是该复用信号对应的灯。
 - `etn_led` 复用（ISO 27、28）接到哪个灯，以及 ASIC 是否经它驱动灯。快照只证明复用被选用。
-- `phy_8211f_led_mode=0x6c11` 的写入目标已由第 7.3 节确认（PHY 地址 1，页 0xd04，寄存器 16）。仍未知的是该寄存器的位域含义，本地没有 RTL8211F 数据手册。
+- `phy_8211f_led_mode=0x6c11` 的写入目标已由第 7.3 节确认（PHY 地址 1，页 0xd04，寄存器 16）；位域含义也已由 RTL8211F 数据手册确认。
 
 ### D. 6.12 可移植性
 
 - 不要在现有驱动上直接设 `gpio_link_led_enable=1`。它会驱动 ISO 27，而官方用的是 ISO 29。
 - 风险最低的方向：在 DTS 用标准 gpio-leds 描述 ISO 29（低有效），挂 netdev trigger。这不改驱动、不写寄存器。官方 pinmux 快照已确认 ISO 29 是普通 GPIO（见 2.E、7.1）；仍需人工观察确认它对应哪个灯。
-- 8211F 写入目标已确认（见 7.3），但没有位域资料，不改；ASIC LED 直驱模式同样不改。
+- 8211F 写入目标和位域均已确认（见 7.3），候选只复现官方原值；ASIC LED 直驱的其他位域不改。
 
 ## 2.E 补充：pinmux 快照（修正 2.A 的一处表述）
 
@@ -249,7 +249,7 @@ LED 寄存器快照、`rtk_led_probe`、`rtd129x_phy_8211f_init` 和官方 `/sys
 
 结论：
 
-1. 8211F：写入目标已确认，是 PHY 地址 1 的 MDIO 页 0xd04、寄存器 16，值 0x6c11，真机 dmesg 证明确实执行过。位域含义没有证据。
+1. 8211F：写入目标已确认，是 PHY 地址 1 的 MDIO 页 0xd04、寄存器 16，值 0x6c11，真机 dmesg 证明确实执行过。数据手册的位域定义见 7.3。
 2. `led-io`：官方内核里没有任何读取者，`rtk_led_probe` 在 ARS2 上没有设备可绑，也没有执行。没有软件驱动 SATA 灯的证据。
 3. 快照：MISC 11、12 在官方运行时是 I2C4 复用的输入；ISO 29 是输出，值与红绿灯无关；ISO 27 不是 GPIO 输出。
 
@@ -275,16 +275,16 @@ LED 寄存器快照、`rtk_led_probe`、`rtd129x_phy_8211f_init` 和官方 `/sys
 - 继续后先做与仓库源码相同的 CLK_OUT 关闭、SSC（页 0xa43 寄存器 25；页 0xc44 寄存器 19=0x5f00、23=0x4f00）和 PHY 复位。随后读全局变量 0xffffff8008fbe60c（初值 -1），该变量在 `re865x_probe+0xc64` 处于读到 DT 属性 `phy_8211f_led_mode`（+0x2bc）时赋值。不是 -1 就打印 `Setting LED mode of RTL8211F (phyid %d) to 0x%x`，并调用 `set_ext_phy(phyid, 0xd04, 16, 全局值)`。
 - `set_ext_phy`（0xffffff800878e570）汇编：向 PHY 寄存器 31 写页号，写目标寄存器，再把寄存器 31 写回 0。全部经 `rtl8651_setAsicEthernetPHYReg`，即 HWNAT 自己的 MDIO。
 - 真机证据：`system-full-clean.txt:489`：`[    4.972005] Setting LED mode of RTL8211F (phyid 1) to 0x6c11`。所以官方运行时确实向 PHY 地址 1（HWNAT MAC5，外置 8211F，LAN）的页 0xd04 寄存器 16 写了 0x6c11。没有 phyid 4 的同类行（嵌入式 GPHY 的 ID 不满足条件）。
-- 写入目标是外置 PHY 的内部寄存器，不是 SoC 寄存器。位域含义需要 RTL8211F 数据手册，本地没有。iStoreOS 的注释（`rtd1296-base.dtsi`）只给了两个例值，不能代替手册。
-- 仓库现状：`repo/port/hwnat/AsicDriver/rtd129x_clk.c:619-666` 的同名函数只匹配 ID2=0xc916，没有 0xc859，也没有 0xd04 写入；`rtd1296-ars2.dts` 没有 `phy_8211f_led_mode`，对 `phy_8211f_led_mode` 的检索在 `port/hwnat` 下没有读取该属性的代码。所以当前 6.12 下 LAN 口 PHY 的 LED 寄存器没有被配置，保持上电或 bootcode 状态。
-- 复现的边界：官方运行时写入的值就是 0x6c11，所以对 PHY 地址 1 原样写同一值有一手证据。但 6.12 是否已有其他 PHY 驱动接管该 PHY 的 LED 没有核对，本次不实施。
+- 写入目标是外置 PHY 的内部寄存器，不是 SoC 寄存器。[RTL8211F 数据手册第 7.14 节](https://www.alldatasheet.com/html-pdf/1131976/REALTEK/RTL8211F-CG/11642/33/RTL8211F-CG.html) 给出了位域：LED0 的 active/10M/100M/1000M 分别使用 bit 0/1/3/4；LED1 使用 bit 5/6/8/9；LED2 使用 bit 10/11/13/14。
+- `0x6c11` 置位 bit 0、4、10、11、13、14，即 LED0=1000M link+active，LED2=10/100/1000M link+active，LED1 不启用。数据手册同时要求写完后把页选择寄存器 31 恢复为 0；仓库 `set_ext_phy` 已这样做。物理灯颜色与 LED0/2 的对应关系仍需实物确认。
+- 候选前的仓库基线只匹配 ID2=0xc916，没有 0xc859，也没有 0xd04 写入；DTS 没有 `phy_8211f_led_mode`，所以 LAN 口 PHY 的 LED 寄存器保持上电或 bootcode 状态。候选实现见 7.6。
+- 复现边界：只原样写官方值 0x6c11，并利用现有 `set_ext_phy` 恢复页 0；不尝试其他 LED 组合。
 
 ### 7.4 仍然阻塞
 
 1. 前面板每个灯对应哪个信号：没有一手证据，需要人工观察灯或原理图。
-2. 8211F 页 0xd04 寄存器 16 的位域：没有数据手册，不能解释 0x6c11，也不能推导其他值。
-3. ISO 27（`etn_led_link`）和 ISO 28（`etn_led_rxtx`）由 ASIC 驱动灯的语义：只确认了复用被选用。
-4. SATA 灯：官方没有软件消费者，是否存在硬件直驱灯无法从现有资料判断。
+2. ISO 27（`etn_led_link`）和 ISO 28（`etn_led_rxtx`）由 ASIC 驱动灯的语义：只确认了复用被选用。
+3. SATA 灯：官方没有软件消费者，是否存在硬件直驱灯无法从现有资料判断。
 
 ### 7.5 当前 6.12 的只读寄存器对照与实物结果
 
