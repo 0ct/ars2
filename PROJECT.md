@@ -75,7 +75,7 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 - **完整内存**：两段 RAM 避开 32 MiB MMIO/RBUS 窗口，保留厂商其他内存洞；不关闭内核 `ioremap` 保护。
 - **温控**：RTD129x 传感器使用厂商的两次 ARM 写入、18 位有符号读数和换算；85°C active trip 控制风扇。
 - **链路状态**：`get_link_ksettings` 报告端口速率和双工，`ndo_open` 触发 `linkwatch_fire_event()`。
-- **接收调度**：通过标准 `packet-steering` 平台钩子将 NIC IRQ 放到 CPU1，RPS 使用 CPU1–3，流表为 32768，schema 5 自动迁移。
+- **接收调度**：通过标准 `packet-steering` 平台钩子将 NIC IRQ 留在 CPU0，关闭 RFS 全局应用亲和表，纯 RPS 使用 CPU1–3，避免单流被送回 IRQ 核；schema 5 自动迁移。
 - **首页稳定性**：Unix socket 有界等待，i18n 请求有界取消，普通 GET 仅一次退避重试，POST 不重放。
 - **页面升级**：独立 `flash_ars2.js` 避免旧缓存；页面 RPC 超时为 120 秒，只执行一次完整 `sysupgrade --test`。
 - **DNS**：WAN/WAN6 配置国内公共 DNS 并保留运营商 DNS，`filter_aaaa=0`。
@@ -87,7 +87,7 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 
 | 场景 | 结果 |
 | --- | ---: |
-| LAN 双向单流 / 四流（IRQ→CPU1、RPS=e） | 约 940–944 Mbit/s |
+| LAN 单流 / 四流（纯 RPS，三轮中位数） | 约 940.5 / 942.9 Mbit/s |
 | LAN→WAN NAT 单流 / 四流（历史基线） | 约 688 / 778 Mbit/s |
 | 5 分钟 LAN + Jellyfin + SATA 并发 | 约 907 Mbit/s，CPU 约 70%，无新增内核异常 |
 | SATA 临时文件写入 / 读取 | 约 202.5 / 456.4 MB/s |

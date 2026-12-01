@@ -14,21 +14,24 @@ for dev in eth0 eth1; do
 		0)
 			cpus=0
 			irq_cpus=f
+			global_flows=0
 			queue_flows=0
 			;;
 		2)
 			cpus=e
-			irq_cpus=2
+			irq_cpus=1
+			global_flows=0
 			queue_flows=$flows
 			;;
 		*)
 			cpus=1
 			irq_cpus=f
+			global_flows=$flows
 			queue_flows=$flows
 			;;
 	esac
 
-	echo "$queue_flows" > "/proc/sys/net/core/rps_sock_flow_entries"
+	echo "$global_flows" > "/proc/sys/net/core/rps_sock_flow_entries"
 	echo "$cpus" > "/sys/class/net/$dev/queues/rx-0/rps_cpus"
 	echo "$queue_flows" > "/sys/class/net/$dev/queues/rx-0/rps_flow_cnt"
 
