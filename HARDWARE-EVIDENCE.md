@@ -298,5 +298,6 @@ LED 寄存器快照、`rtk_led_probe`、`rtd129x_phy_8211f_init` 和官方 `/sys
 
 - 按 7.3 的官方反汇编结果，在 `rtl_nic.c` 读取可选 `phy_8211f_led_mode`，限制为 16 位；在 `rtd129x_clk.c` 的 8211F 初始化末尾写入页 `0xd04`、寄存器 16。ARS2 DTS 使用官方原值 `0x6c11`，不试写其他位域。
 - 候选源码已通过 `make verify`、ShellCheck 和增量内核编译，编译日志没有 warning/error；编译后的 DTB 已回读确认 `phy_8211f_led_mode = <0x6c11>`。
-- 本地完整同步后生成 `.img`，SHA-256 为 `ce57bc818646ebe2478f599ff2ab99107ed87e09474e61e4148bafcc6b0a3d11`；包内 kernel、root、DTB 均已按 manifest 独立重算哈希通过。本机没有发布私钥，真机 `sysupgrade -T` 正确报告 `Image signature not present`；未使用 `-F` 绕过，临时镜像已删除。后续只使用 CI 签名 artifact 做真机检查。
+- 本地完整同步后生成 `.img`，SHA-256 为 `ce57bc818646ebe2478f599ff2ab99107ed87e09474e61e4148bafcc6b0a3d11`；包内 kernel、root、DTB 均已按 manifest 独立重算哈希通过。本机没有发布私钥，真机 `sysupgrade -T` 正确报告 `Image signature not present`；未使用 `-F` 绕过，临时镜像已删除。
+- CI run `46707013321`（提交 `5eb13aa`）完整通过，只有一个 artifact 且没有 Node.js 弃用告警。其签名 `.img` SHA-256 为 `ba6a78003572a8088ed9989c77aab267aad5075abd2075c5c0d7c1e8dc6f671c`；下载后本地/真机哈希一致，真机 `sysupgrade -T` 全部返回 `OK`，临时文件已删除。该结果只证明镜像和签名有效，不代表灯效已验收。
 - 真机验收必须分别记录：启动日志出现 PHY 1 写入 `0x6c11`；LAN 链路仍为 1000 Mb/s 全双工；iperf3 单流/四流吞吐不劣于 `ars2.7` 的已有结果；SATA、Docker 和 SSH 正常；最后由实物观察确认 LAN 指示灯及插拔联动。没有这些证据前仍是候选，不发布为稳定版本。
