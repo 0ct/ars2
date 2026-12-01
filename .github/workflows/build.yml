@@ -90,20 +90,7 @@ jobs:
           Path('output/ars2-kernel-metadata.json').write_text(json.dumps({'kernel_vermagic': match[2]}) + '\n')
           PY
 
-      - name: Upload validated image and public signing evidence
-        uses: actions/upload-artifact@v7
-        with:
-          name: ars2-image-${{ github.run_id }}
-          path: |
-            .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img
-            output/ars2-kernel-metadata.json
-            output/ars2-p1-ci.pad.img
-            output/ars2-fwtable-ci.bin
-            ref/ars2-sysupgrade-signing-public-key.pub
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload build artifacts
+      - name: Upload validated build
         uses: actions/upload-artifact@v7
         with:
           name: ars2-ci-${{ github.run_id }}
