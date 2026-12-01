@@ -246,6 +246,7 @@ extern uint8 hwnat_rgmii0_rx_delay;	/* 0 to 7: 0.5ns per step */
 extern uint8 hwnat_rgmii1_tx_delay;	/* 0 to 7: 0.5ns per step */
 extern uint8 hwnat_rgmii1_rx_delay;	/* 0 to 7: 0.5ns per step */
 extern uint8 hwnat_led_mode;		/* 0~3: SCAN_0~3, 4~6: DIRECT 0~2 */
+int hwnat_phy_8211f_led_mode = -1;
 static uint8 hwnat_gpio_link_led_enable;	/* 0:disable, 1:enable */
 static int hwnat_gpio_link_led;
 
@@ -14356,6 +14357,19 @@ int __init re865x_probe(void)
 	if (dt_ret)
 		return dt_ret;
 	DBG("LED mode = %u", hwnat_led_mode);
+
+	dt_ret = of_property_read_u32(pdev->dev.of_node, "phy_8211f_led_mode", &dt_tmp);
+	if (dt_ret && dt_ret != -EINVAL) {
+		dev_err(&pdev->dev, "invalid DT property phy_8211f_led_mode (%d)\n", dt_ret);
+		return dt_ret;
+	}
+	if (!dt_ret) {
+		if (dt_tmp > 0xffff) {
+			dev_err(&pdev->dev, "DT property phy_8211f_led_mode = %u out of range\n", dt_tmp);
+			return -EINVAL;
+		}
+		hwnat_phy_8211f_led_mode = dt_tmp;
+	}
 
 	dt_ret = rtl_dt_read_u8(&pdev->dev, "gpio_link_led_enable", &hwnat_gpio_link_led_enable, 0, false, 1);
 	if (dt_ret)

@@ -49,6 +49,7 @@ extern uint8 hwnat_mac0_mode; /* 0:RGMII to PHY, 1:SGMII to PHY, 2: RGMII to MAC
 extern uint8 hwnat_mac5_conn_to; /* 0:PHY, 1:MAC */
 extern uint8 hwnat_rgmii_voltage; /* 1:1.8V, 2:2.5V, 3:3.3V */
 extern uint8 hwnat_rgmii_enable; /* 0:disable, 1:enable */
+extern int hwnat_phy_8211f_led_mode;
 
 /*
  * NAT power domain.
@@ -625,7 +626,7 @@ static void rtd129x_phy_8211f_init(int phyid, bool flow_ctrl_en)
 	rtl8651_getAsicEthernetPHYReg(phyid, 2, &id1);
 	rtl8651_getAsicEthernetPHYReg(phyid, 3, &id2);
 	DBG("PHY ID %d, ID1 0x%x, ID2 0x%x", phyid, id1, id2);
-	if (id1 == 0x1c && id2 == 0xc916) { /* for RTL8211F & RTL8211FS only */
+	if (id1 == 0x1c && (id2 == 0xc916 || id2 == 0xc859)) { /* RTL8211F variants */
 		/* disable RTL8211F CLK_OUT */
 		val = get_ext_phy(phyid, 0xa43, 25) & ~(1 << 0);
 		set_ext_phy(phyid, 0xa43, 25, val);
@@ -644,6 +645,12 @@ static void rtd129x_phy_8211f_init(int phyid, bool flow_ctrl_en)
 		val |= PHY_RESET;
 		rtl8651_setAsicEthernetPHYReg(phyid, 0, val);
 		mdelay(20); /* minimum reset time 20mS */
+
+		if (hwnat_phy_8211f_led_mode >= 0) {
+			pr_info("Setting LED mode of RTL8211F (phyid %d) to 0x%x\n",
+				phyid, hwnat_phy_8211f_led_mode);
+			set_ext_phy(phyid, 0xd04, 16, hwnat_phy_8211f_led_mode);
+		}
 	}
 
 	/* read PHY reg 4 */

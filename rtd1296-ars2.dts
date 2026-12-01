@@ -304,6 +304,7 @@
 		mac5_phy_id = <1>;
 		led_mode = <4>;
 		gpio_link_led_enable = <0>;
+		phy_8211f_led_mode = <0x6c11>;
 	};
 
 	/* SATA PHY（厂商节点：sata_phy@9803FF60，驱动 phy-rtk-sata） */
