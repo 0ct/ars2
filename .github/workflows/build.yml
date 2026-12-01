@@ -53,7 +53,6 @@ jobs:
             printf '%s\n' "$ARS2_SYSUPGRADE_SIGNING_KEY" > .build/istoreos/key-build
             chmod 600 .build/istoreos/key-build
             cp ref/ars2-sysupgrade-signing-public-key.pub .build/istoreos/key-build.pub
-            make -C .build/istoreos tools/compile
             make -C .build/istoreos package/system/ucert/host/compile V=s
             export PATH="$PWD/.build/istoreos/staging_dir/host/bin:$PATH"
             .build/istoreos/staging_dir/host/bin/ucert -I \
