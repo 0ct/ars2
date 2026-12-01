@@ -182,6 +182,23 @@ jobs:
           lock = json.loads(Path('upstream.lock').read_text())
           kmod = json.loads((dist / 'ars2-kmod-manifest.json').read_text())
           image = dist / 'ars2-sysupgrade.img'
+          import subprocess
+          env = dict(__import__('os').environ, ARS2_WORK=str(Path.cwd()))
+          subprocess.run([
+              'python3', 'scripts-mac/make_rescue_pack.py', 'ci', str(image),
+              'ref/ars2-fwtable-base.bin',
+              '408b95169a562b41bae850650287f5844580f5ad9b4b5dcfd0f9cd7c06d07481',
+          ], check=True, env=env)
+          table_hash = hashlib.sha256(Path('output/ars2-fwtable-ci.bin').read_bytes()).hexdigest()
+          import tarfile
+          with tarfile.open(image, 'r:') as tar:
+              p1_hash = json.load(tar.extractfile('sysupgrade-ars2/manifest.json'))['root_sha256']
+          subprocess.run([
+              'python3', 'scripts-mac/gen_flash_combined.py', 'ci', table_hash, p1_hash,
+          ], check=True, env=env)
+          rescue_script = dist / 'ars2-rescue-flash.sh'
+          rescue_script.write_bytes(Path('scripts-mac/flash_ci.sh').read_bytes())
+          rescue_script.chmod(0o755)
           manifest = {
               'schema': 1,
               'tag': __import__('os').environ['GITHUB_REF_NAME'],

@@ -39,9 +39,23 @@ QuickStart 首页“固件更新”指向 `/admin/system/flash`。WAN zone 管�
 
 ## 固件基线
 
-### 已验证回滚基线
+### 当前 stable Release
 
-以下完整 Linux 构建的 `.img` 已实际 sysupgrade 并验证认证、配置、应用和受管文件同步，作为后续候选版本的回滚基线。当前源码还包含已单独验收的 4 GiB 内存、真实温控和强制 sysupgrade 验签修复；正式发布哈希以新 CI Release 为准。
+`v25.12.5-ars2.6` 已完成 CI 构建、全部资产 SHA-256、正式公钥验签、真机 sysupgrade、stable/latest 发布和设备端 OTA 下载验证。
+
+| 对象 | 值 |
+| --- | --- |
+| sysupgrade SHA-256 | `0abd804adab690a7ce35273bfc1bb9493133dec0102bc6584db81075e88b8568` |
+| sysupgrade 大小 | 155,904,803 B |
+| kernel vermagic | `bdafe4283c04262206c856a868aaf936` |
+| CI run | `46529191442` |
+| 固件公钥指纹 | `bbd9fa16c5b13031` |
+
+公网 OTA 直连依赖 WAN 上联；已用同一份公开 Release 文件完成设备端下载和 `sysupgrade -T`。
+
+### 历史回滚基线
+
+以下历史完整 Linux 构建的 `.img` 已实际 sysupgrade 并验证认证、配置、应用和受管文件同步，保留为旧设备回滚材料。正式 Release 以 `v25.12.5-ars2.6` 的 CI 产物和 SHA256SUMS 为准。
 
 | 对象 | 文件 | SHA-256 | 大小 |
 | --- | --- | --- | ---: |
@@ -61,6 +75,7 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 - **完整内存**：两段 RAM 避开 32 MiB MMIO/RBUS 窗口，保留厂商其他内存洞；不关闭内核 `ioremap` 保护。
 - **温控**：RTD129x 传感器使用厂商的两次 ARM 写入、18 位有符号读数和换算；85°C active trip 控制风扇。
 - **链路状态**：`get_link_ksettings` 报告端口速率和双工，`ndo_open` 触发 `linkwatch_fire_event()`。
+- **接收调度**：通过标准 `packet-steering` 平台钩子将 NIC IRQ 放到 CPU1，RPS 使用 CPU1–3，流表为 32768，schema 5 自动迁移。
 - **首页稳定性**：Unix socket 有界等待，i18n 请求有界取消，普通 GET 仅一次退避重试，POST 不重放。
 - **页面升级**：独立 `flash_ars2.js` 避免旧缓存；页面 RPC 超时为 120 秒，只执行一次完整 `sysupgrade --test`。
 - **DNS**：WAN/WAN6 配置国内公共 DNS 并保留运营商 DNS，`filter_aaaa=0`。
@@ -72,12 +87,13 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 
 | 场景 | 结果 |
 | --- | ---: |
-| LAN iperf3 单流 / 四流（RPS 后） | 约 938 / 941 Mbit/s |
-| LAN→WAN NAT 单流 / 四流（RPS 后） | 约 688 / 778 Mbit/s |
-| 5 分钟 NAT + Jellyfin + SATA 并发 | 约 784 Mbit/s，无新增内核异常 |
-| SATA 1 GiB 直读 | 约 365.5 MB/s |
+| LAN 双向单流 / 四流（IRQ→CPU1、RPS=e） | 约 940–944 Mbit/s |
+| LAN→WAN NAT 单流 / 四流（历史基线） | 约 688 / 778 Mbit/s |
+| 5 分钟 LAN + Jellyfin + SATA 并发 | 约 907 Mbit/s，CPU 约 70%，无新增内核异常 |
+| SATA 临时文件写入 / 读取 | 约 202.5 / 456.4 MB/s |
+| 隔离 netns flowtable 单流 | 约 5.48 → 6.73 Gbps，未默认启用 |
 
-这些是短时测试，不构成长期稳定性承诺。四核和 RPS 不代表硬件 NAT。
+这些是短时测试，不构成长期稳定性承诺。四核和 RPS 不代表硬件 NAT；flowtable 的真实 WAN 兼容性和长期稳定性仍需验证。
 
 ## 明确限制
 
@@ -85,7 +101,8 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 
 - L3/L4 硬件 NAT 未启用。
 - CPU 热插拔、调频、电压调节和厂商 TEE 电源管理不在支持范围。
-- 本地 usign/ucert 签名链路已验收，真实 CI 签名 Release 和公开 OTA 尚未闭环。
+- CI 签名 stable Release 和设备端 OTA 下载验证已完成；公网 API 和直连下载仍需 WAN 上联后补验。
+- WAN 灯软件节点和 trigger 已验证，物理灯位观察及真实插拔联动仍待人工确认。
 - Docker registry mirror 可配置，公共镜像的可用性不作保证。
 
 ## 构建与发布

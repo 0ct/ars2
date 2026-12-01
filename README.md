@@ -21,7 +21,8 @@
 - `ars2-sysupgrade.img`：设备升级包；
 - `manifest.json`：版本、大小、SHA-256 和内核 ABI；
 - `SHA256SUMS`：全部发布文件校验；
-- 与固件内核精确匹配的签名 kmod 仓库及公钥。
+- 与固件内核精确匹配的签名 kmod 仓库及公钥；
+- `ars2-rescue-flash.sh`：从同一镜像生成、绑定 fw table 和 payload 哈希的恢复脚本。
 
 只有页面明确列出的 stable Release 才会被设备端 OTA 接受。CI 生成的 prerelease 需要先经过真机验收，再晋升为 stable。
 
@@ -60,7 +61,7 @@ make -C .build/istoreos ... # 已准备构建树中的 OpenWrt 目标
 
 仓库使用持久 secret `ARS2_APK_SIGNING_KEY` 签名 APK 索引，并使用 `ARS2_SYSUPGRADE_SIGNING_KEY` 对 sysupgrade 进行 OpenWrt usign/ucert 签名。对应公钥分别固定在 `ref/ars2-apk-signing-public-key.pub` 和 `ref/ars2-sysupgrade-signing-public-key.pub`，CI 会校验密钥和签名身份。
 
-sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查签名；APK 签名使用另一套密钥，不能替代固件签名。本地测试签名已完成真机升级验收，正式 CI 签名 Release 和 OTA 仍需闭环验收，边界见升级文档。
+sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查签名；APK 签名使用另一套密钥，不能替代固件签名。`v25.12.5-ars2.6` 已完成 CI 签名、全部资产校验、真机升级、stable Release 和 OTA 下载验收。公网直连仍需设备具有上联网络，边界见升级文档。
 
 ## 安全说明
 

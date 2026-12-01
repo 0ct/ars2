@@ -90,7 +90,7 @@ ARS2 使用独立 `flash_ars2.js`，避免浏览器继续读取旧缓存。完�
 
 ## rescue 守卫
 
-当前基线使用 `scripts-mac/flash_release.sh`；旧 integrated 和 quad-final 分别使用对应的旧基线脚本，回滚使用 `flash_rollback-quad-final.sh`。脚本由 `gen_flash_combined.py` 绑定固件、布局和哈希生成，不能手改旧哈希绕过检查。
+当前 stable 使用 Release 中的 `ars2-rescue-flash.sh`；旧 integrated 和 quad-final 分别使用对应的旧基线脚本，回滚使用 `flash_rollback-quad-final.sh`。脚本由 `gen_flash_combined.py` 从同一 sysupgrade 提取 payload 并绑定固件、布局和哈希生成，不能手改旧哈希绕过检查。
 
 - 合法旧表：要求 p1 为脚本已知状态。
 - 已知的本基线失效表：允许完整重建 p1，包括部分写入状态。
@@ -111,4 +111,6 @@ Release 固件统一命名为 `ars2-sysupgrade.img`。OTA 页面提供可选“�
 
 正式 CI 公钥固定于 `ref/ars2-sysupgrade-signing-public-key.pub`，指纹为 `bbd9fa16c5b13031`。本地验收使用独立测试公钥，不属于正式 Release 信任链。APK 的 EC 签名与固件 usign/ucert 签名是两套机制，不能混用。
 
-证书包含有效期，设备时间必须已通过 NTP 或人工校准。时间早于证书生效时间时验签会拒绝镜像；不要使用 `-F` 绕过。真实 CI 签名 Release 和 OTA 仍需单独完成闭环验收。
+证书包含有效期，设备时间必须已通过 NTP 或人工校准。时间早于证书生效时间时验签会拒绝镜像；不要使用 `-F` 绕过。
+
+`v25.12.5-ars2.6` 已完成 CI 签名、全部资产 SHA-256、真机升级和 stable/latest 发布。设备端 OTA 已通过同一份公开 Release 文件的下载、manifest、签名和 `sysupgrade -T`；公网 API 与直连下载需要 WAN 上联后补验。
