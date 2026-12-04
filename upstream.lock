@@ -3,7 +3,7 @@
   "source": {
     "repository": "https://github.com/istoreos/istoreos.git",
     "branch": "istoreos-25.12",
-    "commit": "d3e9c963ef8943602c8bade202af62185d0e16d5"
+    "commit": "d981564d7e2fd77612a948f983dc4815c374f888"
   },
   "toolchains": {
     "go": {
@@ -23,27 +23,27 @@
     {
       "name": "packages",
       "repository": "https://github.com/jjm2473/packages.git",
-      "commit": "a1a559939bf798d0cf09a837fc7a2df9f38f8b89"
+      "commit": "f1c73e13fc8c78f5f1c74096f25494817494dc47"
     },
     {
       "name": "luci",
       "repository": "https://github.com/jjm2473/luci.git",
-      "commit": "6750c32e6ed601fc1f88a4e02c5e894248b5e6be"
+      "commit": "b28d7f1da49c3cb4ce931aff3267473fb327a05b"
     },
     {
       "name": "routing",
       "repository": "https://github.com/openwrt/routing.git",
-      "commit": "bfe1c696846e6c5bf69df97d155f639879cf9729"
+      "commit": "ea8633da9c461a9bdc62a0323439d31180762e03"
     },
     {
       "name": "telephony",
       "repository": "https://github.com/openwrt/telephony.git",
-      "commit": "c58ec5a6703966dcccb53d0919698c8aba3a9ef5"
+      "commit": "06feffc2c154993f555b43756ef7db6dd7e58225"
     },
     {
       "name": "video",
       "repository": "https://github.com/openwrt/video.git",
-      "commit": "094bf58da6682f895255a35a84349a79dab4bf95"
+      "commit": "4616bdc1e5f811e98240ccae387970dcd1f39f8e"
     },
     {
       "name": "store",
@@ -58,12 +58,12 @@
     {
       "name": "nas",
       "repository": "https://github.com/linkease/nas-packages.git",
-      "commit": "fc1560b939c09dd80789278614bb497b4f04f68d"
+      "commit": "0ab76485a991cccd7fa04a6bfe101ecf4aaff239"
     },
     {
       "name": "nas_luci",
       "repository": "https://github.com/linkease/nas-packages-luci.git",
-      "commit": "91e2a8ed7ae1845bc41730ceb3e8d458f39a8405"
+      "commit": "4b5cec731597b60b9644635ca72983655d2aa58f"
     }
   ]
 }
