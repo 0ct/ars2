@@ -1,66 +1,188 @@
 <%+header%>
 
-<h2>ARS2 OTA</h2>
-<p>仅从人工验收后的 stable Release 下载。先下载并校验，再单独确认升级；失败时仍可使用手工上传和 rescue。</p>
-<p><a href="/cgi-bin/luci/admin/system/flash">打开备份与更新（手工上传）</a></p>
+<style>
+.ars2-ota {
+	max-inline-size: 72rem;
+}
+.ars2-ota .ota-section {
+	margin-block: 1.25rem;
+}
+.ars2-ota .ota-form,
+.ars2-ota .ota-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+.ars2-ota .ota-field {
+	gap: 0.35rem;
+}
+.ars2-ota .ota-proxy-fields,
+.ars2-ota .ota-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+}
+.ars2-ota .ota-proxy-fields {
+	align-items: flex-end;
+}
+.ars2-ota .ota-proxy-fields .ota-field {
+	flex: 1 1 24rem;
+	min-inline-size: 0;
+}
+.ars2-ota .ota-actions {
+	align-items: center;
+}
+.ars2-ota input[type="text"],
+.ars2-ota select {
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: 100%;
+	min-block-size: 48px;
+	font: inherit;
+}
+.ars2-ota input[type="submit"] {
+	inline-size: auto;
+	min-block-size: 48px;
+}
+.ars2-ota .ota-confirm {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+	min-block-size: 48px;
+}
+.ars2-ota .ota-confirm input[type="checkbox"] {
+	position: static;
+	flex: 0 0 auto;
+	inline-size: 1.25rem;
+	block-size: 1.25rem;
+	margin: 0;
+	opacity: 1;
+}
+.ars2-ota .ota-confirm label {
+	display: inline;
+	margin: 0;
+}
+.ars2-ota .ota-table-wrap {
+	max-inline-size: 100%;
+	overflow-x: auto;
+}
+.ars2-ota .ota-table-wrap table {
+	inline-size: 100%;
+}
+.ars2-ota p,
+.ars2-ota td,
+.ars2-ota th {
+	overflow-wrap: break-word;
+}
+.ars2-ota h3 {
+	text-wrap: balance;
+}
+@media (pointer: coarse) {
+	.ars2-ota input[type="text"],
+	.ars2-ota select,
+	.ars2-ota input[type="submit"] {
+		min-block-size: 52px;
+	}
+}
+</style>
 
-<% if message ~= "" then %>
-<pre style="white-space:pre-wrap;max-height:24em;overflow:auto"><%= message %></pre>
-<% end %>
+<div class="ars2-ota">
+	<h2>ARS2 OTA</h2>
+	<p>仅从人工验收后的 stable Release 下载。先下载并校验，再单独确认升级；失败时仍可使用手工上传和 rescue。</p>
+	<p><a href="/cgi-bin/luci/admin/system/flash">打开备份与更新（手工上传）</a></p>
 
-<h3>下载设置</h3>
-<form method="post" action="/cgi-bin/luci/admin/system/ars2_ota">
-	<input type="hidden" name="token" value="<%=token%>" />
-	<input type="hidden" name="action" value="save_proxy" />
-	<label for="proxy_url">下载加速地址（可选）</label>
-	<input id="proxy_url" type="text" name="proxy_url" value="<%= pcdata(proxy_url) %>" placeholder="https://gh-proxy.com/" size="60" />
-	<input type="submit" value="保存加速地址" />
-</form>
-<p>留空表示直连 GitHub。只影响 Release 文件下载，不影响版本 API 查询；请使用可信的 HTTP(S) 代理。</p>
-
-<h3>1. 查询 stable Release</h3>
-<form method="post" action="/cgi-bin/luci/admin/system/ars2_ota">
-	<input type="hidden" name="token" value="<%=token%>" />
-	<input type="hidden" name="action" value="check" />
-	<input type="submit" value="检查更新" />
-</form>
-
-<% if #releases > 0 then %>
-<h3>2. 下载并校验</h3>
-<table class="table">
-	<tr><th>版本</th><th>发布时间</th><th>大小</th></tr>
-	<% for _, release in ipairs(releases) do %>
-	<tr><td><%= pcdata(release.tag) %></td><td><%= pcdata(release.published) %></td><td><%= release.size %></td></tr>
+	<% if message ~= "" then %>
+	<pre role="status" style="white-space:pre-wrap;max-height:24em;overflow:auto"><%= message %></pre>
 	<% end %>
-</table>
-<form method="post" action="/cgi-bin/luci/admin/system/ars2_ota">
-	<input type="hidden" name="token" value="<%=token%>" />
-	<input type="hidden" name="action" value="download" />
-	<select name="tag">
-		<% for _, release in ipairs(releases) do %>
-		<option value="<%= pcdata(release.tag) %>"><%= pcdata(release.tag) %></option>
-		<% end %>
-	</select>
-	<label><input type="checkbox" name="confirm" value="yes" /> 确认下载所选版本并校验，不写 flash</label>
-	<input type="submit" value="下载并校验" />
-</form>
-<% end %>
 
-<h3>3. 确认升级</h3>
-<% if #verified == 0 then %>
-<p>尚无通过校验的镜像。</p>
-<% else %>
-<form method="post" action="/cgi-bin/luci/admin/system/ars2_ota">
-	<input type="hidden" name="token" value="<%=token%>" />
-	<input type="hidden" name="action" value="upgrade" />
-	<select name="tag">
-		<% for _, image in ipairs(verified) do %>
-		<option value="<%= pcdata(image.tag) %>"><%= pcdata(image.tag) %> (<%= pcdata(image.hash) %>)</option>
+	<section class="cbi-section ota-section" aria-labelledby="ota-proxy-heading">
+		<h3 id="ota-proxy-heading">下载设置</h3>
+		<form class="ota-form" method="post" action="/cgi-bin/luci/admin/system/ars2_ota" aria-labelledby="ota-proxy-heading">
+			<input type="hidden" name="token" value="<%=token%>" />
+			<input type="hidden" name="action" value="save_proxy" />
+			<div class="ota-proxy-fields">
+				<div class="ota-field">
+					<label for="proxy_url">下载加速地址（可选）</label>
+					<input id="proxy_url" type="text" name="proxy_url" value="<%= pcdata(proxy_url) %>" placeholder="https://gh-proxy.com/" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="proxy_help" />
+				</div>
+				<div class="ota-actions">
+					<input type="submit" class="cbi-button cbi-button-apply" value="保存加速地址" />
+				</div>
+			</div>
+			<p id="proxy_help">留空表示直连 GitHub。只影响 Release 文件下载，不影响版本 API 查询；请使用可信的 HTTP(S) 代理。</p>
+		</form>
+	</section>
+
+	<section class="cbi-section ota-section" aria-labelledby="ota-check-heading">
+		<h3 id="ota-check-heading">1. 查询 stable Release</h3>
+		<form class="ota-form" method="post" action="/cgi-bin/luci/admin/system/ars2_ota" aria-labelledby="ota-check-heading">
+			<input type="hidden" name="token" value="<%=token%>" />
+			<input type="hidden" name="action" value="check" />
+			<div class="ota-actions">
+				<input type="submit" class="cbi-button cbi-button-action" value="检查更新" />
+			</div>
+		</form>
+	</section>
+
+	<% if #releases > 0 then %>
+	<section class="cbi-section ota-section" aria-labelledby="ota-download-heading">
+		<h3 id="ota-download-heading">2. 下载并校验</h3>
+		<div class="ota-table-wrap" role="region" aria-label="可用 stable Release" tabindex="0">
+			<table class="table">
+				<tr><th>版本</th><th>发布时间</th><th>大小</th></tr>
+				<% for _, release in ipairs(releases) do %>
+				<tr><td><%= pcdata(release.tag) %></td><td><%= pcdata(release.published) %></td><td><%= release.size %></td></tr>
+				<% end %>
+			</table>
+		</div>
+		<form class="ota-form" method="post" action="/cgi-bin/luci/admin/system/ars2_ota" aria-labelledby="ota-download-heading">
+			<input type="hidden" name="token" value="<%=token%>" />
+			<input type="hidden" name="action" value="download" />
+			<div class="ota-field">
+				<label for="download_tag">选择版本</label>
+				<select id="download_tag" name="tag">
+					<% for _, release in ipairs(releases) do %>
+					<option value="<%= pcdata(release.tag) %>"><%= pcdata(release.tag) %></option>
+					<% end %>
+				</select>
+			</div>
+			<div class="ota-confirm">
+				<input type="checkbox" id="download_confirm" name="confirm" value="yes" />
+				<label for="download_confirm">确认下载所选版本并校验，不写 flash</label>
+			</div>
+			<div class="ota-actions">
+				<input type="submit" class="cbi-button cbi-button-apply" value="下载并校验" />
+			</div>
+		</form>
+	</section>
+	<% end %>
+
+	<section class="cbi-section ota-section" aria-labelledby="ota-upgrade-heading">
+		<h3 id="ota-upgrade-heading">3. 确认升级</h3>
+		<% if #verified == 0 then %>
+		<p>尚无通过校验的镜像。</p>
+		<% else %>
+		<form class="ota-form" method="post" action="/cgi-bin/luci/admin/system/ars2_ota" aria-labelledby="ota-upgrade-heading">
+			<input type="hidden" name="token" value="<%=token%>" />
+			<input type="hidden" name="action" value="upgrade" />
+			<div class="ota-field">
+				<label for="upgrade_tag">选择已校验镜像</label>
+				<select id="upgrade_tag" name="tag">
+					<% for _, image in ipairs(verified) do %>
+					<option value="<%= pcdata(image.tag) %>"><%= pcdata(image.tag) %> (<%= pcdata(image.hash) %>)</option>
+					<% end %>
+				</select>
+			</div>
+			<div class="ota-confirm">
+				<input type="checkbox" id="upgrade_confirm" name="confirm" value="yes" />
+				<label for="upgrade_confirm">再次确认写入固件并重启</label>
+			</div>
+			<div class="ota-actions">
+				<input type="submit" class="cbi-button cbi-button-apply" value="开始升级" />
+			</div>
+		</form>
 		<% end %>
-	</select>
-	<label><input type="checkbox" name="confirm" value="yes" /> 再次确认写入固件并重启</label>
-	<input type="submit" value="开始升级" />
-</form>
-<% end %>
+	</section>
+</div>
 
 <%+footer%>
