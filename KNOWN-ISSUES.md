@@ -38,6 +38,7 @@ USB VBUS 映射沿用当前可用的 rescue 配置，与官方主系统描述不
 
 - 当前 WAN 与上联只协商为 100 Mb/s Full。现有证据不能区分上游端口、线缆和内部 GPHY 协商限制；必须换已知千兆上联与线缆复测，不能强制设速。
 - 已有真实 IPv4/IPv6 HTTPS、真实 NAT TCP 和 64 B UDP、短时吞吐和 15 分钟 LAN + SATA + Docker 测试，但 PPPoE、完整双向 TCP/UDP 矩阵、更完整的小包与大量连接矩阵、复杂 VLAN、EEE 和 24 小时运行仍未完成。5 轮双向测试的低速轮已定位到 RPS 流哈希碰撞和对应 softnet drop，不是物理接口 errors。
+- 只读 SCPU 基线的空闲采样发现 eth0 `rx_dropped` 随上游二层背景流量周期性增加；对照窗口中组播增加 49、dropped 增加 41，而 softnet drop、rx_errors、rx_missed_errors 均为 0。tcpdump 报告 0 kernel dropped，抓到上联 ARP 扫描突发、IEEE1905.1、SSDP 和未知 Ethertype 0xfffa，网关 8/8 ping 成功且平均 0.568 ms。当前只能归类为 HWNAT 驱动的二层过滤/计数语义待确认，不能据此认定数据面故障，也不能用增大 backlog 掩盖；24 小时采样继续记录其增量。
 - 软件 NAT 四流历史结果约 778 Mbit/s，低于 LAN 约 941 Mbit/s。没有官方同环境数据，不能据此声称官方 NAT 更快。
 - flowtable 在隔离环境有收益，但真实 WAN 兼容性和长期稳定性未证明，因此未默认启用。
 
