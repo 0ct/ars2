@@ -626,7 +626,8 @@ static void rtd129x_phy_8211f_init(int phyid, bool flow_ctrl_en)
 	rtl8651_getAsicEthernetPHYReg(phyid, 2, &id1);
 	rtl8651_getAsicEthernetPHYReg(phyid, 3, &id2);
 	DBG("PHY ID %d, ID1 0x%x, ID2 0x%x", phyid, id1, id2);
-	if (id1 == 0x1c && (id2 == 0xc916 || id2 == 0xc859)) { /* RTL8211F variants */
+	if ((id1 == 0x1c && (id2 == 0xc916 || id2 == 0xc859)) ||
+	    (id1 == 0x937c && (id2 & 0xffe0) == 0x4020)) { /* official RTL8211F variants */
 		/* disable RTL8211F CLK_OUT */
 		val = get_ext_phy(phyid, 0xa43, 25) & ~(1 << 0);
 		set_ext_phy(phyid, 0xa43, 25, val);
