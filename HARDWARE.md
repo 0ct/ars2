@@ -28,6 +28,8 @@ ARS2 的板载 WAN/LAN L2 数据面已移植并通过真机验证，软件路由
 - LAN 客户端获得 `192.168.100.0/24` 地址，TCP 和 HTTP 正常。
 - 独立 netns 验证 LAN→WAN ping、HTTPS 和软件 NAT。
 - 未观察到持续增长的接口错误、RTNL WARN 或 kernel panic。
+- LAN RTL8211F LED0/LED2 按官方 `0x6c11` 配置运行，启动日志、绿色链路、活动闪烁、拔线熄灭和重新插入恢复均已确认。间歇 50 Mbit/s UDP 的 6 轮测试中，每轮 3 秒流量对应活动变化，3 秒停止后稳定绿灯。
+- LAN 与 WAN 的灯控路径和硬件计时器不同，闪烁频率及亮度不同属于实测硬件特性，不通过修改功能位调整。
 - RPS 后 LAN 单流约 938 Mbit/s，真实 NAT 四流约 784–778 Mbit/s。
 - 5 分钟 NAT + Jellyfin + SATA 并发通过；SATA 直读约 365.5 MB/s。
 
@@ -52,7 +54,7 @@ ARS2 的板载 WAN/LAN L2 数据面已移植并通过真机验证，软件路由
 ## 未实现能力
 
 - L3/L4 硬件 NAPT/offload 未启用。
-- 官方网口灯、SATA 活动灯和现代 LED trigger 的对应关系未完整建立。
+- WAN 灯、SATA 活动灯和现代 LED trigger 的对应关系未完整建立；LAN RTL8211F 官方灯效已验证。
 - CPU 调频、电压调节和厂商 TEE 电源管理未实现。
 - 双向 TCP/UDP、小包、复杂 VLAN、EEE 和长期压力仍需独立验证。
 

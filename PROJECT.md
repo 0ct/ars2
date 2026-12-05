@@ -29,7 +29,7 @@
 | SATA | Realtek AHCI/PHY | ata1 6.0 Gbps，原 ext4 分区挂载，不格式化 |
 | eMMC | HS200，p3 overlay | 配置和软件包记录持久化 |
 | USB 维护网络 | RTL8153B 驱动及固件 | 可用于板载网口不可用时的维护 |
-| LED | GPIO 红/绿灯 | 已验证 |
+| LED | GPIO 红/绿灯；LAN RTL8211F PHY LED | 系统灯已验证；LAN PHY 1 页 `0xd04` 寄存器 16 写入 `0x6c11`，绿色链路、活动闪烁、拔线熄灭和重新插入恢复均已验证 |
 | 温控与风扇 | RTD129x thermal + `gpio-fan` | 连续温度读数和 QuickStart 显示正常；85°C 启用风扇，3°C 回差 |
 | 按键 | 轮询 GPIO + evdev | reset/power 仅记录事件，不自动重启、关机或恢复出厂 |
 | 看门狗 | RTD119X restart | 正常重启多次验证 |
@@ -90,6 +90,7 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 | LAN 单流 / 四流（纯 RPS，三轮中位数） | 约 933.7 / 943.2 Mbit/s |
 | LAN→WAN NAT 单流 / 四流（历史基线） | 约 688 / 778 Mbit/s |
 | 5 分钟 LAN + Jellyfin + SATA 并发 | 约 907 Mbit/s，CPU 约 70%，无新增内核异常 |
+| 15 分钟 LAN + Jellyfin + SATA 并发（完整 PHY ID/LED 候选） | 约 936.1 Mbit/s，SATA/SMART 与容器正常 |
 | SATA 临时文件写入 / 读取 | 约 202.5 / 456.4 MB/s |
 | 隔离 netns flowtable 单流 | 约 5.48 → 6.73 Gbps，未默认启用 |
 
