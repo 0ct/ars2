@@ -79,7 +79,7 @@
 2. 已完成独立只读 `clk-ars2-scpu.c` 及真机验收：启动注册 800000000 Hz，`clk_summary` 和标准 `clk_rate` 均读回 800 MHz，负载下相同，enable/prepare count 为 0；驱动没有 set_rate、enable/disable、PM 或寄存器写路径；
 3. 复用主线 DesignWare I2C master，而非移植完整厂商状态机；已实测 comp_type=0x44570140、版本 1.14a，clock/reset 已就绪。为 ARS2 compatible 增加无 IRQ 轮询入口，并以第二段 DT 资源描述 mux 寄存器，只在该 compatible 下把 SCL/SDA mux 从 0 设为官方值 1；不伪造 GIC 中断、不改 PFUNC、不写 reset/clock gate。本地候选已完成完整构建、15 项测试和 sysupgrade/恢复包 payload 校验；尚未刷机，不能据此宣称 I2C 总线已工作。6.12 源码审计确认 `ACCESS_POLLING` 会跳过 `devm_request_irq`，轮询原始中断状态并处理同一传输状态机，超时路径为 `-ETIMEDOUT`，不存在无 IRQ 时等待 completion 的路径；
 4. 实现无 regcache、无 MFD 子设备、无 poweroff、无 set_voltage 的 G2227 只读客户端，先读 VERSION，再读 DC2_NRMVOLT(0x10) 并核对 32 档电压表；候选已按此边界实现，通过 19 项静态测试、补丁应用、Checkpatch、完整本地构建和 sysupgrade/恢复包 payload 校验。编译对象的 PMIC 接口只有 `i2c_smbus_read_byte_data`；DT 只声明地址 0x12 的客户端，不挂 cpu-supply、不写 regulator 约束。尚未刷机读回实际电压，确认前不进行任何电压写入；
-5. 核对 `pll_scpu` 的 lock、分频、旁路和调压时序；
+5. 核对 `pll_scpu` 的 lock、分频、旁路和调压时序；同代源码的只读寄存器映射已与 ARS2 实测完全对齐，可实现动态只读 recalc；写路径存在 ready 错误被吞掉、外层忽略错误和可写 debugfs，不能原样移植。SSC ready、分频 glitch workaround 和升降压先后次序必须分别验收；
 6. 接入 cpufreq-dt，逐档验证频率与电压；
 7. 测试空闲/负载功耗、温度、网络吞吐和长时间稳定性。
 

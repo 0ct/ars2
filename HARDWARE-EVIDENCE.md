@@ -176,6 +176,8 @@ L3/L4 offload 除 ASIC 表函数外，还需要协议栈在 conntrack 建立与�
 - 本地 BPI 副本里含 `pll_scpu` 的只有 `rtd129x_suspend.c`、`cpu-volt-sel.c`、`info-pll.c`、`crt_sys_reg.h`，没有定义该时钟的 CCF 驱动。
 - 补充核查在线完整树后，上一句只适用于本地不完整副本：[BPI `cc-rtd129x.c`](https://github.com/BPI-SINOVOIP/BPI-W2-bsp/blob/rtk1296_ow/linux-rtk/drivers/clk/realtek/cc-rtd129x.c) 实际注册了 `pll_scpu`，包含频率表、分频表和 `CLK_PLL_DIV_WORKAROUND`；[通用 `clk-pll.c`](https://github.com/BPI-SINOVOIP/BPI-W2-bsp/blob/rtk1296_ow/linux-rtk/drivers/clk/realtek/clk-pll.c) 提供读回、SSC 更新、ready 轮询和分频切换顺序。因此当前状态是“存在同代 CCF 参考实现”，不再是“CCF 源码未找到”。
 - 该发现不证明 BPI 与 ARS2 官方 4.9.282 同源，也不证明可以直接启用。通用实现中 `clk_pll_set_rate()` 在 ready 超时后只打印警告并返回 0，移植时必须修正错误传播，并先审计只读 rate recalc，再考虑任何 set_rate。
+- 进一步源码审计确认了只读映射：[RTD129x 寄存器头](https://raw.githubusercontent.com/BPI-SINOVOIP/BPI-W2-bsp/rtk1296_ow/linux-rtk/drivers/clk/realtek/include/rtd129x/clk_regmap.h) 的 `PLL_SSC_DIG_SCPU1=0x504`、`PLL_DIV=0x030`，对应 ARS2 已读取的 `0x98000504` 和 `0x98000030`；SCPU_FREQ_SEL 位于 bits 8:7，编码 0/2/3 分别是 1/2/4 分频。当前 `0x1c213` 命中 1600 MHz 表项，分频编码 2 命中二分频，读回链条与实测 800 MHz 完全一致。因此可按这两个寄存器实现无写操作的动态 `recalc_rate`，不需要移植 `info-pll.c` 的先写后读方法。
+- 同代写路径不能直接移植：`clk_pll_set_rate()` 在 SSC ready 轮询 `-ETIME` 后仍返回 0，外层 `clk_pll_div_set_rate()` 又忽略其返回值；`rtk_clk_rate` debugfs 文件为 0644，可直接触发 set_rate。写序列是在 `0x500` 的 low bits 做 4→5 切换、写 `0x504` 的 19 位频率字段，再轮询 `0x51c` bit20；分频在增大时先切换、减小时后切换，进入或离开一分频还会经过 1 GHz workaround。这些步骤必须与已验证的 G2227 调压时序共同审查，不能在当前固件开放任何写入口。
 
 ### C. 仍未知
 
