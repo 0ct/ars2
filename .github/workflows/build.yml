@@ -45,6 +45,17 @@ jobs:
           restore-keys: |
             ars2-go-
 
+      - name: Restore host build tools
+        id: host_cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .build/istoreos/staging_dir/host
+            .build/istoreos/staging_dir/hostpkg
+            .build/istoreos/build_dir/host
+            .build/istoreos/build_dir/hostpkg
+          key: ars2-host-v1-ubuntu24-${{ hashFiles('upstream.lock', 'istoreos-tree/config.fragment', 'scripts/apply_ars2.sh', 'scripts/prepare_upstream.py', 'istoreos-tree/package/system/ucert/**') }}
+
       - name: Restore compiler cache
         uses: actions/cache/restore@v6
         with:
@@ -58,6 +69,13 @@ jobs:
 
       - name: Prepare ARS2 source tree
         run: make prepare
+
+      - name: Refresh exact host cache timestamps
+        if: steps.host_cache.outputs.cache-hit == 'true'
+        run: |
+          find .build/istoreos/staging_dir/host .build/istoreos/staging_dir/hostpkg \
+            .build/istoreos/build_dir/host .build/istoreos/build_dir/hostpkg \
+            -type f -exec touch {} +
 
       - name: Prepare persistent package signing keys
         env:
@@ -133,6 +151,17 @@ jobs:
             ref/ars2-sysupgrade-signing-public-key.pub
           if-no-files-found: error
           retention-days: 14
+
+      - name: Save host build tools
+        if: success() && steps.host_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            .build/istoreos/staging_dir/host
+            .build/istoreos/staging_dir/hostpkg
+            .build/istoreos/build_dir/host
+            .build/istoreos/build_dir/hostpkg
+          key: ars2-host-v1-ubuntu24-${{ hashFiles('upstream.lock', 'istoreos-tree/config.fragment', 'scripts/apply_ars2.sh', 'scripts/prepare_upstream.py', 'istoreos-tree/package/system/ucert/**') }}
 
       - name: Save source downloads
         if: success() && steps.downloads_cache.outputs.cache-hit != 'true'
