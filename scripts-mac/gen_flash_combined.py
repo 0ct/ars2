@@ -2,12 +2,21 @@
 # gen_flash_combined.py <name> <old_table_sha256[,old2,...]> [old_p1_sha256]
 # 读 output/ 中对应 kernel/dtb/fwtable；提供第三参数时同时刷入 ars2-p1-<name>.pad.img。
 # 只生成脚本，不碰设备。
-import sys, hashlib, os
+import sys, hashlib, os, re
 from pathlib import Path
+
+if len(sys.argv) not in (3, 4):
+    raise SystemExit('usage: gen_flash_combined.py NAME OLD_TABLE_SHA256[,OLD2,...] [OLD_P1_SHA256]')
+if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*', sys.argv[1]):
+    raise SystemExit('NAME must start with an alphanumeric and contain only alphanumerics, dot, underscore, or dash')
 
 name = sys.argv[1]
 olds = sys.argv[2].split(',')
+if any(not re.fullmatch(r'[0-9a-f]{64}', value) for value in olds):
+    raise SystemExit('old table hashes must be lowercase SHA-256 hex strings')
 old_p1 = sys.argv[3] if len(sys.argv) > 3 else None
+if old_p1 is not None and not re.fullmatch(r'[0-9a-f]{64}', old_p1):
+    raise SystemExit('old p1 hash must be a lowercase SHA-256 hex string')
 S = str(Path(__file__).resolve().parent) + '/'
 O = str(Path(os.environ.get('ARS2_WORK', Path(__file__).resolve().parent.parent.parent)) / 'output') + '/'
 kf, df, tf = (O + 'ars2-25.12-kernel-%s-hdrfix.bin' % name,
