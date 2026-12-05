@@ -95,6 +95,7 @@ case "${1:-}" in
 		tag=$2
 		dir=$ROOT/$tag
 		mkdir -p "$dir"
+		rm -f "$dir/verified"
 		base=$(base_url "$tag")
 		for name in manifest.json SHA256SUMS "$IMAGE_NAME"; do
 			fetch "$base/$name" > "$dir/.$name.part"
