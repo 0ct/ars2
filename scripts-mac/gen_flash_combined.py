@@ -5,6 +5,12 @@
 import sys, hashlib, os, re
 from pathlib import Path
 
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(f'gen_flash_combined: {message}')
+
+
 if len(sys.argv) not in (3, 4):
     raise SystemExit('usage: gen_flash_combined.py NAME OLD_TABLE_SHA256[,OLD2,...] [OLD_P1_SHA256]')
 if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*', sys.argv[1]):
@@ -24,11 +30,11 @@ kf, df, tf = (O + 'ars2-25.12-kernel-%s-hdrfix.bin' % name,
               O + 'ars2-fwtable-%s.bin' % name)
 k, d, t = (open(p, 'rb').read() for p in (kf, df, tf))
 
-assert len(k) % 512 == 0, 'kernel size not sector aligned'
-assert len(k) <= 32 * 1024 * 1024, 'kernel too large for 0x2200000 slot'
-assert len(d) % 512 == 0 and len(d) <= 262144, 'dtb size unexpected'
-assert len(t) == 512 and t[:8] == b'VERONA__', 'bad fw table'
-assert sum(t[12:496]) & 0xffffffff == int.from_bytes(t[8:12], 'little'), 'fw table checksum (byte-sum) mismatch'
+require(len(k) % 512 == 0, 'kernel size not sector aligned')
+require(len(k) <= 32 * 1024 * 1024, 'kernel too large for 0x2200000 slot')
+require(len(d) % 512 == 0 and len(d) <= 262144, 'dtb size unexpected')
+require(len(t) == 512 and t[:8] == b'VERONA__', 'bad fw table')
+require(sum(t[12:496]) & 0xffffffff == int.from_bytes(t[8:12], 'little'), 'fw table checksum (byte-sum) mismatch')
 
 sh = lambda b: hashlib.sha256(b).hexdigest()
 bad_t = bytearray(t)
@@ -47,7 +53,7 @@ lines = ['#!/bin/sh',
 
 if old_p1:
     p1 = open(O + 'ars2-p1-%s.pad.img' % name, 'rb').read()
-    assert len(p1) == 134209536, 'p1 image must exactly match the partition capacity'
+    require(len(p1) == 134209536, 'p1 image must exactly match the partition capacity')
     lines += [
         'P1=/tmp/p1-%s.bin' % name,
         'P1_WANT=%s; P1SIZE=%d' % (sh(p1), len(p1)),
