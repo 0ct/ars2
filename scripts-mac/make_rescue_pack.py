@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 import sys
 import tarfile
 from pathlib import Path
@@ -16,6 +17,8 @@ if len(sys.argv) != 5:
     raise SystemExit("usage: make_rescue_pack.py NAME SYSUPGRADE CURRENT_TABLE CURRENT_TABLE_SHA256")
 
 name, image, table_path, old_table_sha = sys.argv[1:]
+require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name), "NAME contains unsafe characters")
+require(re.fullmatch(r"[0-9a-f]{64}", old_table_sha), "current table hash must be lowercase SHA-256 hex")
 out = Path(os.environ.get("ARS2_WORK", Path(__file__).resolve().parent.parent)) / "output"
 out.mkdir(parents=True, exist_ok=True)
 old = Path(table_path).read_bytes()
