@@ -57,7 +57,7 @@ KSEEK, DSEEK, TSEEK = 69632, 13185, 12544
 KCOUNT, DCOUNT = len(k) // 512, len(d) // 512
 
 lines = ['#!/bin/sh',
-'# flash_%s.sh - rescue 中执行：内核(0x2200000)+DTB(0x670200)+fw table（由 gen_flash_combined.py 生成）' % name,
+'# flash_%s.sh - rescue 中执行：主系统 payload + fw table（由 gen_flash_combined.py 生成）' % name,
 '# 不写 bootcode/rescue/gold/p2/p3。',
 'set -e',
 'K=/tmp/k-%s.bin; D=/tmp/d-%s.bin; TAB=/tmp/t-%s.bin' % (name, name, name),

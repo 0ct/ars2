@@ -1,0 +1,35 @@
+#!/bin/sh
+# flash_scpu-readonly-local.sh - rescue 中执行：主系统 payload + fw table（由 gen_flash_combined.py 生成）
+# 不写 bootcode/rescue/gold/p2/p3。
+set -e
+K=/tmp/k-scpu-readonly-local.bin; D=/tmp/d-scpu-readonly-local.bin; TAB=/tmp/t-scpu-readonly-local.bin
+K_WANT=f5627452c6bace1cfae2fb12059ece630c5ee7f4c23e2f1f67e682bc8cb09aad; KSIZE=21672448; KSEEK=69632; KCOUNT=42329
+D_WANT=6e8a25e1729dd0d6ea66a3501a26c185db8e3d93c4ccc849ce8179061cec4f24; DSIZE=11264; DSEEK=13185; DCOUNT=22
+TAB_WANT=12c5f6b305810c3e8ad92644d2a25ddc60a4ada08764ea9c5e223d0fdea12df0; TSEEK=12544
+P1=/tmp/p1-scpu-readonly-local.bin
+P1_WANT=256a6f5a012713beab75b8d438836d7410311ae39e7f21444beb4f9d9e549421; P1SIZE=134209536
+P1_OLD=90cf96edaf2b65ad77069847f43fa8891e722ce32262591f7ef82c4030c12758
+OLDS="ae13714cad7fe356fea54893f9dd51fd1393c097673336ae27b6d5627080ec25 a668d73e71485edd8ae8018fb384b2406d647ff505714b9772b0933e7d6d5852"
+BAD=e1a527c25b656b4ab1eecaba8ba341897fcd0b10c285ca4536c81b7e801daae3
+chk() { G=$(sha256sum "$1"); G=${G%% *}; [ "$G" = "$2" ] || { echo "ABORT: hash $1: $G"; exit 1; }; S=$(wc -c < "$1" | tr -d "[:space:]"); [ "$S" = "$3" ] || { echo "ABORT: size $1: $S"; exit 1; }; }
+for f in "$K" "$D" "$TAB" "$P1"; do [ -f "$f" ] || { echo "ABORT: missing $f"; exit 1; }; done
+chk "$K" "$K_WANT" "$KSIZE"; chk "$D" "$D_WANT" "$DSIZE"; chk "$TAB" "$TAB_WANT" 512; chk "$P1" "$P1_WANT" "$P1SIZE"
+echo "staged files ok"
+CURT=$(dd if=/dev/mmcblk0 bs=512 skip=$TSEEK count=1 2>/dev/null | sha256sum); CURT=${CURT%% *}
+echo "current table: $CURT"
+OK=0; for o in $OLDS $TAB_WANT $BAD; do [ "$CURT" = "$o" ] && OK=1; done
+[ "$OK" = 1 ] || { echo "ABORT: unknown table content"; exit 1; }
+CURP1=$(dd if=/dev/mmcblk0p1 2>/dev/null | sha256sum); CURP1=${CURP1%% *}
+echo "current p1: $CURP1"
+[ "$CURT" = "$BAD" ] || [ "$CURP1" = "$P1_OLD" ] || [ "$CURP1" = "$P1_WANT" ] || { echo "ABORT: unknown p1 content"; exit 1; }
+dd if="$K" of=/dev/mmcblk0 bs=512 seek=$KSEEK count=$KCOUNT conv=notrunc 2>&1
+dd if="$D" of=/dev/mmcblk0 bs=512 seek=$DSEEK count=$DCOUNT conv=notrunc 2>&1
+dd if="$P1" of=/dev/mmcblk0p1 bs=1M conv=notrunc 2>&1
+sync
+rb() { R=$(dd if=/dev/mmcblk0 bs=512 skip="$1" count="$2" 2>/dev/null | sha256sum); R=${R%% *}; echo "$4 readback: $R"; [ "$R" = "$3" ] || { echo "WRITE_FAIL $4"; exit 1; }; }
+rb $KSEEK $KCOUNT "$K_WANT" kernel; rb $DSEEK $DCOUNT "$D_WANT" dtb
+R=$(dd if=/dev/mmcblk0p1 2>/dev/null | sha256sum); R=${R%% *}; echo "p1 readback: $R"; [ "$R" = "$P1_WANT" ] || { echo "WRITE_FAIL p1"; exit 1; }
+dd if="$TAB" of=/dev/mmcblk0 bs=512 seek=$TSEEK count=1 conv=notrunc 2>&1
+sync
+rb $TSEEK 1 "$TAB_WANT" table
+echo WRITE_OK

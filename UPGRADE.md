@@ -99,6 +99,8 @@ ARS2 使用独立 `flash_ars2.js`，避免浏览器继续读取旧缓存。完�
 
 当前生成器输出的完整恢复脚本先写 kernel、DTB 和 p1，逐段回读成功后才写入新 fw table，并再次 sync/回读。这样新表提交之前，所有持久 payload 均已验证。已发布 Release 的恢复资产不会因源码修复而改变，仍需使用与其镜像匹配的原资产。
 
+本地 I2C/G2227 候选的双向 rescue 资产为 `scripts-mac/flash_i2c-g2227-readonly-local.sh` 和 `scripts-mac/flash_scpu-readonly-local.sh`：前者从只读 SCPU 基线刷入候选，后者恢复该基线。两者都包含 p1，接受源版本及目标版本的合法/校验和失效表状态，并绑定四段 payload 的精确 SHA-256；生成、语法检查和 ShellCheck 不代表已执行真机恢复。只能与同名本地 output payload 配套使用，不能套用到其他候选或 Release。
+
 旧 `flash_stable.sh` 和早期 WSL 写盘脚本不属于当前恢复路径。
 
 ## OTA 下载设置
