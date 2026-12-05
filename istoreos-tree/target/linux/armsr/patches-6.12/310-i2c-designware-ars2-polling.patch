@@ -1,0 +1,84 @@
+From: Kimi <kimi@local>
+Subject: [PATCH] i2c: designware: support polling ARS2 controller
+
+ARS2 uses a DesignWare 1.14a I2C controller behind a vendor interrupt
+mux that is not available in mainline. Add an ARS2-specific compatible
+that uses the existing ACCESS_POLLING path and accepts the absence of an
+IRQ. The second register resource describes the pin mux; set only the
+SCL/SDA function fields to the vendor values. Other DesignWare devices
+retain their existing probe behavior.
+
+--- a/drivers/i2c/busses/i2c-designware-platdrv.c
++++ b/drivers/i2c/busses/i2c-designware-platdrv.c
+@@ -20,6 +20,7 @@
+ #include <linux/kernel.h>
+ #include <linux/mfd/syscon.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm.h>
+ #include <linux/pm_runtime.h>
+@@ -32,6 +33,9 @@
+ 
+ #include "i2c-designware-core.h"
+ 
++#define ARS2_I2C_MUX_MASK GENMASK(25, 22)
++#define ARS2_I2C_MUX_VALUE (BIT(24) | BIT(22))
++
+ static u32 i2c_dw_get_clk_rate_khz(struct dw_i2c_dev *dev)
+ {
+ 	return clk_get_rate(dev->clk) / KILO;
+@@ -211,17 +215,27 @@
+ 	struct device *device = &pdev->dev;
+ 	struct i2c_adapter *adap;
+ 	struct dw_i2c_dev *dev;
++	void __iomem *mux;
++	bool ars2;
++	u32 mux_value;
+ 	int irq, ret;
+ 
++	ars2 = of_device_is_compatible(device->of_node, "linkease,ars2-i2c");
+ 	irq = platform_get_irq(pdev, 0);
+-	if (irq < 0)
+-		return irq;
++	if (irq < 0) {
++		if (ars2 && irq == -ENXIO)
++			irq = 0;
++		else
++			return irq;
++	}
+ 
+ 	dev = devm_kzalloc(device, sizeof(*dev), GFP_KERNEL);
+ 	if (!dev)
+ 		return -ENOMEM;
+ 
+ 	dev->flags = (uintptr_t)device_get_match_data(device);
++	if (ars2)
++		dev->flags |= ACCESS_POLLING;
+ 	if (device_property_present(device, "wx,i2c-snps-model"))
+ 		dev->flags = MODEL_WANGXUN_SP | ACCESS_POLLING;
+ 
+@@ -233,6 +247,15 @@
+ 	if (ret)
+ 		return ret;
+ 
++	if (ars2) {
++		mux = devm_platform_ioremap_resource(pdev, 1);
++		if (IS_ERR(mux))
++			return PTR_ERR(mux);
++		mux_value = (readl(mux) & ~ARS2_I2C_MUX_MASK) |
++			    ARS2_I2C_MUX_VALUE;
++		writel(mux_value, mux);
++	}
++
+ 	dev->rst = devm_reset_control_get_optional_exclusive(device, NULL);
+ 	if (IS_ERR(dev->rst))
+ 		return PTR_ERR(dev->rst);
+@@ -340,6 +363,7 @@
+ }
+ 
+ static const struct of_device_id dw_i2c_of_match[] = {
++	{ .compatible = "linkease,ars2-i2c", },
+ 	{ .compatible = "snps,designware-i2c", },
+ 	{ .compatible = "mscc,ocelot-i2c", .data = (void *)MODEL_MSCC_OCELOT },
+ 	{ .compatible = "baikal,bt1-sys-i2c", .data = (void *)MODEL_BAIKAL_BT1 },

@@ -103,6 +103,8 @@ LAN 单流和四流已接近千兆实际上限，继续盲调 RPS 的收益有�
 
 四核和约 4 GiB 已验证。优化应以实际 `ps`、cgroup、内存压力和 CPU 采样为依据；不盲目减少缓存或限制服务内存。DVFS 的功耗收益必须在驱动完整后测量，见 `ROADMAP.md`。
 
+I2C 前置候选只启用 DesignWare core/platform/master，并关闭本机不用的 Altera、i.MX、RIIC、SynQuacer 和 ThunderX 控制器。裁剪后 ARM64 Image 为 21,606,912 B，低于 21,672,448 B 的打包上限，余量 65,536 B；这解决的是固定尺寸镜像边界，不是运行时性能优化。候选尚未真机验证，不改变当前 stable。
+
 ## 源码与维护成本
 
 受控源码约 8 MiB，Git 元数据约 6.4 MiB，源码本身不是主要体积问题。本地 `.build/` 和 `backup/` 是忽略的测试与恢复材料，不进入 Release；清理本地磁盘不能替代构建优化。

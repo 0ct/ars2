@@ -77,7 +77,7 @@
 
 1. 采集当前基线：已实测 CPU 为 **800 MHz**（PLL 1.6 GHz、二分频），空闲和负载下相同；实际电压和功耗仍未知，不能用 BogoMIPS 或频率反推电压；
 2. 已完成独立只读 `clk-ars2-scpu.c` 及真机验收：启动注册 800000000 Hz，`clk_summary` 和标准 `clk_rate` 均读回 800 MHz，负载下相同，enable/prepare count 为 0；驱动没有 set_rate、enable/disable、PM 或寄存器写路径；
-3. 复用主线 DesignWare I2C master，而非移植完整厂商状态机；已实测 comp_type=0x44570140、版本 1.14a，clock/reset 已就绪。为 ARS2 compatible 增加无 IRQ 轮询入口，并以第二段 DT 资源描述 mux 寄存器，只在该 compatible 下把 SCL/SDA mux 从 0 设为官方值 1；不伪造 GIC 中断、不改 PFUNC、不写 reset/clock gate；
+3. 复用主线 DesignWare I2C master，而非移植完整厂商状态机；已实测 comp_type=0x44570140、版本 1.14a，clock/reset 已就绪。为 ARS2 compatible 增加无 IRQ 轮询入口，并以第二段 DT 资源描述 mux 寄存器，只在该 compatible 下把 SCL/SDA mux 从 0 设为官方值 1；不伪造 GIC 中断、不改 PFUNC、不写 reset/clock gate。本地候选已完成完整构建、15 项测试和 sysupgrade/恢复包 payload 校验；尚未刷机，不能据此宣称 I2C 总线已工作；
 4. 实现无 regcache、无 MFD 子设备、无 poweroff、无 set_voltage 的 G2227 只读客户端，先读 VERSION，再读 DC2_NRMVOLT(0x10) 并核对 32 档电压表；确认实际 `cpudvs` 电压前不进行任何电压写入；
 5. 核对 `pll_scpu` 的 lock、分频、旁路和调压时序；
 6. 接入 cpufreq-dt，逐档验证频率与电压；

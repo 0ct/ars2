@@ -307,6 +307,17 @@
 		phy_8211f_led_mode = <0x6c11>;
 	};
 
+	i2c0: i2c@98007d00 {
+		compatible = "linkease,ars2-i2c", "snps,designware-i2c";
+		reg = <0x98007d00 0x400>, <0x98007310 0x4>;
+		reg-names = "controller", "mux";
+		clocks = <&osc27M>;
+		clock-frequency = <100000>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		status = "okay";
+	};
+
 	/* SATA PHY（厂商节点：sata_phy@9803FF60，驱动 phy-rtk-sata） */
 	sata_phy: phy@9803ff00 {
 		compatible = "Realtek,rtk-sata-phy";
