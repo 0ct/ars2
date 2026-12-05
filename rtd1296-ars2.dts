@@ -446,6 +446,16 @@
 	};
 };
 
+&crt {
+	scpu_clock: clock-controller@500 {
+		compatible = "linkease,ars2-scpu-clock";
+		reg = <0x500 0x20>, <0x30 0x4>;
+		reg-names = "pll", "divider";
+		#clock-cells = <0>;
+		clock-output-names = "scpu";
+	};
+};
+
 &iso_reset {
 	/* ARS2 的唯一主线消费者 uart0 已删除 resets；ISO GPIO 的中断寄存器
 	 * 范围覆盖 0x98007088，保留此节点只会产生请求区域的 -EBUSY。 */

@@ -37,7 +37,7 @@ sysupgrade-ars2/
 | --- | --- | ---: |
 | 主 fw table | sector 12544，字节 `0x620000` | 512 B |
 | 主 kernel | sector 69632，字节 `0x2200000` | 21,672,448 B，42329 扇区 |
-| 主 DTB | sector 13185，字节 `0x670200` | 按实际 DTB 长度补零到 512 B 边界；当前候选 21 扇区，历史 stable 20 |
+| 主 DTB | sector 13185，字节 `0x670200` | 按实际 DTB 长度补零到 512 B 边界；当前只读 SCPU clock 候选为 22 扇区，必须以 fw table 的 `dtb_size` 动态计算，禁止沿用旧版本固定值 |
 | p1 | `/dev/mmcblk0p1`，start sector 262144 | 134,209,536 B，262128 扇区 |
 
 32 MiB kernel 和 16 KiB DTB 是软件保守上限，不代表已测得硬件分区容量。打包器另要求 kernel 不越过 `0x6000000`，且 DTB 与 kernel 不重叠。
