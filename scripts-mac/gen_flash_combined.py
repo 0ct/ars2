@@ -2,7 +2,7 @@
 # gen_flash_combined.py <name> <old_table_sha256[,old2,...]> [old_p1_sha256]
 # 读 output/ 中对应 kernel/dtb/fwtable；提供第三参数时同时刷入 ars2-p1-<name>.pad.img。
 # 只生成脚本，不碰设备。
-import sys, hashlib, os, re
+import sys, hashlib, os, re, tempfile
 from pathlib import Path
 
 
@@ -116,7 +116,17 @@ lines += [
 ]
 
 out = S + 'flash_%s.sh' % name
-open(out, 'w').write('\n'.join(lines))
+script_path = Path(out)
+temporary = None
+try:
+    with tempfile.NamedTemporaryFile('w', dir=script_path.parent, prefix=script_path.name + '.', delete=False) as handle:
+        temporary = Path(handle.name)
+        handle.write('\n'.join(lines))
+    temporary.chmod(0o644)
+    temporary.replace(script_path)
+finally:
+    if temporary is not None:
+        temporary.unlink(missing_ok=True)
 print('wrote', out)
 print('kernel', sh(k)[:16], len(k), 'B', KCOUNT, 'sectors')
 print('dtb   ', sh(d)[:16], len(d), 'B', DCOUNT, 'sectors')
