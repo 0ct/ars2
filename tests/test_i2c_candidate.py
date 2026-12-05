@@ -36,11 +36,12 @@ class ARS2I2CCandidateTest(unittest.TestCase):
         self.assertIn("clocks = <&osc27M>", node)
         self.assertNotIn("interrupts", node)
         self.assertNotIn("resets", node)
-        self.assertNotIn("g2227", node)
+        self.assertNotIn("cpu-supply", node)
+        self.assertNotIn("system-power-controller", node)
         config = CONFIG.read_text()
         self.assertIn("CONFIG_I2C_DESIGNWARE_CORE=y", config)
         self.assertIn("CONFIG_I2C_DESIGNWARE_PLATFORM=y", config)
-        self.assertIn("CONFIG_I2C_DESIGNWARE_MASTER=y", config)
+        self.assertNotIn("CONFIG_I2C_DESIGNWARE_MASTER", config)
         for driver in ("ALTERA", "IMX", "IMX_LPI2C", "RIIC", "SYNQUACER", "THUNDERX"):
             self.assertIn(f"# CONFIG_I2C_{driver} is not set", config)
 

@@ -1,0 +1,138 @@
+From: Kimi <kimi@local>
+Subject: [PATCH] regulator: add read-only ARS2 G2227 DC2 monitor
+
+Expose the bootcode-selected G2227 DC2 voltage through the standard
+regulator read interface. Probe reads VERSION before DC2_NRMVOLT. The
+client has no regmap cache, MFD children, power-off handler or voltage
+write operation, and ARS2 does not attach it to cpu-supply.
+
+Signed-off-by: Kimi <kimi@local>
+---
+--- a/drivers/regulator/Kconfig
++++ b/drivers/regulator/Kconfig
+@@ -31,6 +31,16 @@ config REGULATOR_DEBUG
+ 	help
+ 	  Say yes here to enable debugging support.
+ 
++config REGULATOR_ARS2_G2227
++	bool "ARS2 G2227 read-only DC2 voltage monitor"
++	depends on I2C
++	help
++	  Read the G2227 revision and DC2 normal-voltage selector on the
++	  LinkEase EasePi ARS2. This driver deliberately provides no operation
++	  that changes regulator state or voltage.
++
++	  If unsure, say no.
++
+ config REGULATOR_FIXED_VOLTAGE
+ 	tristate "Fixed voltage regulator support"
+ 	help
+--- a/drivers/regulator/Makefile
++++ b/drivers/regulator/Makefile
+@@ -23,6 +23,7 @@ obj-$(CONFIG_REGULATOR_ACT8865) += act8865-regulator.o
+ obj-$(CONFIG_REGULATOR_ACT8945A) += act8945a-regulator.o
+ obj-$(CONFIG_REGULATOR_AD5398) += ad5398.o
+ obj-$(CONFIG_REGULATOR_ANATOP) += anatop-regulator.o
++obj-$(CONFIG_REGULATOR_ARS2_G2227) += ars2-g2227-readonly.o
+ obj-$(CONFIG_REGULATOR_ARIZONA_LDO1) += arizona-ldo1.o
+ obj-$(CONFIG_REGULATOR_ARIZONA_MICSUPP) += arizona-micsupp.o
+ obj-$(CONFIG_REGULATOR_ARM_SCMI) += scmi-regulator.o
+--- /dev/null
++++ b/drivers/regulator/ars2-g2227-readonly.c
+@@ -0,0 +1,96 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/regulator/driver.h>
++
++#define G2227_REG_DC2_NRMVOLT	0x10
++#define G2227_REG_VERSION	0x20
++#define G2227_DC2_NRMVOLT_MASK	0x1f
++
++static const unsigned int ars2_g2227_dc2_voltages[] = {
++	800000, 812500, 825000, 837500, 850000, 862500, 875000, 887500,
++	900000, 912500, 925000, 937500, 950000, 962500, 975000, 987500,
++	1000000, 1012500, 1025000, 1037500, 1050000, 1062500, 1075000,
++	1087500, 1100000, 1112500, 1125000, 1137500, 1150000, 1162500,
++	1175000, 1187500,
++};
++
++static int ars2_g2227_get_voltage_sel(struct regulator_dev *rdev)
++{
++	struct i2c_client *client = rdev_get_drvdata(rdev);
++	int value;
++
++	value = i2c_smbus_read_byte_data(client, G2227_REG_DC2_NRMVOLT);
++	if (value < 0)
++		return value;
++
++	return value & G2227_DC2_NRMVOLT_MASK;
++}
++
++static const struct regulator_ops ars2_g2227_ops = {
++	.list_voltage = regulator_list_voltage_table,
++	.get_voltage_sel = ars2_g2227_get_voltage_sel,
++};
++
++static const struct regulator_desc ars2_g2227_desc = {
++	.name = "cpudvs",
++	.ops = &ars2_g2227_ops,
++	.type = REGULATOR_VOLTAGE,
++	.n_voltages = ARRAY_SIZE(ars2_g2227_dc2_voltages),
++	.volt_table = ars2_g2227_dc2_voltages,
++	.owner = THIS_MODULE,
++};
++
++static int ars2_g2227_probe(struct i2c_client *client)
++{
++	struct regulator_config config = {
++		.dev = &client->dev,
++		.driver_data = client,
++	};
++	struct regulator_dev *rdev;
++	int selector;
++	int version;
++
++	version = i2c_smbus_read_byte_data(client, G2227_REG_VERSION);
++	if (version < 0)
++		return dev_err_probe(&client->dev, version,
++				     "failed to read G2227 version\n");
++
++	selector = i2c_smbus_read_byte_data(client, G2227_REG_DC2_NRMVOLT);
++	if (selector < 0)
++		return dev_err_probe(&client->dev, selector,
++				     "failed to read G2227 DC2 voltage\n");
++	selector &= G2227_DC2_NRMVOLT_MASK;
++
++	dev_info(&client->dev, "G2227 version 0x%02x, DC2 %u uV\n",
++		 version, ars2_g2227_dc2_voltages[selector]);
++
++	rdev = devm_regulator_register(&client->dev, &ars2_g2227_desc, &config);
++	return PTR_ERR_OR_ZERO(rdev);
++}
++
++static const struct of_device_id ars2_g2227_of_match[] = {
++	{ .compatible = "linkease,ars2-g2227" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, ars2_g2227_of_match);
++
++static const struct i2c_device_id ars2_g2227_id[] = {
++	{ "ars2-g2227" },
++	{ }
++};
++MODULE_DEVICE_TABLE(i2c, ars2_g2227_id);
++
++static struct i2c_driver ars2_g2227_driver = {
++	.driver = {
++		.name = "ars2-g2227-readonly",
++		.of_match_table = ars2_g2227_of_match,
++	},
++	.probe = ars2_g2227_probe,
++	.id_table = ars2_g2227_id,
++};
++module_i2c_driver(ars2_g2227_driver);
++
++MODULE_DESCRIPTION("Read-only ARS2 G2227 DC2 voltage monitor");
++MODULE_LICENSE("GPL");
