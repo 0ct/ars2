@@ -105,7 +105,7 @@ ARS2 使用独立 `flash_ars2.js`，避免浏览器继续读取旧缓存。完�
 
 Release 固件统一命名为 `ars2-sysupgrade.img`。OTA 页面提供可选“下载加速地址”，保存后按 `加速前缀 + 完整 GitHub Release URL` 请求文件，例如 `https://gh-proxy.com/https://github.com/0ct/ars2/releases/download/...`。留空表示直连，末尾 `/` 可省略。
 
-加速地址只影响 Release 文件下载，不改变 GitHub API 查询、manifest 校验、SHA-256 或 `sysupgrade -T`。自定义 `base_url` 覆盖地址保持原样，不再叠加代理。应使用可信代理，不能关闭 TLS 校验。
+加速地址只影响 Release 文件下载，不改变 GitHub API 查询、manifest 校验、SHA-256 或 `sysupgrade -T`。OTA 还要求 `SHA256SUMS` 中 `manifest.json` 和 `ars2-sysupgrade.img` 各有且仅有一个合法条目，并分别与下载内容及 manifest 中的镜像哈希一致；损坏或重复条目会在生成 `verified` 标记前拒绝。自定义 `base_url` 覆盖地址保持原样，不再叠加代理。应使用可信代理，不能关闭 TLS 校验。
 
 ## 信任边界
 

@@ -48,8 +48,18 @@ manifest_value() {
 	jsonfilter -i "$1/manifest.json" -e "$2"
 }
 
+asset_hash() {
+	local hash
+	hash=$(awk -v name="$2" '$2 == name { count++; value=$1 } END { if (count != 1) exit 1; print value }' "$1/SHA256SUMS") || return 1
+	case "$hash" in
+		''|*[!0-9a-f]*) return 1 ;;
+	esac
+	[ "${#hash}" = 64 ] || return 1
+	printf '%s\n' "$hash"
+}
+
 verify_image() {
-	local dir="$1" tag="$2" size hash actual_size actual_hash manifest_tag
+	local dir="$1" tag="$2" size hash actual_size actual_hash manifest_tag manifest_sum release_sum
 	manifest_tag=$(manifest_value "$dir" '@.tag')
 	[ "$manifest_tag" = "$tag" ]
 	[ "$(manifest_value "$dir" '@.schema')" = 1 ]
@@ -58,6 +68,11 @@ verify_image() {
 	hash=$(manifest_value "$dir" '@.sysupgrade_sha256')
 	actual_size=$(wc -c < "$dir/$IMAGE_NAME" | tr -d '[:space:]')
 	actual_hash=$(sha256sum "$dir/$IMAGE_NAME" | awk '{print $1}')
+	manifest_sum=$(asset_hash "$dir" manifest.json)
+	release_sum=$(asset_hash "$dir" "$IMAGE_NAME")
+	[ "$manifest_sum" = "$(sha256sum "$dir/manifest.json" | awk '{print $1}')" ]
+	[ "$release_sum" = "$actual_hash" ]
+	[ "$hash" = "$release_sum" ]
 	[ "$size" = "$actual_size" ]
 	[ "$hash" = "$actual_hash" ]
 	(
