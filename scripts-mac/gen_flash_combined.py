@@ -69,18 +69,22 @@ if old_p1:
 lines += [
     'dd if="$K" of=/dev/mmcblk0 bs=512 seek=$KSEEK count=$KCOUNT conv=notrunc 2>&1',
     'dd if="$D" of=/dev/mmcblk0 bs=512 seek=$DSEEK count=$DCOUNT conv=notrunc 2>&1',
-    'dd if="$TAB" of=/dev/mmcblk0 bs=512 seek=$TSEEK count=1 conv=notrunc 2>&1',
 ]
 if old_p1:
     lines += ['dd if="$P1" of=/dev/mmcblk0p1 bs=1M conv=notrunc 2>&1']
 lines += [
     'sync',
     'rb() { R=$(dd if=/dev/mmcblk0 bs=512 skip="$1" count="$2" 2>/dev/null | sha256sum); R=${R%% *}; echo "$4 readback: $R"; [ "$R" = "$3" ] || { echo "WRITE_FAIL $4"; exit 1; }; }',
-    'rb $KSEEK $KCOUNT "$K_WANT" kernel; rb $DSEEK $DCOUNT "$D_WANT" dtb; rb $TSEEK 1 "$TAB_WANT" table',
+    'rb $KSEEK $KCOUNT "$K_WANT" kernel; rb $DSEEK $DCOUNT "$D_WANT" dtb',
 ]
 if old_p1:
     lines += ['R=$(dd if=/dev/mmcblk0p1 2>/dev/null | sha256sum); R=${R%% *}; echo "p1 readback: $R"; [ "$R" = "$P1_WANT" ] || { echo "WRITE_FAIL p1"; exit 1; }']
-lines += ['echo WRITE_OK', '']
+lines += [
+    'dd if="$TAB" of=/dev/mmcblk0 bs=512 seek=$TSEEK count=1 conv=notrunc 2>&1',
+    'sync',
+    'rb $TSEEK 1 "$TAB_WANT" table',
+    'echo WRITE_OK', ''
+]
 
 out = S + 'flash_%s.sh' % name
 open(out, 'w').write('\n'.join(lines))

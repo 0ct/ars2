@@ -97,6 +97,8 @@ ARS2 使用独立 `flash_ars2.js`，避免浏览器继续读取旧缓存。完�
 - 未知主表：拒绝写入。
 - 不写 bootloader、rescue、gold、MBR、p2、p3 或 SATA。
 
+当前生成器输出的完整恢复脚本先写 kernel、DTB 和 p1，逐段回读成功后才写入新 fw table，并再次 sync/回读。这样新表提交之前，所有持久 payload 均已验证。已发布 Release 的恢复资产不会因源码修复而改变，仍需使用与其镜像匹配的原资产。
+
 旧 `flash_stable.sh` 和早期 WSL 写盘脚本不属于当前恢复路径。
 
 ## OTA 下载设置
