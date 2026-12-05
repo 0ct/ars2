@@ -83,7 +83,7 @@
 6. 接入 cpufreq-dt，逐档验证频率与电压；
 7. 测试空闲/负载功耗、温度、网络吞吐和长时间稳定性。
 
-I2C/G2227 候选的真机验收门槛：启动无总线超时或 panic；`0-0012` 绑定只读驱动；启动日志报告 VERSION 和 DC2 原始读数；`regulator_summary` 的 `cpudvs` 与 32 档表一致；SCPU 仍为 800 MHz，且网络、SATA、Docker 不回归。验收只执行读取，不能用 `i2cset`、regulator 写 sysfs 或 OPP 调频代替证据；失败时回退到只读 SCPU clock 基线。
+I2C/G2227 候选的真机验收门槛：启动无总线超时或 panic；`0-0012` 绑定只读驱动；启动日志报告 VERSION 和 DC2 原始读数；`regulator_summary` 的 `cpudvs` 与 32 档表一致；SCPU 仍为 800 MHz，且网络、SATA、Docker 不回归。验收只执行读取，不能用 `i2cset`、regulator 写 sysfs 或 OPP 调频代替证据；失败时回退到只读 SCPU clock 基线。远程只读检查统一使用 `ARS2_SSH_KEY=/path/to/key scripts-mac/verify_i2c_g2227.sh`；该脚本已在未刷候选的基线上确认会以缺少 G2227 设备而 fail closed，候选启动后的通过状态仍待真机验证。
 
 **完成标准**：每档频率和电压有读回证据；调频无 panic、数据损坏或网络回归；确实获得可测的功耗或温度收益。缺少时序资料时停止，不猜寄存器。
 

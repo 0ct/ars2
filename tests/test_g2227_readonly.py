@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PATCH = ROOT / "istoreos-tree/target/linux/armsr/patches-6.12/311-regulator-ars2-g2227-readonly.patch"
 DTS = ROOT / "rtd1296-ars2.dts"
 CONFIG = ROOT / "istoreos-tree/target/linux/armsr/armv8/config-6.12"
+VERIFY_SCRIPT = ROOT / "scripts-mac/verify_i2c_g2227.sh"
 
 
 def driver_source():
@@ -61,6 +62,16 @@ class ARS2G2227ReadOnlyTest(unittest.TestCase):
         ):
             self.assertNotIn(forbidden, node)
         self.assertIn("CONFIG_REGULATOR_ARS2_G2227=y", CONFIG.read_text())
+    def test_remote_validation_has_no_device_write_or_reboot(self):
+        script = VERIFY_SCRIPT.read_text()
+        for forbidden in (
+            "i2cset", "sysupgrade", "reboot", "poweroff", "shutdown",
+            " of=/dev/", "uci set", "uci delete", "uci commit", "flash_",
+        ):
+            self.assertNotIn(forbidden, script)
+        self.assertIn("i2c_smbus_read_byte_data", driver_source())
+        self.assertIn("cat /sys/kernel/debug/clk/scpu/clk_rate", script)
+        self.assertIn('cat "$regulator/microvolts"', script)
 
 
 if __name__ == "__main__":
