@@ -52,16 +52,13 @@ USB VBUS 映射沿用当前可用的 rescue 配置，与官方主系统描述不
 - 恢复守卫只接受绑定基线和已知失效表；未知主表会拒绝写入。跨版本、跨布局和长期恢复材料兼容性需单独验证。
 - 离线设备时间早于证书 `validfrom` 时，验签会正确失败。应先同步时间，禁止使用 `sysupgrade -F` 绕过。
 
-### KI-15：最新候选仍需真机验收
+### KI-15：最新候选仍需 CI 与发布验收
 
-最新开发候选包含但 stable 尚未包含的修改，必须完成对应验证后才能关闭：
+最新本地候选已完成测试签名、真机 sysupgrade、四段回读和自动重启；四核、约 4 GiB、双网口、SATA、Docker/Jellyfin、温控、QuickStart HTTP 和短时 LAN 吞吐均通过。`iso_reset -EBUSY` 已消失，HWNAT 正常初始化。
 
-- HWNAT 初始化错误传播：正常硬件启动和双网口回归；
-- QuickStart 温度摘要和严格补丁器：页面显示及 Lua 回归；
-- `iso_reset` 禁用：确认 `-EBUSY` 消失，串口、USB、SATA 和网络正常；
-- USB 机器守卫和映射失败处理：双 USB 与 RTL8153B 回归；
-- ARS2-only 构建裁剪：最终 sysupgrade 内容、签名和启动能力不变；
-- host/toolchain 缓存：精确命中、产物正确性和连续构建耗时均需记录。
+测试还发现旧 overlay 会遮挡 QuickStart 新 ROM；活动文件已与 ROM 同步，四个代码文件已加入升级受管清单。该修复仍需由后续正式 CI 镜像验证。
+
+USB 主机和 xHCI 初始化正常，但不同外设、双口和 RTL8153B 的完整回归仍属于 KI-10。最新 main 仍需完成正式 CI artifact 的真机验收后才能晋升 stable。看门狗重启路径保留必要诊断输出。
 
 ## 运维与安全边界
 

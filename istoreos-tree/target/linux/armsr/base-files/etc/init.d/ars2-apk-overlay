@@ -10,7 +10,11 @@ sync_managed_files() {
 		lib/upgrade/ars2.sh \
 		usr/sbin/ars2-ota \
 		usr/lib/lua/luci/controller/ars2_ota.lua \
-		usr/lib/lua/luci/view/ars2_ota.htm; do
+		usr/lib/lua/luci/view/ars2_ota.htm \
+		www/luci-static/quickstart/app.js \
+		www/luci-static/quickstart/index.js \
+		usr/lib/lua/luci/controller/istore_backend.lua \
+		usr/lib/lua/luci/view/quickstart/main.htm; do
 		if [ -f "/rom/$path" ] && ! cmp -s "/rom/$path" "/$path"; then
 			cp "/rom/$path" "/$path" && logger -t ars2-apk-overlay "updated managed file $path"
 		fi

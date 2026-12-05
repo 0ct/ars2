@@ -249,7 +249,11 @@ platform_pre_upgrade() {
 		lib/upgrade/ars2.sh \
 		usr/sbin/ars2-ota \
 		usr/lib/lua/luci/controller/ars2_ota.lua \
-		usr/lib/lua/luci/view/ars2_ota.htm; do
+		usr/lib/lua/luci/view/ars2_ota.htm \
+		www/luci-static/quickstart/app.js \
+		www/luci-static/quickstart/index.js \
+		usr/lib/lua/luci/controller/istore_backend.lua \
+		usr/lib/lua/luci/view/quickstart/main.htm; do
 		rm -f "/overlay/upper/$path" || ars2_upgrade_fatal "failed to remove stale $path"
 	done
 	sync
