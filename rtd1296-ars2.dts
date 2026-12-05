@@ -446,6 +446,12 @@
 	};
 };
 
+&iso_reset {
+	/* ARS2 的唯一主线消费者 uart0 已删除 resets；ISO GPIO 的中断寄存器
+	 * 范围覆盖 0x98007088，保留此节点只会产生请求区域的 -EBUSY。 */
+	status = "disabled";
+};
+
 &uart0 {
 	status = "okay";
 	/* 删除 resets：iso_reset(simple-mfd 子节点)在本平台不注册，8250_dw 查

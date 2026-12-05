@@ -8,7 +8,8 @@ release u3mdio, then usb, then enable clk_en_usb) before the dwc3 core is
 visible. The PHY isolation bits (usb_phy_ctrl BIT0/1, utmi_reset BIT0) are
 only set by the vendor in the power-off path and must not be written here.
 
-Combines the former 301, 302, 305 and 306 without the diagnostic prints.
+Restrict fixed register accesses to ARS2 and propagate mapping failures after
+releasing every successful mapping. Combines former 301, 302, 305 and 306.
 
 --- a/drivers/usb/dwc3/dwc3-rtk.c
 +++ b/drivers/usb/dwc3/dwc3-rtk.c
@@ -20,70 +21,108 @@ Combines the former 301, 302, 305 and 306 without the diagnostic prints.
  #include <linux/cleanup.h>
  #include <linux/module.h>
  #include <linux/kernel.h>
-@@ -204,6 +205,67 @@
- 		{ .family = "Realtek Hercules", }, { /* empty */ } };
- 	const struct soc_device_attribute rtk_soc_thor[] = {
- 		{ .family = "Realtek Thor", }, { /* empty */ } };
+@@ -189,6 +190,81 @@
+ 	ret = match_string(speed_names, ARRAY_SIZE(speed_names), maximum_speed);
+ 
+ 	return (ret < 0) ? USB_SPEED_UNKNOWN : ret;
++}
 +
-+	/* ARS2/RTD1296 USB 上电序列（移植自厂商 rtk_usb.c 的 iso_power_ctrl + l4icg）：
-+	 * 主线驱动原本只写 l4_icg，缺少电源门控/SRAM/PHY 上电，导致 dwc3 核不上电。 */
-+	{
-+		void __iomem *usb_ctrl = ioremap(0x98007fb0, 4);
-+		void __iomem *clken = ioremap(0x9800000c, 4);
-+		void __iomem *sram_pwr = ioremap(0x98007f80, 4);
++static int ars2_usb_power_on(struct device *dev)
++{
++	void __iomem *usb_ctrl = ioremap(0x98007fb0, 4);
++	void __iomem *clken = ioremap(0x9800000c, 4);
++	void __iomem *sram_pwr = ioremap(0x98007f80, 4);
 +
-+		if (usb_ctrl) {	/* 电源门控开：置 BIT0/4/6；关隔离：清 BIT8/9 */
-+			writel((BIT(0) | BIT(4) | BIT(6)) | readl(usb_ctrl), usb_ctrl);
-+			writel(~(BIT(8) | BIT(9)) & readl(usb_ctrl), usb_ctrl);
-+			iounmap(usb_ctrl);
-+		}
-+		if (sram_pwr) {	/* port0-2 SRAM 上电 */
-+			writel(0x00000f00, sram_pwr);
-+			iounmap(sram_pwr);
-+		}
-+		if (clken) {	/* clk_en_usb：厂商 clk_enable@9800000c bit4 */
-+			writel(BIT(4) | readl(clken), clken);
-+			iounmap(clken);
-+		}
++	if (!usb_ctrl || !clken || !sram_pwr) {
++		dev_err(dev, "failed to map ARS2 USB power registers\n");
++		goto unmap;
 +	}
 +
-+	/* 厂商 rtk-usb-manager __usb_init_clock_reset 顺序，仅首个 glue 实例执行一次：
-+	 * 全部 assert -> deassert phy(+apply) -> 300us -> clk_en_usb 脉冲 -> deassert mdio
-+	 * -> deassert usb -> 开 clk_en_usb。位表：
-+	 * SW_RST1(0x98000000) u3phy0=2 u3mdio0=4 usb=6 u2phy0/1=8/9；
-+	 * SW_RST2(0x98000004) u2phy3/2=2/3 u3phy1=4 u3mdio1=5。仅读改写 USB 位。 */
-+	{
-+		static bool rst_done;
-+		void __iomem *rst = rst_done ? NULL : ioremap(0x98000000, 8);
-+		void __iomem *clk = rst ? ioremap(0x9800000c, 4) : NULL;
++	/* Power gate on, isolation off, port0-2 SRAM on and USB clock enabled. */
++	writel((BIT(0) | BIT(4) | BIT(6)) | readl(usb_ctrl), usb_ctrl);
++	writel(~(BIT(8) | BIT(9)) & readl(usb_ctrl), usb_ctrl);
++	writel(0x00000f00, sram_pwr);
++	writel(BIT(4) | readl(clken), clken);
 +
-+		if (rst && clk) {
-+			u32 m1_phy = BIT(2) | BIT(8) | BIT(9);
-+			u32 m1_mdio = BIT(4);
-+			u32 m1_usb = BIT(6);
-+			u32 m2_phy = BIT(2) | BIT(3) | BIT(4);
-+			u32 m2_mdio = BIT(5);
-+			u32 all1 = m1_phy | m1_mdio | m1_usb;
-+			u32 all2 = m2_phy | m2_mdio;
++unmap:
++	if (sram_pwr)
++		iounmap(sram_pwr);
++	if (clken)
++		iounmap(clken);
++	if (usb_ctrl)
++		iounmap(usb_ctrl);
 +
-+			writel(readl(rst) & ~all1, rst);
-+			writel(readl(rst + 4) & ~all2, rst + 4);
-+			wmb();
-+			writel(readl(rst) | m1_phy, rst);
-+			writel(readl(rst + 4) | m2_phy, rst + 4);
-+			udelay(300);
-+			writel(readl(clk) | BIT(4), clk);
-+			writel(readl(clk) & ~BIT(4), clk);
-+			writel(readl(rst) | m1_mdio, rst);
-+			writel(readl(rst + 4) | m2_mdio, rst + 4);
-+			writel(readl(rst) | m1_usb, rst);
-+			writel(readl(clk) | BIT(4), clk);
-+			rst_done = true;
-+		}
++	return usb_ctrl && clken && sram_pwr ? 0 : -ENOMEM;
++}
++
++static int ars2_usb_reset(struct device *dev)
++{
++	static bool rst_done;
++	void __iomem *rst;
++	void __iomem *clk;
++	u32 m1_phy = BIT(2) | BIT(8) | BIT(9);
++	u32 m1_mdio = BIT(4);
++	u32 m1_usb = BIT(6);
++	u32 m2_phy = BIT(2) | BIT(3) | BIT(4);
++	u32 m2_mdio = BIT(5);
++	u32 all1 = m1_phy | m1_mdio | m1_usb;
++	u32 all2 = m2_phy | m2_mdio;
++
++	if (rst_done)
++		return 0;
++
++	rst = ioremap(0x98000000, 8);
++	clk = rst ? ioremap(0x9800000c, 4) : NULL;
++	if (!rst || !clk) {
++		dev_err(dev, "failed to map ARS2 USB reset registers\n");
 +		if (clk)
 +			iounmap(clk);
 +		if (rst)
 +			iounmap(rst);
++		return -ENOMEM;
++	}
++
++	/* Assert all, release PHYs, pulse the clock, then release MDIO and USB. */
++	writel(readl(rst) & ~all1, rst);
++	writel(readl(rst + 4) & ~all2, rst + 4);
++	wmb();
++	writel(readl(rst) | m1_phy, rst);
++	writel(readl(rst + 4) | m2_phy, rst + 4);
++	udelay(300);
++	writel(readl(clk) | BIT(4), clk);
++	writel(readl(clk) & ~BIT(4), clk);
++	writel(readl(rst) | m1_mdio, rst);
++	writel(readl(rst + 4) | m2_mdio, rst + 4);
++	writel(readl(rst) | m1_usb, rst);
++	writel(readl(clk) | BIT(4), clk);
++	rst_done = true;
++
++	iounmap(clk);
++	iounmap(rst);
++	return 0;
+ }
+ 
+ static int dwc3_rtk_init(struct dwc3_rtk *rtk)
+@@ -196,6 +272,7 @@
+ 	struct device *dev = rtk->dev;
+ 	void __iomem *reg;
+ 	int val;
++	int ret;
+ 	enum usb_device_speed maximum_speed;
+ 	const struct soc_device_attribute rtk_soc_kylin_a00[] = {
+ 		{ .family = "Realtek Kylin", .revision = "A00", },
+@@ -204,6 +281,15 @@
+ 		{ .family = "Realtek Hercules", }, { /* empty */ } };
+ 	const struct soc_device_attribute rtk_soc_thor[] = {
+ 		{ .family = "Realtek Thor", }, { /* empty */ } };
++
++	if (of_machine_is_compatible("linkease,ars2")) {
++		ret = ars2_usb_power_on(dev);
++		if (ret)
++			return ret;
++		ret = ars2_usb_reset(dev);
++		if (ret)
++			return ret;
 +	}
  
  	if (soc_device_match(rtk_soc_kylin_a00)) {

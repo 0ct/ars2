@@ -30,7 +30,7 @@ make verify    # Python 单元测试、Shell、ShellCheck 和 diff 静态检查
 
 ## 修改约定
 
-- DTS 修改 `rtd1296-ars2.dts`；驱动修改 `port/` 中对应主副本。
+- DTS 只修改根目录 `rtd1296-ars2.dts`，覆盖层不保留第二份；驱动修改 `port/` 中对应主副本。
 - armsr 的 image Makefile、DTS Makefile 和其他构建覆盖文件只维护 `istoreos-tree/` 中的副本，不在 `ref/` 保留第二份构建源。
 - 页面修改通过 `patch_ars2_sysupgrade_ui.py` 或 `patch_quickstart_home.py` 注入。
 - Docker 启动修改通过 `patch_ars2_docker.py` 注入。
