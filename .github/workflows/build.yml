@@ -25,7 +25,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential ca-certificates ccache clang cmake curl file flex gawk gettext git libelf-dev libncurses-dev libssl-dev lua5.4 ninja-build perl pkg-config python3 python3-dev rsync shellcheck squashfs-tools swig unzip wget zlib1g-dev zstd
+          sudo apt-get install -y build-essential ca-certificates ccache clang cmake curl file flex gawk gettext git libelf-dev libncurses-dev libssl-dev lua5.1 ninja-build perl pkg-config python3 python3-dev rsync shellcheck squashfs-tools swig unzip wget zlib1g-dev zstd
 
       - name: Restore source downloads
         id: downloads_cache
@@ -71,7 +71,7 @@ jobs:
         run: make prepare
 
       - name: Test QuickStart backend
-        run: lua5.4 .build/istoreos/feeds/nas_luci/luci/luci-app-quickstart/tests/security_regression.lua .build/istoreos/feeds/nas_luci/luci/luci-app-quickstart
+        run: lua5.1 .build/istoreos/feeds/nas_luci/luci/luci-app-quickstart/tests/security_regression.lua .build/istoreos/feeds/nas_luci/luci/luci-app-quickstart
 
       - name: Refresh exact host cache timestamps
         if: steps.host_cache.outputs.cache-hit == 'true'
