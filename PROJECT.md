@@ -20,9 +20,9 @@
 | --- | --- | --- |
 | SMP | 私有 `rtk-spin-table` | `possible/present/online=0-3`，重启后保持四核 |
 | 内存 | 两段 RAM，排除 32 MiB MMIO 窗口 | 约 4 GiB 可用；3 GiB 逐页读写通过 |
-| WAN | 板载 `eth0`，DHCP | 千兆全双工，公网 IPv4/IPv6 和默认路由正常 |
+| WAN | 板载 `eth0`，DHCP | 公网 IPv4/IPv6、默认路由和 DNS 正常；当前上联协商 100 Mb/s Full，千兆能力需换上联后复测 |
 | LAN | 板载 `eth1` 加入 `br-lan` | 千兆全双工，客户端 DHCP、TCP、HTTP 正常 |
-| NAT | 软件 NAT + RPS | LAN→WAN 转发、DNS 和 HTTPS 正常 |
+| NAT | 软件 NAT + RPS | Mac 有线客户端经 ARS2 的真实 GitHub IPv4、百度 IPv6 HTTPS 均为 HTTP 200 |
 | LuCI | 完整 LuCI、iStore、QuickStart、ttyd | 首页请求、链路显示、CPU 温度和页面升级校验通过 |
 | DNS | 公共 DNS + 运营商 DNS | IPv4/IPv6、AAAA 和多路径解析正常 |
 | Docker | Docker、Compose、containerd、runc | 容器跨升级和重启运行，存储位于 SATA |
@@ -51,7 +51,7 @@ QuickStart 首页“固件更新”指向 `/admin/system/flash`。WAN zone 管�
 | CI run | `46641881042` |
 | 固件公钥指纹 | `bbd9fa16c5b13031` |
 
-公网 OTA 直连依赖 WAN 上联；已用同一份公开 Release 文件完成设备端下载和 `sysupgrade -T`。
+公网 OTA 已通过真实 GitHub API 和直连 Release 下载，完成 manifest、SHA256SUMS、签名和 `sysupgrade -T`。
 
 ### 历史回滚基线
 
@@ -102,8 +102,8 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 
 - L3/L4 硬件 NAT 未启用。
 - CPU 热插拔、调频、电压调节和厂商 TEE 电源管理不在支持范围。
-- CI 签名 stable Release 和设备端 OTA 下载验证已完成；公网 API 和直连下载仍需 WAN 上联后补验。
-- WAN 灯软件节点和 trigger 已验证，物理灯位观察及真实插拔联动仍待人工确认。
+- CI 签名 stable Release、真实公网 OTA 下载和 LAN→WAN IPv4/IPv6 HTTPS 已验证。
+- WAN 活动闪烁已观察，物理灯位及真实插拔联动仍待系统确认；当前上联协商 100 Mb/s Full。
 - Docker registry mirror 可配置，公共镜像的可用性不作保证。
 
 ## 构建与发布

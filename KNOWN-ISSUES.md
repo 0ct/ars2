@@ -14,7 +14,7 @@
 
 `v25.12.5-ars2.7` 已完成手动 tag 构建、固件签名、全部资产 SHA-256、真机 sysupgrade、stable/latest 发布和设备端 OTA 下载验证。当前镜像的 SHA-256 为 `7b340805e6d0238e42e37fc4e4d5646bbfe02660372569833b82184a20b5d4a2`。
 
-设备通过本地 HTTP 服务取得同一份公开 Release 文件并完成 manifest、签名和 `sysupgrade -T`；由于 WAN 未上联，公网 API 和直连下载仍需上联后补验。
+设备已通过真实 GitHub Release API 和公网直连下载，完成 manifest、`SHA256SUMS`、签名和 `sysupgrade -T`；本地 HTTP 服务仅作为早期无上联时的替代验证。
 
 ### 已关闭：KI-04
 
@@ -39,7 +39,7 @@
 
 ### KI-09：部分指示灯与按键功能未适配
 
-- 红/绿系统灯可用。ISO 29 的标准 gpio-leds/netdev 实测没有实物变化，因此 WAN 灯未修复。只读寄存器对照发现 ISO 27/28 当前为 GPIO、官方为 `etn_led`；临时切换没有取得实物有效证据，模块已卸载且寄存器已恢复。
+- 红/绿系统灯可用。WAN 使用网络时已观察到明显活动闪烁，但早期 ISO 29 标准 gpio-leds/netdev 实测无实物变化，ISO 27/28 的官方 `etn_led` 复用与当前 GPIO 不同；物理灯位和拔插联动仍未系统验收，不能标为完整修复。临时 pinmux 模块已卸载且寄存器已恢复。
 - 官方固件会向 LAN 的 RTL8211F 写入 LED 配置 `0x6c11`。完整 PHY ID 匹配已完成本地候选真机验收：启动日志、绿色链路、活动闪烁、拔线熄灭和插回恢复均通过；LAN 与 WAN 的闪烁频率和亮度差异由不同硬件灯控路径导致，不属于未修复缺陷。正式 stable 发布仍需使用 CI artifact 完成发布验收。
 - 离线设备断电后时钟可能早于 CI 证书的 `validfrom`，此时验签会正确拒绝镜像。先把系统时间同步到当前时间，再执行 `sysupgrade -T`；不要用 `-F` 绕过。
 - LAN 的 RTL8211F LED 写入目标、官方值和数据手册位域均已确认；当前候选只复现官方值，不试写其他组合。官方 `led-io` 没有读取者，MISC 11/12 实际是 I2C4 复用脚，不能作为 SATA 灯使用。
@@ -73,6 +73,7 @@ LAN 默认可管理，WAN 管理输入为 `REJECT`。空密码设备不得暴露
 
 ### KI-14：长期稳定性和完整性能矩阵尚未完成
 
-当前已有短时吞吐、隔离 netns 的 flowtable A/B，以及 15 分钟 LAN + Jellyfin + SATA 并发测试和后续数小时只读复查。flowtable 在隔离环境单流提升约 23%，但未默认启用；真实 WAN、PPPoE、双向 TCP/UDP、小包、复杂 VLAN、EEE、大量连接和 24 小时运行仍需验证。
+当前已有短时吞吐、隔离 netns 的 flowtable A/B、15 分钟 LAN + Jellyfin + SATA 并发测试和后续数小时只读复查。真实 LAN→WAN 的 IPv4/IPv6 HTTPS 已通过；flowtable 在隔离环境单流提升约 23%，但未默认启用。PPPoE、双向 TCP/UDP、小包、复杂 VLAN、EEE、大量连接和 24 小时运行仍需验证。
+- 当前 WAN 与上联设备协商为 100 Mb/s Full。现有证据不能区分上游端口、线缆或内部 GPHY 协商限制，需更换已知千兆上联和线缆后复测，不强制设速。
 
 Docker registry mirror 是可配置的外部服务，公共可用性不作保证。应用商店的在线内容、上游镜像和第三方容器同样不在本项目的可用性承诺内。

@@ -24,7 +24,7 @@ ARS2 的板载 WAN/LAN L2 数据面已移植并通过真机验证，软件路由
 
 ## 真机验证
 
-- WAN DHCP、默认网关、公网 IPv4/IPv6 正常。
+- WAN DHCP、默认网关、公网 IPv4/IPv6 正常；Mac 有线客户端经 ARS2 的真实 IPv4/IPv6 HTTPS 均为 HTTP 200。当前上联协商 100 Mb/s Full，千兆能力需更换已知千兆上联后复测。
 - LAN 客户端获得 `192.168.100.0/24` 地址，TCP 和 HTTP 正常。
 - 独立 netns 验证 LAN→WAN ping、HTTPS 和软件 NAT。
 - 未观察到持续增长的接口错误、RTNL WARN 或 kernel panic。
