@@ -94,8 +94,16 @@ case "${1:-}" in
 		valid_tag "${2:-}" || usage
 		tag=$2
 		dir=$ROOT/$tag
+		lock=$ROOT/.download-$tag.lock
+		mkdir -p "$ROOT"
+		if ! mkdir "$lock"; then
+			echo "Download already in progress for $tag" >&2
+			exit 1
+		fi
+		trap 'rm -rf "$lock"; rm -f "$dir"/.*.part' EXIT
+		trap 'exit 1' INT TERM
 		mkdir -p "$dir"
-		rm -f "$dir/verified"
+		rm -f "$dir/verified" "$dir"/.*.part
 		base=$(base_url "$tag")
 		for name in manifest.json SHA256SUMS "$IMAGE_NAME"; do
 			fetch "$base/$name" > "$dir/.$name.part"
