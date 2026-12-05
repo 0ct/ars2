@@ -5,6 +5,7 @@ import os
 import re
 import sys
 import tarfile
+import tempfile
 from pathlib import Path
 
 
@@ -80,6 +81,13 @@ files = {
     f"ars2-fwtable-{name}.bin": bytes(new),
     f"ars2-p1-{name}.pad.img": root,
 }
+with tempfile.TemporaryDirectory(prefix=f".{name}-", dir=out) as temporary:
+    staging = Path(temporary)
+    for filename, data in files.items():
+        (staging / filename).write_bytes(data)
+    for filename in files:
+        (out / filename).unlink(missing_ok=True)
+    for filename in files:
+        (staging / filename).replace(out / filename)
 for filename, data in files.items():
-    (out / filename).write_bytes(data)
     print(filename, len(data), sha(data))
