@@ -32,7 +32,11 @@ k, d, t = (open(p, 'rb').read() for p in (kf, df, tf))
 
 require(0 < len(k) and len(k) % 512 == 0, 'kernel must be non-empty and sector aligned')
 require(len(k) <= 32 * 1024 * 1024, 'kernel too large for 0x2200000 slot')
+require(k[56:60] == b'ARM\x64', 'invalid ARM64 kernel header')
+require(int.from_bytes(k[8:16], 'little') == 0x280000, 'invalid kernel load offset')
+require(int.from_bytes(k[60:64], 'little') == 0, 'kernel res5 is not zero')
 require(0 < len(d) and len(d) % 512 == 0 and len(d) <= 262144, 'dtb must be non-empty, sector aligned, and within its size limit')
+require(d[:4] == bytes.fromhex('d00dfeed'), 'invalid DTB magic')
 require(len(t) == 512 and t[:8] == b'VERONA__', 'bad fw table')
 require(sum(t[12:496]) & 0xffffffff == int.from_bytes(t[8:12], 'little'), 'fw table checksum (byte-sum) mismatch')
 
@@ -53,7 +57,7 @@ lines = ['#!/bin/sh',
 
 if old_p1:
     p1 = open(O + 'ars2-p1-%s.pad.img' % name, 'rb').read()
-    require(len(p1) == 134209536, 'p1 image must exactly match the partition capacity')
+    require(len(p1) == 134209536 and p1[:4] == b'hsqs', 'p1 must be a partition-sized SquashFS image')
     lines += [
         'P1=/tmp/p1-%s.bin' % name,
         'P1_WANT=%s; P1SIZE=%d' % (sh(p1), len(p1)),
