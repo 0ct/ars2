@@ -73,18 +73,19 @@
 
 **依赖顺序**：
 
-1. 采集当前 bootcode 频率、电压、功耗和温度基线；
-2. 移植并验证 RTK I2C 控制器；
-3. 移植 G2227 regmap/regulator，验证 DC2 电压读写范围；
-4. 获得 `pll_scpu` 的 lock、分频、旁路和调压时序；
-5. 接入 cpufreq-dt，逐档验证频率与电压；
-6. 测试空闲/负载功耗、温度、网络吞吐和长时间稳定性。
+1. 采集当前基线：已确认没有 cpufreq policy、CPU regulator 或 `scpu` 时钟读回接口，只有 dummy regulator；实际 bootcode 频率/电压仍未知，不能用 BogoMIPS 推断；
+2. 审计 BPI `cc-rtd129x.c`/`clk-pll.c`，优先研究只读 rate recalc，修正 ready 超时仍返回成功等问题，不在这一阶段启用 set_rate；
+3. 移植并验证 RTK I2C 控制器；
+4. 移植 G2227 regmap/regulator，验证 DC2 电压读写范围；
+5. 核对 `pll_scpu` 的 lock、分频、旁路和调压时序；
+6. 接入 cpufreq-dt，逐档验证频率与电压；
+7. 测试空闲/负载功耗、温度、网络吞吐和长时间稳定性。
 
 **完成标准**：每档频率和电压有读回证据；调频无 panic、数据损坏或网络回归；确实获得可测的功耗或温度收益。缺少时序资料时停止，不猜寄存器。
 
 ### R2.2 软件转发优化
 
-**下一步**：先 profiling IRQ、RPS、checksum、skb 拷贝和锁竞争，再选择 flowtable 或驱动热路径优化。千兆链路决定了端到端不可能提升 100 倍。
+**下一步**：先 profiling IRQ、RPS、checksum、skb 拷贝和锁竞争，再选择 flowtable 或驱动热路径优化。千兆链路决定了端到端不可能提升 100 倍。单次 10 秒双向 LAN 测试已得到 Mac→ARS2 约 399 Mbit/s、ARS2→Mac 约 869 Mbit/s，errors 为 0 但 RX dropped 在高负载下增长；优先解释该双向不对称和丢包计数，再调整队列或调度。
 
 **完成标准**：相同拓扑三轮以上对比；真实 NAT 吞吐、延迟和 CPU 有改善；SATA/Docker 并发及 24 小时运行不回归。
 

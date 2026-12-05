@@ -171,10 +171,12 @@ L3/L4 offload 除 ASIC 表函数外，还需要协议栈在 conntrack 建立与�
 - BPI `cpu-cache-supp-coord.c`（rtk-ccsc）：在 `cpudvs` 变压前的通知里，按请求电压把 `ldo3` 设为 1.0、0.95 或 0.9 V。官方 ARS2 样本里它 probe 失败，`ldo3` 一直是 0.9 V，所以官方在该样本中并未执行这套协调。
 - BPI `info-pll.c:90` 说明 `pll_scpu` 的寄存器基址是 0x9801D700，`crt_sys_reg.h` 有 `SYS_PLL_SCPU0/1` 位域和 `scpu_freq_sel`、`scpu_sclk_sel`。但 `info-pll.c:54,66` 的读频率函数会先写寄存器，不能当作只读探针。
 - 本地 BPI 副本里含 `pll_scpu` 的只有 `rtd129x_suspend.c`、`cpu-volt-sel.c`、`info-pll.c`、`crt_sys_reg.h`，没有定义该时钟的 CCF 驱动。
+- 补充核查在线完整树后，上一句只适用于本地不完整副本：[BPI `cc-rtd129x.c`](https://github.com/BPI-SINOVOIP/BPI-W2-bsp/blob/rtk1296_ow/linux-rtk/drivers/clk/realtek/cc-rtd129x.c) 实际注册了 `pll_scpu`，包含频率表、分频表和 `CLK_PLL_DIV_WORKAROUND`；[通用 `clk-pll.c`](https://github.com/BPI-SINOVOIP/BPI-W2-bsp/blob/rtk1296_ow/linux-rtk/drivers/clk/realtek/clk-pll.c) 提供读回、SSC 更新、ready 轮询和分频切换顺序。因此当前状态是“存在同代 CCF 参考实现”，不再是“CCF 源码未找到”。
+- 该发现不证明 BPI 与 ARS2 官方 4.9.282 同源，也不证明可以直接启用。通用实现中 `clk_pll_set_rate()` 在 ready 超时后只打印警告并返回 0，移植时必须修正错误传播，并先审计只读 rate recalc，再考虑任何 set_rate。
 
 ### C. 仍未知
 
-- `pll_scpu` 的编程序列：lock、分频与旁路切换，以及与调压的先后顺序。官方 debugfs 只给出频率表和寄存器值，没有序列。
+- `pll_scpu` 的 ARS2 官方编程序列仍未确认。BPI 同代 CCF 已提供 SSC、ready 轮询、分频和 workaround 参考，但其 lock、分频与旁路切换以及与调压的先后顺序仍需对照 ARS2 证据审计，不能把同代代码当作官方实现。
 - `rtd1296-ars2.dts` 启动后 bootcode 留下的 CPU 频率和 `cpudvs` 电压。6.12 下没有采集。
 - 官方运行时的 governor 与频率分布：sysfs 采集里没有 `scaling_*`、`cpuinfo_*`，所以不知道空闲时是否降频。
 - 官方 ARS2 内核的 ccsc 是否必要。同一样本里 1400 MHz 配 900 mV 的 `ldo3` 没有观察到问题，但只有一次采样，不能据此判定安全。
@@ -184,7 +186,7 @@ L3/L4 offload 除 ASIC 表函数外，还需要协议栈在 conntrack 建立与�
 
 暂不移植。
 
-1. 需要的驱动有三块：RTD129x I2C 控制器、G2227 MFD 与稳压器（BPI 有 GPL 源码可参考，但需移植到 6.12 的 regmap 与 regulator 接口）、`pll_scpu` 时钟驱动（源码未找到，只能依据 debugfs 表重写）。repo 现状见 `repo/rtd1296-ars2.dts:223-229` 的注释和 `HARDWARE.md:56`；repo 内搜索 `g2227`、`rtk-i2c`、`i2c-rtk` 只命中说明文字和 `iso_reg.h:9825` 的寄存器宏，没有 I2C 控制器或 G2227 驱动。6.12 主线是否带 RTD129x 的 I2C 控制器驱动未核对。
+1. 需要的驱动有三块：RTD129x I2C 控制器、G2227 MFD 与稳压器（BPI 有 GPL 源码可参考，但需移植到 6.12 的 regmap 与 regulator 接口）、`pll_scpu` 时钟驱动。BPI 在线树已有同代 CCF 参考，但需要移植、修正错误传播并审计时序，不能直接启用。repo 现状见 `repo/rtd1296-ars2.dts:223-229` 的注释和 `HARDWARE.md:56`；当前 6.12 真机没有 cpufreq policy、CPU regulator 或 `scpu` 时钟读回接口。
 2. 不要单独加 OPP 表。没有可用的 `cpu-supply` 时 cpufreq-dt 只会改频率，不会调压，高频档可能电压不足。
 3. 只要按 PMIC 数据手册之外的猜测写 I2C 寄存器就违背本次约束。在没有时钟序列的一手资料之前，不要写任何 `pll_scpu` 寄存器。
 4. 对路由与 NAS 用途，固定在 bootcode 频率运行是可接受的基线（工程判断）。收益与风险应由实测后的发热和功耗数据决定。

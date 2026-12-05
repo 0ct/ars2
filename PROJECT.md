@@ -88,12 +88,13 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 | 场景 | 结果 |
 | --- | ---: |
 | LAN 单流 / 四流（纯 RPS，三轮中位数） | 约 940.0 / 941.1 Mbit/s |
+| LAN 双向 10 秒（单次基线） | Mac→ARS2 约 399；ARS2→Mac 约 869 Mbit/s，errors 为 0，高负载 RX dropped 增长 |
 | LAN→WAN NAT 单流 / 四流（历史基线） | 约 688 / 778 Mbit/s |
 | 15 分钟 LAN + Jellyfin + SATA 并发 | 约 936.1 Mbit/s，结束温度 82.27°C，SATA/SMART 与容器正常 |
 | SATA 临时文件写入 / 读取 | 约 202.5 / 456.4 MB/s |
 | 隔离 netns flowtable 单流 | 约 5.48 → 6.73 Gbps，未默认启用 |
 
-这些是短时测试，不构成长期稳定性承诺。四核和 RPS 不代表硬件 NAT；flowtable 的真实 WAN 兼容性和长期稳定性仍需验证。
+这些是短时测试，不构成长期稳定性承诺。四核和 RPS 不代表硬件 NAT；flowtable 的真实 WAN 兼容性和长期稳定性仍需验证。双向测试的不对称和 RX dropped 是后续 profiling 对象，不能在未定位原因前当作正常丢包忽略。
 
 ## 明确限制
 
