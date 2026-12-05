@@ -92,11 +92,13 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 | LAN 单流 / 四流（纯 RPS，三轮中位数） | 约 940.0 / 941.1 Mbit/s |
 | LAN 双向 8 秒 5 轮（RPS 流哈希） | 高速轮约 874–937 Mbit/s/方向且无 drop；碰撞轮约 367–422，伴随单核约 98% 和 softnet drop |
 | LAN→WAN NAT 单流 / 四流（历史基线） | 约 688 / 778 Mbit/s |
+| 真实物理 NAT TCP 单流 / 四流（100 Mb/s 上联 + Mac 无线 WAN 侧） | 发送约 96.9 / 97.1，接收约 93.8 / 93.7 Mbit/s |
+| NAT 64 B UDP 单流 / 四流（客户端与 NAT 同在 ARS2） | 发送约 14.6–15.1 / 49.6 Mbit/s；四流接收约 49.0，丢包约 0.91%，四核接近满载 |
 | 15 分钟 LAN + Jellyfin + SATA 并发 | 约 936.1 Mbit/s，结束温度 82.27°C，SATA/SMART 与容器正常 |
 | SATA 临时文件写入 / 读取 | 约 202.5 / 456.4 MB/s |
 | 隔离 netns flowtable 单流 | 约 5.48 → 6.73 Gbps，未默认启用 |
 
-这些是短时测试，不构成长期稳定性承诺。四核和 RPS 不代表硬件 NAT；flowtable 的真实 WAN 兼容性和长期稳定性仍需验证。双向低速轮已定位到两个 TCP 流的 RPS 哈希碰撞：高速轮多核共同工作，低速轮一个 RPS 核约 98% 并产生 softnet drop。默认不通过增大 backlog 或包级轮询掩盖问题，以免增加延迟或 TCP 乱序。
+这些是短时测试，不构成长期稳定性承诺。四核和 RPS 不代表硬件 NAT；flowtable 的真实 WAN 兼容性和长期稳定性仍需验证。物理 NAT TCP 路径受 100 Mb/s 上联限制，不代表设备最高 NAT 吞吐；64 B UDP 同时包含 ARS2 上的客户端发包开销，是纯转发能力的保守下限，不能据此断言小包上限。双向低速轮已定位到两个 TCP 流的 RPS 哈希碰撞：高速轮多核共同工作，低速轮一个 RPS 核约 98% 并产生 softnet drop。默认不通过增大 backlog 或包级轮询掩盖问题，以免增加延迟或 TCP 乱序。
 
 ## 明确限制
 

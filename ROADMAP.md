@@ -49,6 +49,8 @@
 
 **范围**：PPPoE、双向 TCP/UDP、小包、大量连接、复杂 VLAN、EEE、IPv6 和 flowtable。
 
+**已取得的真实 NAT 证据**：隔离 LAN 客户端经 ARS2 NAT 访问 Mac WAN 侧，ping TTL=63；TCP 单/四流跑满当前百兆上联；64 B UDP 单流受客户端 CPU 限制，四流发送约 49.6 Mbit/s、接收约 49.0 Mbit/s、丢包约 0.91%。临时 netns/veth 已清理。小包结果包含客户端开销，不能当作纯转发上限。
+
 **下一步**：每项先建立软件 NAT 基线，再单独测试优化项。flowtable 必须先证明真实 WAN 的 conntrack、NAT、Docker 和重连行为。
 
 **完成标准**：结果包含拓扑、轮数、中位数、CPU 分布和错误计数；优化不得牺牲连接跟踪或恢复能力。
