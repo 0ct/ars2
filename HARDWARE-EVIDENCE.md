@@ -302,5 +302,6 @@ LED 寄存器快照、`rtk_led_probe`、`rtd129x_phy_8211f_init` 和官方 `/sys
 - CI run `46707013321`（提交 `5eb13aa`）完整通过，只有一个 artifact 且没有 Node.js 弃用告警。其签名 `.img` SHA-256 为 `ba6a78003572a8088ed9989c77aab267aad5075abd2075c5c0d7c1e8dc6f671c`；下载后本地/真机哈希一致，真机 `sysupgrade -T` 全部返回 `OK`，临时文件已删除。该结果只证明镜像和签名有效，不代表灯效已验收。
 - 真机验收必须分别记录：启动日志出现 PHY 1 写入 `0x6c11`；LAN 链路仍为 1000 Mb/s 全双工；iperf3 单流/四流吞吐不劣于 `ars2.7` 的已有结果；SATA、Docker 和 SSH 正常；最后由实物观察确认 LAN 指示灯及插拔联动。没有这些证据前仍是候选，不发布为稳定版本。
 - 第二轮本地增量构建在 2 分 40 秒内完成，使用独立本地测试签名，镜像 SHA-256 为 `fdd8a0ecb440812610fd19fef16bf29420033dcc76b742bb7463baa548c56058`。真机 `sysupgrade -T`、保留配置升级、kernel/fw table 回读和临时公钥清理均通过。
+- 正式 CI run `47530364317` 的 artifact SHA-256 为 `fbf55c7a1e6920bff87e859a1b891b89b0152568d2cafc7acc14384096a471db`；CONTROL、kernel、DTB、root 内部哈希及真机 `sysupgrade -T` 均通过。该旧候选未再次刷写，最终发布使用包含后续修复的新 CI 候选。
 - 启动日志确认 `Setting LED mode of RTL8211F (phyid 1) to 0x6c11`。实物确认绿色链路灯、活动闪烁、拔线熄灭和重新插入恢复。6 轮 50 Mbit/s UDP 间歇测试每轮接收约 19.35 MiB，活动时闪烁/变化，停止 3 秒后稳定绿灯。LAN 闪烁频率约为 WAN 的 6–10 倍且亮度较低，属于不同灯控硬件路径和电气特性的实测差异，不修改官方功能位。
 - 第二轮网络回归：单流三轮中位数 939.995 Mbit/s，四流 941.144 Mbit/s；15 分钟 LAN+SATA+Docker 平均 936.097 Mbit/s，结束温度 82.27°C，SATA 6.0 Gbps、SMART/CRC 为 0、Jellyfin healthy，无新增 ATA/I/O 或内核异常。
