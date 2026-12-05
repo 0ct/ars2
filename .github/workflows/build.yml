@@ -27,17 +27,31 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential ca-certificates ccache clang cmake curl file flex gawk gettext git libelf-dev libncurses-dev libssl-dev ninja-build perl pkg-config python3 python3-dev rsync shellcheck swig unzip wget zlib1g-dev zstd
 
-      - name: Restore downloads and compiler cache
-        id: cache
+      - name: Restore source downloads
+        id: downloads_cache
         uses: actions/cache/restore@v6
         with:
-          path: |
-            .build/istoreos/dl
-            .cache/ccache
-            .cache/go
-          key: ars2-${{ hashFiles('upstream.lock', 'istoreos-tree/config.fragment') }}
+          path: .build/istoreos/dl
+          key: ars2-dl-${{ hashFiles('upstream.lock') }}
           restore-keys: |
-            ars2-
+            ars2-dl-
+
+      - name: Restore Go bootstrap
+        id: go_cache
+        uses: actions/cache/restore@v6
+        with:
+          path: .cache/go
+          key: ars2-go-${{ hashFiles('scripts/prepare_go.py') }}
+          restore-keys: |
+            ars2-go-
+
+      - name: Restore compiler cache
+        uses: actions/cache/restore@v6
+        with:
+          path: .cache/ccache
+          key: ars2-ccache-${{ github.run_id }}
+          restore-keys: |
+            ars2-ccache-
 
       - name: Static verification
         run: make verify
@@ -68,8 +82,25 @@ jobs:
       - name: Download all sources
         run: time make -C .build/istoreos -j"$(nproc)" download
 
+      - name: Reset compiler statistics
+        run: ccache --zero-stats
+
       - name: Build ARS2
         run: time make -C .build/istoreos -j"$(nproc)" V=s
+
+      - name: Report compiler statistics
+        if: always()
+        run: |
+          {
+            echo '## Compiler cache statistics'
+            echo '```'
+            ccache --show-stats
+            echo '```'
+            echo '## Cache sizes'
+            echo '```'
+            du -sh .cache/ccache .build/istoreos/dl .cache/go
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Validate generated sysupgrade
         run: |
@@ -103,15 +134,26 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Save downloads and compiler cache
-        if: always() && steps.cache.outputs.cache-hit != 'true'
+      - name: Save source downloads
+        if: success() && steps.downloads_cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          path: |
-            .build/istoreos/dl
-            .cache/ccache
-            .cache/go
-          key: ars2-${{ hashFiles('upstream.lock', 'istoreos-tree/config.fragment') }}
+          path: .build/istoreos/dl
+          key: ars2-dl-${{ hashFiles('upstream.lock') }}
+
+      - name: Save Go bootstrap
+        if: success() && steps.go_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .cache/go
+          key: ars2-go-${{ hashFiles('scripts/prepare_go.py') }}
+
+      - name: Save compiler cache
+        if: success()
+        uses: actions/cache/save@v6
+        with:
+          path: .cache/ccache
+          key: ars2-ccache-${{ github.run_id }}
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
