@@ -8,7 +8,7 @@
 
 ### KI-08：CPU 调频、调压和厂商电源管理未完整适配
 
-- 官方 21.02.3 提供 `cpufreq-dt`、300–1400 MHz OPP 和 G2227 `cpudvs` 调压路径；当前 25.12 使用 bootcode 留下的固定频率和电压。
+- 官方 21.02.3 提供 `cpufreq-dt`、300–1400 MHz OPP 和 G2227 `cpudvs` 调压路径；当前 25.12 已用只读寄存器探针实测为 **800 MHz**（SCPU PLL 1.6 GHz、分频 2），空闲和约 936 Mbit/s 吞吐负载下均为 800 MHz。
 - 当前缺少 RTD129x `pll_scpu` 时钟、RTK I2C 控制器和 G2227 regulator/regmap 驱动。只添加 OPP 表会在缺少配套电压控制时引入风险，不能作为捷径。
 - 官方采集证明最高档为 1400 MHz、1.1 V，但官方空闲时的实际 governor 和降频分布尚未采集，因此不能直接宣称当前性能或功耗一定更差。
 - G2227 SOFTOFF 未实现。官方路径要求关机后重新拔插电源，不适合作为默认关机行为。
@@ -37,7 +37,7 @@ USB VBUS 映射沿用当前可用的 rescue 配置，与官方主系统描述不
 ### KI-14：长期稳定性和完整性能矩阵尚未完成
 
 - 当前 WAN 与上联只协商为 100 Mb/s Full。现有证据不能区分上游端口、线缆和内部 GPHY 协商限制；必须换已知千兆上联与线缆复测，不能强制设速。
-- 已有真实 IPv4/IPv6 HTTPS、短时吞吐和 15 分钟 LAN + SATA + Docker 测试，但 PPPoE、完整双向 TCP/UDP 矩阵、小包、复杂 VLAN、EEE、大量连接和 24 小时运行仍未完成。单次 10 秒双向 TCP 已建立约 399/869 Mbit/s 的基线，并记录到高负载 RX dropped，原因待定位。
+- 已有真实 IPv4/IPv6 HTTPS、短时吞吐和 15 分钟 LAN + SATA + Docker 测试，但 PPPoE、完整双向 TCP/UDP 矩阵、小包、复杂 VLAN、EEE、大量连接和 24 小时运行仍未完成。5 轮双向测试的低速轮已定位到 RPS 流哈希碰撞和对应 softnet drop，不是物理接口 errors。
 - 软件 NAT 四流历史结果约 778 Mbit/s，低于 LAN 约 941 Mbit/s。没有官方同环境数据，不能据此声称官方 NAT 更快。
 - flowtable 在隔离环境有收益，但真实 WAN 兼容性和长期稳定性未证明，因此未默认启用。
 

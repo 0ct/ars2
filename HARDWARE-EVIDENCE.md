@@ -177,7 +177,8 @@ L3/L4 offload 除 ASIC 表函数外，还需要协议栈在 conntrack 建立与�
 ### C. 仍未知
 
 - `pll_scpu` 的 ARS2 官方编程序列仍未确认。BPI 同代 CCF 已提供 SSC、ready 轮询、分频和 workaround 参考，但其 lock、分频与旁路切换以及与调压的先后顺序仍需对照 ARS2 证据审计，不能把同代代码当作官方实现。
-- `rtd1296-ars2.dts` 启动后 bootcode 留下的 CPU 频率和 `cpudvs` 电压。6.12 下没有采集。
+- 当前 6.12 已通过一次性只读模块取得 bootcode 留下的实际频率：`0x98000504=0x0001c213`，对应 PLL 1600 MHz；`0x98000030` 的 `SCPU_FREQ_SEL=2`，对应二分频，因此 CPU 为 **800 MHz**。空闲和约 936 Mbit/s 吞吐负载下读数相同。探针只执行 `ioremap/readl/iounmap`，已卸载并从设备删除；没有写寄存器。
+- 当前 `cpudvs` 电压仍未知。系统没有 CPU regulator 或 G2227 读回接口，不能根据频率反推实际电压。
 - 官方运行时的 governor 与频率分布：sysfs 采集里没有 `scaling_*`、`cpuinfo_*`，所以不知道空闲时是否降频。
 - 官方 ARS2 内核的 ccsc 是否必要。同一样本里 1400 MHz 配 900 mV 的 `ldo3` 没有观察到问题，但只有一次采样，不能据此判定安全。
 - DC2 变压的爬升延迟：官方 DTS 里 `dc2` 没有 `regulator-ramp-delay`（`gpudvs` 有 0x271）。

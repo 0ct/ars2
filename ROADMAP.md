@@ -73,8 +73,8 @@
 
 **依赖顺序**：
 
-1. 采集当前基线：已确认没有 cpufreq policy、CPU regulator 或 `scpu` 时钟读回接口，只有 dummy regulator；实际 bootcode 频率/电压仍未知，不能用 BogoMIPS 推断；
-2. 审计 BPI `cc-rtd129x.c`/`clk-pll.c`，优先研究只读 rate recalc，修正 ready 超时仍返回成功等问题，不在这一阶段启用 set_rate；
+1. 采集当前基线：已实测 CPU 为 **800 MHz**（PLL 1.6 GHz、二分频），空闲和负载下相同；实际电压和功耗仍未知，不能用 BogoMIPS 或频率反推电压；
+2. 基于已验证的频率表和分频读数实现标准只读 clock/rate 接口；审计 BPI `cc-rtd129x.c`/`clk-pll.c`，移除 set_rate、PM restore 和 gate 写入能力，修正 ready 超时仍返回成功等问题；
 3. 移植并验证 RTK I2C 控制器；
 4. 移植 G2227 regmap/regulator，验证 DC2 电压读写范围；
 5. 核对 `pll_scpu` 的 lock、分频、旁路和调压时序；
@@ -85,7 +85,7 @@
 
 ### R2.2 软件转发优化
 
-**下一步**：先 profiling IRQ、RPS、checksum、skb 拷贝和锁竞争，再选择 flowtable 或驱动热路径优化。千兆链路决定了端到端不可能提升 100 倍。单次 10 秒双向 LAN 测试已得到 Mac→ARS2 约 399 Mbit/s、ARS2→Mac 约 869 Mbit/s，errors 为 0 但 RX dropped 在高负载下增长；优先解释该双向不对称和丢包计数，再调整队列或调度。
+**下一步**：先 profiling IRQ、RPS、checksum、skb 拷贝和锁竞争，再选择 flowtable 或驱动热路径优化。千兆链路决定了端到端不可能提升 100 倍。5 轮 8 秒双向测试已确认低速与 RPS 流哈希碰撞对应：高速轮多核共同工作且无 drop，低速轮单核约 98% 并出现 softnet drop。默认不增大 backlog 或做包级轮询；后续先确认硬件是否提供 RSS/多队列，测试报告也必须记录流数和 CPU 分布。
 
 **完成标准**：相同拓扑三轮以上对比；真实 NAT 吞吐、延迟和 CPU 有改善；SATA/Docker 并发及 24 小时运行不回归。
 
