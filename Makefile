@@ -22,6 +22,7 @@ build: prepare
 
 verify:
 	python3 -m py_compile scripts/*.py scripts-mac/*.py istoreos-tree/scripts/*.py
+	python3 -m unittest discover -s tests -p 'test_*.py'
 	sh -n scripts/apply_ars2.sh scripts-mac/mac_setup.sh
 	sh -n istoreos-tree/target/linux/armsr/base-files/usr/sbin/*
 	sh -n istoreos-tree/target/linux/armsr/base-files/etc/init.d/*

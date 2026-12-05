@@ -87,10 +87,9 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 
 | 场景 | 结果 |
 | --- | ---: |
-| LAN 单流 / 四流（纯 RPS，三轮中位数） | 约 933.7 / 943.2 Mbit/s |
+| LAN 单流 / 四流（纯 RPS，三轮中位数） | 约 940.0 / 941.1 Mbit/s |
 | LAN→WAN NAT 单流 / 四流（历史基线） | 约 688 / 778 Mbit/s |
-| 5 分钟 LAN + Jellyfin + SATA 并发 | 约 907 Mbit/s，CPU 约 70%，无新增内核异常 |
-| 15 分钟 LAN + Jellyfin + SATA 并发（完整 PHY ID/LED 候选） | 约 936.1 Mbit/s，SATA/SMART 与容器正常 |
+| 15 分钟 LAN + Jellyfin + SATA 并发 | 约 936.1 Mbit/s，结束温度 82.27°C，SATA/SMART 与容器正常 |
 | SATA 临时文件写入 / 读取 | 约 202.5 / 456.4 MB/s |
 | 隔离 netns flowtable 单流 | 约 5.48 → 6.73 Gbps，未默认启用 |
 

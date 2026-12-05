@@ -40,7 +40,7 @@ make build
 其他常用入口：
 
 ```sh
-make verify                 # Python、ShellCheck、Shell 语法和 diff 检查
+make verify                 # Python 单元测试、ShellCheck、Shell 语法和 diff 检查
 make -C .build/istoreos ... # 已准备构建树中的 OpenWrt 目标
 ```
 

@@ -5,7 +5,7 @@
 ```sh
 make prepare   # 按 upstream.lock 获取主树和 feeds，并应用 ARS2 修改
 make build     # 准备源码并构建 armsr/armv8 的 ARS2 固件
-make verify    # Python、Shell、ShellCheck 和 diff 静态检查
+make verify    # Python 单元测试、Shell、ShellCheck 和 diff 静态检查
 ```
 
 默认构建树为 `.build/istoreos/`；可通过 `ISTOREOS` 指定已有目录。macOS 由 `scripts-mac/mac_setup.sh` 处理 Homebrew 工具，Linux 使用 `scripts/apply_ars2.sh`。
@@ -31,6 +31,7 @@ make verify    # Python、Shell、ShellCheck 和 diff 静态检查
 ## 修改约定
 
 - DTS 修改 `rtd1296-ars2.dts`；驱动修改 `port/` 中对应主副本。
+- armsr 的 image Makefile、DTS Makefile 和其他构建覆盖文件只维护 `istoreos-tree/` 中的副本，不在 `ref/` 保留第二份构建源。
 - 页面修改通过 `patch_ars2_sysupgrade_ui.py` 或 `patch_quickstart_home.py` 注入。
 - Docker 启动修改通过 `patch_ars2_docker.py` 注入。
 - 构建产物、备份、私钥和本地配置不进入 Git。

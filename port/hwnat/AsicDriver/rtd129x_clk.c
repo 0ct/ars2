@@ -963,7 +963,7 @@ int rtd129x_hwnat_clk_init(struct device *dev)
 	ret = rtd129x_system_init(dev);
 	if (ret != 0) {
 		printk("Unknown RTD129X chip, ID = 0x%08x\n", ret);
-		return 0;
+		return -ENODEV;
 	}
 	DBG("rtd129x_system_init() ok!");
 
@@ -979,7 +979,7 @@ int rtd129x_hwnat_clk_init(struct device *dev)
 		default:
 			printk("Error: rtd129x_switch_init() failed with unknown reason.\n");
 		}
-		return 0;
+		return -EIO;
 	}
 	DBG("rtd129x_switch_init() ok!");
 

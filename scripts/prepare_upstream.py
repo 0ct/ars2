@@ -29,8 +29,10 @@ def main():
         if head != source["commit"]:
             raise SystemExit("existing iStoreOS HEAD differs from upstream.lock; use a fresh tree")
     else:
+        cache_directories = {"dl", "staging_dir", "build_dir"}
         cache_only = destination.exists() and all(
-            path.name == "dl" for path in destination.iterdir()
+            path.is_dir() and path.name in cache_directories
+            for path in destination.iterdir()
         )
         if destination.exists() and not cache_only:
             raise SystemExit("destination exists but is not a git checkout")

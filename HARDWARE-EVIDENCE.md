@@ -4,6 +4,8 @@
 - 范围：HWNAT L3/L4、网口与 SATA 灯、CPU 调频与电压、G2227 poweroff。温控和 4 GiB 已修复，不在本文范围。
 - 方法：只读。未连接真机，未写任何寄存器。真机数据全部来自已有采集（`backup/official-full-20261128/`、`backup/official-regs/`）。官方二进制先读符号表（`modules/kallsyms.txt`），再对 `official/x/emmc.Image` 中少数函数做只读反汇编（G2227 poweroff、MAC4 灯、`rtk_led_probe`、8211F 初始化，清单见第 6 节），其余函数未反汇编。
 
+本文保留调查时的推理和“当前”表述，作为可复核的历史证据。后续实现与验收状态以 `PROJECT.md`、`HARDWARE.md` 和 `KNOWN-ISSUES.md` 为准。其中 LAN RTL8211F 已按官方 `0x6c11` 完成真机灯效验收；这不改变下文对官方实现的分析，也不再属于未采集项目。
+
 ## 证据等级
 
 - **A**：ARS2 一手证据。官方 21.02.3 固件、官方 DTS、官方内核配置、真机只读采集，以及 iStoreOS 17b7b13 的 `ars2.dts`（与 `ref/ars2.dts` 同为 1976 字节，未逐字节比对）。
