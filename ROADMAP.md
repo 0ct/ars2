@@ -76,7 +76,7 @@
 **依赖顺序**：
 
 1. 采集当前基线：已实测 CPU 为 **800 MHz**（PLL 1.6 GHz、二分频），空闲和负载下相同；实际电压和功耗仍未知，不能用 BogoMIPS 或频率反推电压；
-2. 当前候选已实现独立只读 `clk-ars2-scpu.c`：仅提供 `recalc_rate`，没有 set_rate、enable/disable、PM 或寄存器写路径；待真机确认标准 clock 接口读回 800 MHz 且其他硬件无回归；
+2. 已完成独立只读 `clk-ars2-scpu.c` 及真机验收：启动注册 800000000 Hz，`clk_summary` 和标准 `clk_rate` 均读回 800 MHz，负载下相同，enable/prepare count 为 0；驱动没有 set_rate、enable/disable、PM 或寄存器写路径；
 3. 移植并验证 RTK I2C 控制器；
 4. 移植 G2227 regmap/regulator，验证 DC2 电压读写范围；
 5. 核对 `pll_scpu` 的 lock、分频、旁路和调压时序；

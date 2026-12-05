@@ -76,6 +76,7 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 - **温控**：RTD129x 传感器使用厂商的两次 ARM 写入、18 位有符号读数和换算；85°C active trip 控制风扇。
 - **链路状态**：`get_link_ksettings` 报告端口速率和双工，`ndo_open` 触发 `linkwatch_fire_event()`。
 - **接收调度**：通过标准 `packet-steering` 平台钩子将 NIC IRQ 留在 CPU0，关闭 RFS 全局应用亲和表，纯 RPS 使用 CPU1–3，避免单流被送回 IRQ 核；schema 5 自动迁移。
+- **只读 CPU 频率**：独立 SCPU clock 只实现 `recalc_rate`；标准 `clk_summary` 和 `clk_rate` 在空闲与负载下均读回 800 MHz，没有调频或寄存器写能力。
 - **首页稳定性**：Unix socket 有界等待，i18n 请求有界取消，普通 GET 仅一次退避重试，POST 不重放。
 - **页面升级**：独立 `flash_ars2.js` 避免旧缓存；页面 RPC 超时为 120 秒，只执行一次完整 `sysupgrade --test`。
 - **DNS**：WAN/WAN6 配置国内公共 DNS 并保留运营商 DNS，`filter_aaaa=0`。
