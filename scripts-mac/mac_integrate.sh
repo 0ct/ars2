@@ -40,7 +40,7 @@ cp "$WIN/port/emmc/rtkemmc.c" "$WIN/port/emmc/rtkemmc.h" \
    "$WIN/port/emmc/reg_sys.h" "$WIN/port/emmc/mmc_debug.h" \
    "$WIN/port/emmc/lockapi_stub.c" "$DST/"
 cp "$WIN/port/emmc/Kbuild.builtin" "$DST/Makefile"
-cp -r "$WIN/port/emmc/include" "$DST/"
+cp -R "$WIN/port/emmc/include" "$DST/"
 if [ -n "$KDIR" ]; then
   cp "$KDIR/drivers/mmc/host/Makefile" target/linux/armsr/files/drivers/mmc/host/Makefile
 fi
@@ -53,7 +53,7 @@ DST=target/linux/armsr/files/drivers/net/ethernet/realtek/r8169soc_port
 rm -rf "$DST"; mkdir -p "$DST"
 cp "$WIN/port/gmac/r8169soc.c" "$WIN/port/gmac/chip_stub.c" "$DST/"
 cp "$WIN/port/gmac/Kbuild.builtin" "$DST/Makefile"
-cp -r "$WIN/port/gmac/include" "$DST/"
+cp -R "$WIN/port/gmac/include" "$DST/"
 if [ -n "$KDIR" ]; then
   cp "$KDIR/drivers/net/ethernet/realtek/Makefile" \
      target/linux/armsr/files/drivers/net/ethernet/realtek/Makefile
@@ -74,7 +74,7 @@ fi
 DST=target/linux/armsr/files/drivers/ata/rtk_sata_port
 rm -rf "$DST"; mkdir -p "$DST"
 cp "$WIN/port/sata/ahci_rtk.c" "$WIN/port/sata/phy-rtk-sata.c" "$DST/"
-cp -r "$WIN/port/gmac/include" "$DST/"
+cp -R "$WIN/port/gmac/include" "$DST/"
 cp "$WIN/port/sata/Kbuild.builtin" "$DST/Makefile"
 if [ -n "$KDIR" ]; then
   cp "$KDIR/drivers/ata/Makefile" target/linux/armsr/files/drivers/ata/Makefile
