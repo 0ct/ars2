@@ -116,7 +116,6 @@ define Device/generic
 	kmod-bcmgenet kmod-octeontx2-net kmod-renesas-net-avb \
 	kmod-phy-realtek kmod-phy-smsc $(if $(CONFIG_aarch64),kmod-thunderx-net)
 endef
-TARGET_DEVICES += generic
 
 define Build/ars2-kernel-header
 	python3 $(SCRIPT_DIR)/ars2-kernel-header.py $@ $@.new

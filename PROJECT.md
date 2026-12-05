@@ -97,7 +97,7 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 
 ## 明确限制
 
-完整缺陷和适配边界集中维护于 [KNOWN-ISSUES.md](KNOWN-ISSUES.md)。
+完整缺陷和适配边界集中维护于 [KNOWN-ISSUES.md](KNOWN-ISSUES.md)，后续修复依赖与验收标准见 [ROADMAP.md](ROADMAP.md)，资源优化边界见 [OPTIMIZATION.md](OPTIMIZATION.md)。
 
 - L3/L4 硬件 NAT 未启用。
 - CPU 热插拔、调频、电压调节和厂商 TEE 电源管理不在支持范围。

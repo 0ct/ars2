@@ -15,6 +15,12 @@ rm -f package/feeds/third/luci-app-baidupcs-web package/feeds/packages/prosody p
 python3 "$ROOT/scripts-mac/patch_quickstart_home.py" feeds/nas_luci/luci/luci-app-quickstart
 python3 "$ROOT/scripts-mac/patch_ars2_sysupgrade_ui.py" feeds/luci/modules/luci-mod-system/htdocs/luci-static/resources/view/system/flash.js feeds/luci/modules/luci-mod-system/root/usr/share/luci/menu.d/luci-mod-system.json
 python3 "$ROOT/scripts-mac/patch_ars2_docker.py" feeds/packages/utils/dockerd/files/dockerd.init feeds/packages/utils/dockerd/files/lib/fstab.d/dockerd.sh
+CONTAINERD_MAKEFILE=feeds/packages/utils/containerd/Makefile
+"$SED" -i 's/,containerd-stress//' "$CONTAINERD_MAKEFILE"
+if grep -q 'PKG_INSTALL_DIR.*containerd-stress' "$CONTAINERD_MAKEFILE"; then
+	echo "failed to remove containerd-stress from ARS2 image" >&2
+	exit 1
+fi
 JELLYFIN=feeds/nas_luci/luci/luci-app-jellyfin/root/usr/libexec/istorec/jellyfin.sh
 [ ! -f "$JELLYFIN" ] || python3 "$ROOT/scripts-mac/patch_jellyfin_rtk.py" "$JELLYFIN"
 

@@ -1,0 +1,129 @@
+# ARS2 优化与资源预算
+
+本文记录值得做的节省及其边界。优化目标是缩短构建、减少无用产物、降低运行资源和维护成本，不以删除功能、削弱恢复能力或改变硬件布局换取表面数字。
+
+## 先理解固定成本
+
+ARS2 sysupgrade 由固定区域组成：
+
+| 内容 | 当前布局长度 | 优化含义 |
+| --- | ---: | --- |
+| kernel | 21,672,448 B | 删除内核代码通常只减少有效内容，不改变固定槽位 |
+| p1 SquashFS | 134,209,536 B | rootfs 未用空间会补零，下载包不会因删几个包自动缩小 |
+| DTB、tar/metadata | 较小，按实际内容 | 不构成主要体积来源 |
+| 完整 `.img` | 约 149 MiB | 不调整布局时基本保持固定 |
+
+当前有效 SquashFS 约 80 MiB。软件包审计仍有价值，可以减少构建依赖、攻击面和根文件系统占用，但不能承诺减少 OTA 下载量。**不建议为了缩小下载包改变 p1、kernel 或 fw table 布局。**
+
+## 本轮实施的构建节省
+
+旧本地构建除了 ARS2 固件，还生成 generic initramfs、EFI、rootfs、u-boot 等不需要的产物。以下修改不改变 ARS2 的启动布局和功能：
+
+| 优化 | 方法 | 保留的能力 |
+| --- | --- | --- |
+| 只构建 ARS2 设备 | 从 `TARGET_DEVICES` 移除 generic | ARS2 sysupgrade、kernel 和 DTB |
+| 关闭 GRUB/EFI 镜像 | `CONFIG_GRUB_EFI_IMAGES=n` | 原 ARS2 bootloader/rescue 不动 |
+| 关闭 cpio/targz 根文件系统输出 | `CONFIG_TARGET_ROOTFS_CPIOGZ/TARGZ=n` | sysupgrade 内仍含完整 root payload |
+| 关闭内核 DEBUG_INFO | `CONFIG_KERNEL_DEBUG_INFO=n` | 保留 KALLSYMS、debugfs 和串口诊断 |
+| 不生成 ARS2 initramfs | `KERNEL_INITRAMFS :=` | 正常主内核与 rescue 恢复 |
+| 排除 containerd 压力测试工具 | 不安装 `containerd-stress` | dockerd、containerd、ctr、runc 和 shim |
+| Release 只上传必要资产 | 不上传 APK、通用镜像和构建树 | 固件、manifest、校验、公钥和恢复脚本 |
+
+旧构建中仅 generic initramfs 就约 306 MiB，generic EFI squashfs 约 87 MiB，cpio 和 ARS2 targz 各约 99 MiB。`containerd-stress` 在 rootfs 中占约 17.7 MiB（未压缩），但它只是压力测试工具。
+
+本地完整构建已确认：
+
+- generic/EFI/cpio/targz 和旧 `.bin` 均未再生成，发布目录从约 2.6 GiB 的混合产物降到约 185 MiB；
+- 有效 SquashFS 从约 80 MiB 降到约 71 MiB；
+- 最终 payload 中没有 `containerd-stress`，dockerd、containerd、ctr、runc 和 shim 均存在；
+- 完整 sysupgrade 仍约 149 MiB，符合固定布局预期，未将补零变化误报为下载体积收益；
+- 镜像内部 kernel、DTB、root 和派生 fw table 哈希全部通过。
+
+CI 还会对 SquashFS 文件清单执行同样的必需组件/测试工具检查，避免只验证打包源码而漏掉最终镜像。
+
+## 构建与 CI
+
+### 1. 优先复用正确的缓存
+
+当前最大的收益来自 host 工具和 ccache，而不是 apt 或 artifact 上传。缓存必须绑定上游 lock、目标配置和相关构建输入；命中后仍执行全部签名和镜像校验。
+
+本轮修改 `config.fragment` 和 `scripts/apply_ars2.sh` 后，第一轮新配置构建会按设计使 host 缓存失效并重新保存；随后相同输入的构建才用于验证精确命中，不能把预期的首次失效计入异常。
+
+后续按数据决定：
+
+- 连续三轮记录 host 命中、ccache 命中率和阶段耗时；
+- 若源码下载仍占明显时间，再评估 feeds checkout 缓存；
+- 若热缓存仍超过目标，再评估并发或 larger runner；
+- 不用 ImageBuilder 替代包含 DTS/HWNAT 修改的内核构建。
+
+### 2. 保留通用定义，但不构建通用目标
+
+armsr image Makefile 中保留上游 generic/EFI 定义，只取消目标选择。这比整段删除上游代码节省的源码很有限，却能降低后续同步冲突。
+
+### 3. 定期干净构建
+
+缓存是加速手段，不是正确性来源。上游大版本、工具链 ABI 或缓存异常时必须进行无缓存构建，防止继承旧对象。
+
+## 镜像与软件包
+
+### 可以审计的项目
+
+当前 rootfs 未压缩普通文件约 285 MiB，其中 dockerd、containerd、Compose、Docker CLI、ctr 和 runc 是主要组成。这些属于明确保留的容器功能，不能为了体积数字直接删除；`containerd-stress` 则是已确认可排除的测试工具。
+
+- 实际安装而未被 LuCI、iStore、QuickStart、Docker 或硬件支持的依赖；
+- 同一功能的重复实现；
+- 仅 generic 设备需要、却已意外进入 ARS2 rootfs 的包；
+- 大型语言运行时、调试工具和不使用的文件系统驱动。
+
+每个候选删除项都要记录反向依赖和 rootfs 实测变化。不能仅因包名陌生就删除。
+
+### 不应作为优先项的项目
+
+- 改变固定分区大小以减少下载量；
+- 删除签名、验签和恢复工具；
+- 为减少少量体积关闭所有诊断能力；
+- 删除仓库中未编译的 HWNAT L3/L4 参考源码并声称“固件变小”。这些文件本来就不进入镜像。
+
+## 运行时资源
+
+### 网络
+
+LAN 单流和四流已接近千兆实际上限，继续盲调 RPS 的收益有限。主要优化空间是软件 NAT、checksum、skb 拷贝、锁竞争和真实 WAN flowtable。任何修改先 profiling，再做同拓扑 A/B。
+
+### Docker 与存储
+
+当前已有两项有效控制：
+
+- json-file 日志限制为单文件 50 MiB、2 个文件，避免单容器日志无限增长；
+- Docker 默认不启用，使用 `/mnt/*` 数据目录时等待真实存储，失败不回退 tmpfs。
+
+后续优先检查容器实际磁盘增长、日志和 overlay 使用量，不通过禁用存储保护换取启动速度。
+
+### 内存与 CPU
+
+四核和约 4 GiB 已验证。优化应以实际 `ps`、cgroup、内存压力和 CPU 采样为依据；不盲目减少缓存或限制服务内存。DVFS 的功耗收益必须在驱动完整后测量，见 `ROADMAP.md`。
+
+## 源码与维护成本
+
+受控源码约 8 MiB，Git 元数据约 6.4 MiB，源码本身不是主要体积问题。本地 `.build/` 和 `backup/` 是忽略的测试与恢复材料，不进入 Release；清理本地磁盘不能替代构建优化。
+
+已经采用的维护性节省：
+
+- DTS、驱动和构建覆盖文件保持主副本唯一；
+- QuickStart 等补丁在上游不匹配时明确失败，避免静默丢失修复；
+- 通用定义尽量保留，仅关闭不需要的目标，降低同步成本；
+- 构建、恢复和 OTA 脚本使用事务性输出、哈希和边界检查，减少故障排查成本。
+
+厂商驱动中未编译的目录可以继续作为反汇编和同步参考。删除它们不会减少固件，反而可能增加后续研究成本。
+
+## 优化验收要求
+
+任何优化至少回答以下问题：
+
+1. 节省的是构建时间、下载体积、rootfs、内存、CPU、存储还是维护成本？
+2. 修改前后是否有同环境测量？
+3. ARS2 sysupgrade 的有效 payload、签名和布局是否仍正确？
+4. 网络、SATA、USB、Docker、温控和恢复是否回归？
+5. 如果收益只来自固定布局的补零变化，是否误报为实际下载节省？
+
+没有测量和验收标准的“极限优化”不进入 stable。

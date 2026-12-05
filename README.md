@@ -78,7 +78,9 @@ sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查�
 | [HARDWARE.md](HARDWARE.md) | 网口、存储、GPIO、性能和未实现硬件能力 |
 | [HARDWARE-EVIDENCE.md](HARDWARE-EVIDENCE.md) | HWNAT、LED、调频和电源管理的一手证据与反汇编 |
 | [TECHNICAL-REFERENCE.md](TECHNICAL-REFERENCE.md) | 官方 21.02.3、install_a 反汇编和第一方参考 |
-| [KNOWN-ISSUES.md](KNOWN-ISSUES.md) | 已知缺陷、未实现能力和验证边界 |
+| [KNOWN-ISSUES.md](KNOWN-ISSUES.md) | 当前已知缺陷、未实现能力和验证边界 |
+| [ROADMAP.md](ROADMAP.md) | 按优先级排列的修复任务、依赖和验收标准 |
+| [OPTIMIZATION.md](OPTIMIZATION.md) | 构建、镜像、运行时和维护成本的优化边界 |
 | [scripts/README.md](scripts/README.md) | 构建、打包和上游同步工具 |
 
 ## 源码组织
