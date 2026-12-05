@@ -30,9 +30,9 @@ kf, df, tf = (O + 'ars2-25.12-kernel-%s-hdrfix.bin' % name,
               O + 'ars2-fwtable-%s.bin' % name)
 k, d, t = (open(p, 'rb').read() for p in (kf, df, tf))
 
-require(len(k) % 512 == 0, 'kernel size not sector aligned')
+require(0 < len(k) and len(k) % 512 == 0, 'kernel must be non-empty and sector aligned')
 require(len(k) <= 32 * 1024 * 1024, 'kernel too large for 0x2200000 slot')
-require(len(d) % 512 == 0 and len(d) <= 262144, 'dtb size unexpected')
+require(0 < len(d) and len(d) % 512 == 0 and len(d) <= 262144, 'dtb must be non-empty, sector aligned, and within its size limit')
 require(len(t) == 512 and t[:8] == b'VERONA__', 'bad fw table')
 require(sum(t[12:496]) & 0xffffffff == int.from_bytes(t[8:12], 'little'), 'fw table checksum (byte-sum) mismatch')
 
