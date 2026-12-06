@@ -119,7 +119,7 @@ out = S + 'flash_%s.sh' % name
 script_path = Path(out)
 temporary = None
 try:
-    with tempfile.NamedTemporaryFile('w', dir=script_path.parent, prefix=script_path.name + '.', delete=False) as handle:
+    with tempfile.NamedTemporaryFile('w', encoding='utf-8', newline='\n', dir=script_path.parent, prefix=script_path.name + '.', delete=False) as handle:
         temporary = Path(handle.name)
         handle.write('\n'.join(lines))
     temporary.chmod(0o644)

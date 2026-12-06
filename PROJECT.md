@@ -57,7 +57,7 @@ QuickStart 首页“固件更新”指向 `/admin/system/flash`。WAN zone 管�
 
 ### 当前真机验收候选
 
-当前设备运行 CI run `47636718874`、提交 `9830eace667999a73da5f9e55385fc6cf54a6430` 的候选，镜像 SHA-256 为 `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe`，kernel vermagic 为 `dd16a69e9d597ac1fce7aef6d6274046`。它不包含 DVFS，已完成正式 CI、签名/payload 校验、真机 `sysupgrade -T`、一次保留配置 sysupgrade 和自动重启，以及 kernel、22 扇区 DTB、p1、fw table 四段精确回读。四核、内存、网络、管理页面、SATA、USB、Docker/Jellyfin、温控和 LAN 性能回归通过；最终 24 小时采样与对应 rescue 实写仍未完成。
+当前设备运行 CI run `47636718874`、提交 `9830eace667999a73da5f9e55385fc6cf54a6430` 的候选，镜像 SHA-256 为 `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe`，kernel vermagic 为 `dd16a69e9d597ac1fce7aef6d6274046`。它不包含 DVFS，已完成正式 CI、签名/payload 校验、真机 `sysupgrade -T`、一次保留配置 sysupgrade 和自动重启，以及 kernel、22 扇区 DTB、p1、fw table 四段精确回读。四核、内存、网络、管理页面、SATA、USB、Docker/Jellyfin、温控和 LAN 性能回归通过；对应 rescue 已完成真实错误 payload 拒绝、正常 `WRITE_OK`、一次重启和恢复后四段/配置/应用验收。最终 24 小时采样仍未完成。
 
 旧本地候选 `bdce2580f7e4a3c018caec5d2deaf75ef3ef65891b08c23573565d25fd2329e3` 保留为独立 DVFS 回退基线，支持 I2C 轮询、G2227 读回和 800/900 MHz userspace DVFS；其真实调频调压、20 次往返和并发 ping 已验收，但不属于当前 CI 镜像。
 

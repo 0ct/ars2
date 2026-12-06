@@ -12,7 +12,7 @@
 - ARS2 专用 sysupgrade，保留配置，逐段写入并回读校验。
 - 已验证升级中途断电后的 rescue 恢复。
 
-当前 stable 仍是 `v25.12.5-ars2.7`。当前真机已升级到 CI run `47636718874`、提交 `9830eace667999a73da5f9e55385fc6cf54a6430` 的候选，镜像 SHA-256 为 `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe`。该候选已完成正式 CI、签名和 payload 校验、真机 `sysupgrade -T`、保留配置升级、四段回读及启动/性能回归；不包含 DVFS，最终 24 小时采样和 rescue 实写仍在验收。旧 800/900 MHz DVFS 版本保留为独立本地回退候选，候选均不等于 stable。
+当前 stable 仍是 `v25.12.5-ars2.7`。当前真机已升级到 CI run `47636718874`、提交 `9830eace667999a73da5f9e55385fc6cf54a6430` 的候选，镜像 SHA-256 为 `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe`。该候选已完成正式 CI、签名和 payload 校验、真机 `sysupgrade -T`、保留配置升级、四段回读及启动/性能回归；不包含 DVFS，对应 rescue 已完成真实错误 payload 拒绝、`WRITE_OK`、重启和恢复后验收，最终 24 小时采样正在进行。旧 800/900 MHz DVFS 版本保留为独立本地回退候选，候选均不等于 stable。
 
 详细支持范围和性能见 [PROJECT.md](PROJECT.md)。
 

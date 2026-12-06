@@ -105,7 +105,7 @@ ARS2 使用独立 `flash_ars2.js`，避免浏览器继续读取旧缓存。完�
 
 800/900 MHz DVFS 候选使用独立的 `scripts-mac/flash_dvfs-800-900-local.sh`，当前 I2C/G2227 已验收版本的定向恢复脚本为 `scripts-mac/flash_i2c-g2227-tested.sh`。二者接受当前版本和 DVFS 版本的合法/失效表，并绑定各自 kernel、DTB、p1 和表哈希；24 扇区 DTB 按实际长度处理。实际刷入使用本地签名镜像 `ars2-25.12-dvfs-800-900-local-signed-sysupgrade.img`，SHA-256 为 `bdce2580f7e4a3c018caec5d2deaf75ef3ef65891b08c23573565d25fd2329e3`。签名只用于本地测试信任链，不替换正式 Release 公钥。该镜像已完成真机 sysupgrade、启动和 DVFS 验收；定向 rescue 恢复脚本仍未实际执行。
 
-最终 CI 候选 run `47636718874` 使用独立部署包 `ars2-sysupgrade.img`，SHA-256 为 `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe`。真机已完成一次保留配置 sysupgrade 和自动重启，四段回读为：kernel `76a4dde59b48c178391052a51b27952ae38c50c2a74223d8710bce34ac486c42`、22 扇区 DTB `b4382068cb57e45d27b90884a580a5e43b49fd325f9c2641dfd6a3df65c4ad4a`、p1 `7a6e319527062181f127c7a09d858f014db2c602494d3e73e81e2e88e6841cbf`、主表 `0a1b326ddc71329d9b2e675291c1303a7746443ab147f7e2dec8b13acbf8d4bc`。对应定向 rescue 脚本已通过隔离模拟，但尚未在 rescue 中实际执行；不能据此标记恢复验收完成。
+最终 CI 候选 run `47636718874` 使用独立部署包 `ars2-sysupgrade.img`，SHA-256 为 `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe`。真机已完成一次保留配置 sysupgrade 和自动重启，四段回读为：kernel `76a4dde59b48c178391052a51b27952ae38c50c2a74223d8710bce34ac486c42`、22 扇区 DTB `b4382068cb57e45d27b90884a580a5e43b49fd325f9c2641dfd6a3df65c4ad4a`、p1 `7a6e319527062181f127c7a09d858f014db2c602494d3e73e81e2e88e6841cbf`、主表 `0a1b326ddc71329d9b2e675291c1303a7746443ab147f7e2dec8b13acbf8d4bc`。对应定向 rescue 已完成真实错误 kernel 写前拒绝、正常 `WRITE_OK` 和一次重启；恢复后四段哈希、网络、配置、LuCI/QuickStart、SATA 和 Jellyfin 均正常，原始证据保存在 `backup/ci-47636718874/rescue-*.log` 与 `post-rescue-system-verification.txt`。未知表和未知 p1 的拒绝由隔离演练覆盖，未故意破坏真实布局。
 
 旧 `flash_stable.sh` 和早期 WSL 写盘脚本不属于当前恢复路径。
 
