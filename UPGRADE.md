@@ -103,6 +103,8 @@ ARS2 使用独立 `flash_ars2.js`，避免浏览器继续读取旧缓存。完�
 
 本地 I2C/G2227 候选的双向 rescue 资产为 `scripts-mac/flash_i2c-g2227-readonly-local.sh` 和 `scripts-mac/flash_scpu-readonly-local.sh`：前者从只读 SCPU 基线刷入候选，后者恢复该基线。两者都包含 p1，接受源版本及目标版本的合法/校验和失效表状态，并绑定四段 payload 的精确 SHA-256；只能与同名本地 output payload 配套使用，不能套用到其他候选或 Release。该候选已完成一次保留配置的真机 sysupgrade 和四段回读，但这对 rescue 脚本尚未实际执行，不能据此宣称 rescue 恢复路径已再次验收。
 
+800/900 MHz DVFS 候选使用独立的 `scripts-mac/flash_dvfs-800-900-local.sh`，当前 I2C/G2227 已验收版本的定向恢复脚本为 `scripts-mac/flash_i2c-g2227-tested.sh`。二者接受当前版本和 DVFS 版本的合法/失效表，并绑定各自 kernel、DTB、p1 和表哈希；24 扇区 DTB 按实际长度处理。实际刷入应使用本地签名镜像 `ars2-25.12-dvfs-800-900-local-signed-sysupgrade.img`，SHA-256 为 `bdce2580f7e4a3c018caec5d2deaf75ef3ef65891b08c23573565d25fd2329e3`。签名只用于本地测试信任链，不替换正式 Release 公钥；此时尚未执行该候选的刷机或恢复。
+
 旧 `flash_stable.sh` 和早期 WSL 写盘脚本不属于当前恢复路径。
 
 ## OTA 下载设置

@@ -7,6 +7,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts-mac"
 CANDIDATE = (SCRIPTS / "flash_i2c-g2227-readonly-local.sh").read_text()
 BASELINE = (SCRIPTS / "flash_scpu-readonly-local.sh").read_text()
+DVFS_CANDIDATE = (SCRIPTS / "flash_dvfs-800-900-local.sh").read_text()
+TESTED_BASELINE = (SCRIPTS / "flash_i2c-g2227-tested.sh").read_text()
+PAIRS = ((CANDIDATE, BASELINE), (DVFS_CANDIDATE, TESTED_BASELINE))
+ALL_SCRIPTS = tuple(script for pair in PAIRS for script in pair)
 
 
 def assignment(script, name):
@@ -18,19 +22,21 @@ def assignment(script, name):
 
 class LocalCandidateRescuePairTest(unittest.TestCase):
     def test_source_and_target_hashes_cross_match(self):
-        self.assertEqual(assignment(CANDIDATE, "P1_OLD"), assignment(BASELINE, "P1_WANT"))
-        self.assertEqual(assignment(BASELINE, "P1_OLD"), assignment(CANDIDATE, "P1_WANT"))
-        self.assertIn(assignment(BASELINE, "TAB_WANT"), assignment(CANDIDATE, "OLDS"))
-        self.assertIn(assignment(CANDIDATE, "TAB_WANT"), assignment(BASELINE, "OLDS"))
-        for script in (CANDIDATE, BASELINE):
-            old_tables = assignment(script, "OLDS").split()
-            self.assertEqual(len(old_tables), 2)
-            self.assertTrue(all(re.fullmatch(r"[0-9a-f]{64}", value) for value in old_tables))
-            self.assertNotIn(assignment(script, "TAB_WANT"), old_tables)
-            self.assertNotEqual(assignment(script, "BAD"), assignment(script, "TAB_WANT"))
+        for candidate, baseline in PAIRS:
+            with self.subTest(candidate=assignment(candidate, "TAB_WANT")):
+                self.assertEqual(assignment(candidate, "P1_OLD"), assignment(baseline, "P1_WANT"))
+                self.assertEqual(assignment(baseline, "P1_OLD"), assignment(candidate, "P1_WANT"))
+                self.assertIn(assignment(baseline, "TAB_WANT"), assignment(candidate, "OLDS"))
+                self.assertIn(assignment(candidate, "TAB_WANT"), assignment(baseline, "OLDS"))
+                for script in (candidate, baseline):
+                    old_tables = assignment(script, "OLDS").split()
+                    self.assertEqual(len(old_tables), 2)
+                    self.assertTrue(all(re.fullmatch(r"[0-9a-f]{64}", value) for value in old_tables))
+                    self.assertNotIn(assignment(script, "TAB_WANT"), old_tables)
+                    self.assertNotEqual(assignment(script, "BAD"), assignment(script, "TAB_WANT"))
 
     def test_payloads_are_verified_before_table_commit(self):
-        for script in (CANDIDATE, BASELINE):
+        for script in ALL_SCRIPTS:
             kernel = script.index('dd if="$K"')
             dtb = script.index('dd if="$D"')
             p1 = script.index('dd if="$P1"')
@@ -48,7 +54,7 @@ class LocalCandidateRescuePairTest(unittest.TestCase):
             self.assertIn('rb $TSEEK 1 "$TAB_WANT" table', script[table:])
 
     def test_writes_are_limited_to_main_payload_regions(self):
-        for script in (CANDIDATE, BASELINE):
+        for script in ALL_SCRIPTS:
             self.assertIn("KSEEK=69632", script)
             self.assertIn("DSEEK=13185", script)
             self.assertIn("TSEEK=12544", script)
