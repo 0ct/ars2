@@ -18,7 +18,9 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 
 [ "$(cat "$policy/scaling_driver")" = cpufreq-dt ] || fail "not cpufreq-dt"
 [ "$(cat "$policy/scaling_governor")" = userspace ] || fail "governor is not userspace"
-[ "$(cat "$policy/scaling_available_frequencies")" = "800000 900000" ] || fail "unexpected OPP frequencies"
+# shellcheck disable=SC2046
+set -- $(cat "$policy/scaling_available_frequencies")
+[ "$#" -eq 2 ] && [ "$1" = 800000 ] && [ "$2" = 900000 ] || fail "unexpected OPP frequencies"
 [ "$(cat "$policy/scaling_cur_freq")" = 800000 ] || fail "initial CPU frequency is not 800 MHz"
 [ "$(cat /sys/kernel/debug/clk/scpu/clk_rate)" = 800000000 ] || fail "unexpected initial clock readback"
 

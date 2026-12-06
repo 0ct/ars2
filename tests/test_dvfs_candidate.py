@@ -63,7 +63,7 @@ class ARS2DVFSCandidateTest(unittest.TestCase):
         script = TEST_SCRIPT.read_text()
         self.assertIn('scaling_driver', script)
         self.assertIn('governor")" = userspace', script)
-        self.assertIn('= "800000 900000"', script)
+        self.assertIn('[ "$1" = 800000 ] && [ "$2" = 900000 ]', script)
         self.assertIn('echo 900000 > "$policy/scaling_setspeed"', script)
         self.assertIn('echo 800000 > "$policy/scaling_setspeed"', script)
         for expected in ("900000000", "900000", "800000000", "875000"):
