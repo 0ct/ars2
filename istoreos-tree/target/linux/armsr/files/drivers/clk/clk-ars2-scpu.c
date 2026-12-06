@@ -1,18 +1,27 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include <linux/clk-provider.h>
+#include <linux/delay.h>
 #include <linux/io.h>
 #include <linux/mod_devicetable.h>
 #include <linux/platform_device.h>
 #include <linux/slab.h>
+#include <linux/spinlock.h>
 
 #define ARS2_SCPU_FREQ_OFFSET 0x4
 #define ARS2_SCPU_FREQ_MASK 0x7ffff
 #define ARS2_SCPU_DIV_SHIFT 7
 #define ARS2_SCPU_DIV_MASK 0x3
+#define ARS2_SCPU_SSC_CONTROL_OFFSET 0x0
+#define ARS2_SCPU_SSC_READY_OFFSET 0x1c
+#define ARS2_SCPU_SSC_READY BIT(20)
+#define ARS2_SCPU_SSC_ENABLE 5
+#define ARS2_SCPU_SSC_UPDATE 4
+#define ARS2_SCPU_SSC_RETRIES 20000
 
 struct ars2_scpu {
 	void __iomem *pll;
 	void __iomem *divider;
+	spinlock_t lock;
 	struct clk_hw hw;
 };
 
@@ -77,8 +86,81 @@ static unsigned long ars2_scpu_recalc_rate(struct clk_hw *hw,
 	}
 }
 
+#ifdef CONFIG_CLK_ARS2_SCPU_DVFS
+static long ars2_scpu_round_rate(struct clk_hw *hw, unsigned long rate,
+				 unsigned long *parent_rate)
+{
+	if (*parent_rate != 27000000)
+		return 0;
+
+	switch (rate) {
+	case 800000000:
+	case 900000000:
+		return rate;
+	default:
+		return 0;
+	}
+}
+
+static int ars2_scpu_set_rate(struct clk_hw *hw, unsigned long rate,
+			      unsigned long parent_rate)
+{
+	struct ars2_scpu *scpu = container_of(hw, struct ars2_scpu, hw);
+	unsigned long flags;
+	u32 target;
+	u32 value;
+	int retry;
+	bool ready = false;
+
+	if (parent_rate != 27000000)
+		return -EINVAL;
+
+	switch (rate) {
+	case 800000000:
+		target = (56 << 11) | 531;
+		break;
+	case 900000000:
+		target = (63 << 11) | 1365;
+		break;
+	default:
+		return -EINVAL;
+	}
+
+	spin_lock_irqsave(&scpu->lock, flags);
+	value = readl(scpu->pll + ARS2_SCPU_SSC_CONTROL_OFFSET);
+	writel((value & ~0x7) | ARS2_SCPU_SSC_UPDATE,
+	       scpu->pll + ARS2_SCPU_SSC_CONTROL_OFFSET);
+	value = readl(scpu->pll + ARS2_SCPU_FREQ_OFFSET);
+	writel((value & ~ARS2_SCPU_FREQ_MASK) | target,
+	       scpu->pll + ARS2_SCPU_FREQ_OFFSET);
+	value = readl(scpu->pll + ARS2_SCPU_SSC_CONTROL_OFFSET);
+	writel((value & ~0x7) | ARS2_SCPU_SSC_ENABLE,
+	       scpu->pll + ARS2_SCPU_SSC_CONTROL_OFFSET);
+
+	for (retry = 0; retry < ARS2_SCPU_SSC_RETRIES; retry++) {
+		if (readl(scpu->pll + ARS2_SCPU_SSC_READY_OFFSET) &
+		    ARS2_SCPU_SSC_READY) {
+			ready = true;
+			break;
+		}
+		udelay(1);
+	}
+	spin_unlock_irqrestore(&scpu->lock, flags);
+
+	if (!ready)
+		return -ETIME;
+	if (clk_hw_get_rate(hw) != rate)
+		return -EIO;
+	return 0;
+}
+#endif
+
 static const struct clk_ops ars2_scpu_ops = {
 	.recalc_rate = ars2_scpu_recalc_rate,
+#ifdef CONFIG_CLK_ARS2_SCPU_DVFS
+	.round_rate = ars2_scpu_round_rate,
+	.set_rate = ars2_scpu_set_rate,
+#endif
 };
 
 static int ars2_scpu_probe(struct platform_device *pdev)
@@ -92,6 +174,7 @@ static int ars2_scpu_probe(struct platform_device *pdev)
 	scpu = devm_kzalloc(dev, sizeof(*scpu), GFP_KERNEL);
 	if (!scpu)
 		return -ENOMEM;
+	spin_lock_init(&scpu->lock);
 
 	scpu->pll = devm_platform_ioremap_resource(pdev, 0);
 	if (IS_ERR(scpu->pll))
@@ -116,7 +199,7 @@ static int ars2_scpu_probe(struct platform_device *pdev)
 	if (ret)
 		return ret;
 
-	dev_info(dev, "registered read-only SCPU clock at %lu Hz\n",
+	dev_info(dev, "registered SCPU clock at %lu Hz\n",
 		 clk_hw_get_rate(&scpu->hw));
 	return 0;
 }
