@@ -61,6 +61,8 @@
 
 **已取得的真实 NAT 证据**：隔离 LAN 客户端经 ARS2 NAT 访问 Mac WAN 侧，ping TTL=63；TCP 单/四流跑满当前百兆上联；64 B UDP 单流受客户端 CPU 限制，四流发送约 49.6 Mbit/s、接收约 49.0 Mbit/s、丢包约 0.91%。临时 netns/veth 已清理。小包结果包含客户端开销，不能当作纯转发上限。
 
+**最终 CI NAT 证据**：临时 netns/veth 客户端经 br-lan 和软件 NAT 到 Windows Wi-Fi 端点，网关 TTL=64、上游 TTL=63，conntrack 回程目的为 ARS2 WAN 且 ASSURED。单流上传/下载中位数 621.428/476.735 Mbit/s，四流 770.933/753.157 Mbit/s；接口 error、SATA CRC 增量为 0，Jellyfin healthy，临时 netns/veth/地址全部清理。客户端与 NAT 同 SoC，结果是保守下限，不代替独立物理客户端。
+
 **下一步**：每项先建立软件 NAT 基线，再单独测试优化项。flowtable 必须先证明真实 WAN 的 conntrack、NAT、Docker 和重连行为。
 
 **完成标准**：结果包含拓扑、轮数、中位数、CPU 分布和错误计数；优化不得牺牲连接跟踪或恢复能力。
