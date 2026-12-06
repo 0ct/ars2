@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | SMP | 私有 `rtk-spin-table` | `possible/present/online=0-3`，重启后保持四核 |
 | 内存 | 两段 RAM，排除 32 MiB MMIO 窗口 | 约 4 GiB 可用；3 GiB 逐页读写通过 |
-| WAN | 板载 `eth0`，DHCP | 公网 IPv4/IPv6、默认路由和 DNS 正常；当前上联协商 100 Mb/s Full，千兆能力需换上联后复测 |
+| WAN | 板载 `eth0`，DHCP | 公网 IPv4/IPv6、默认路由和 DNS 正常；原记录为 100 Mb/s Full，2026-12-06 Windows 只读复检为 1000 Mb/s Full，仍需 WAN 侧真实吞吐和误码验收 |
 | LAN | 板载 `eth1` 加入 `br-lan` | 千兆全双工，客户端 DHCP、TCP、HTTP 正常 |
 | NAT | 软件 NAT + RPS | Mac 有线客户端经 ARS2 的真实 GitHub IPv4、百度 IPv6 HTTPS 均为 HTTP 200 |
 | LuCI | 完整 LuCI、iStore、QuickStart、ttyd | 首页请求、链路显示、CPU 温度和页面升级校验通过 |
@@ -100,6 +100,7 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 | --- | ---: |
 | LAN 单流 / 四流（纯 RPS，三轮中位数） | 约 940.0 / 941.1 Mbit/s |
 | 800/900 MHz LAN 四流（上传 / 下载，三轮中位数） | 941.156/941.277 与 941.201/941.254 Mbit/s，均达千兆上限 |
+| Windows↔ARS2 LAN 四流（800 MHz/1000 mV，上传 / 下载，三轮中位数） | 947.951/948.259 Mbit/s；接口 error 增量为 0 |
 | LAN 双向 8 秒 5 轮（RPS 流哈希） | 高速轮约 874–937 Mbit/s/方向且无 drop；碰撞轮约 367–422，伴随单核约 98% 和 softnet drop |
 | LAN→WAN NAT 单流 / 四流（历史基线） | 约 688 / 778 Mbit/s |
 | 真实物理 NAT TCP 单流 / 四流（100 Mb/s 上联 + Mac 无线 WAN 侧） | 发送约 96.9 / 97.1，接收约 93.8 / 93.7 Mbit/s |
@@ -107,6 +108,8 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 | 15 分钟 LAN + Jellyfin + SATA 并发 | 约 936.1 Mbit/s，结束温度 82.27°C，SATA/SMART 与容器正常 |
 | SATA 临时文件写入 / 读取 | 约 202.5 / 456.4 MB/s |
 | 隔离 netns flowtable 单流 | 约 5.48 → 6.73 Gbps，未默认启用 |
+
+Windows LAN 对照使用 Windows iperf3 3.22.1 与设备 iperf3 3.22，每轮 8 秒、四流、双向各三轮；原始 JSON 和前后计数保存在本地 `backup/lan-windows-20261206/`。上传三轮为 947.951、948.726、927.180 Mbit/s，下载为 940.598、948.259、948.386 Mbit/s；该结果只证明 Windows↔LAN 路径，不替代 WAN 侧吞吐验收。
 
 这些是短时测试，不构成长期稳定性承诺。四核和 RPS 不代表硬件 NAT；flowtable 的真实 WAN 兼容性和长期稳定性仍需验证。物理 NAT TCP 路径受 100 Mb/s 上联限制，不代表设备最高 NAT 吞吐；64 B UDP 同时包含 ARS2 上的客户端发包开销，是纯转发能力的保守下限，不能据此断言小包上限。双向低速轮已定位到两个 TCP 流的 RPS 哈希碰撞：高速轮多核共同工作，低速轮一个 RPS 核约 98% 并产生 softnet drop。默认不通过增大 backlog 或包级轮询掩盖问题，以免增加延迟或 TCP 乱序。
 
@@ -117,7 +120,7 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 - L3/L4 硬件 NAT 未启用。
 - CPU 热插拔和厂商 TEE 电源管理不在支持范围。stable 仅提供只读 800 MHz 时钟；本地候选的 800/900 MHz userspace DVFS 已验收，其他档位和自动 governor 未开放。
 - CI 签名 stable Release、真实公网 OTA 下载和 LAN→WAN IPv4/IPv6 HTTPS 已验证。
-- WAN 活动闪烁已观察，物理灯位及真实插拔联动仍待系统确认；当前上联协商 100 Mb/s Full。
+- 原记录中的 WAN 百兆协商已变化：2026-12-06 Windows 只读复检 `eth0` 为 1000 Mb/s Full，但 WAN 侧真实吞吐尚未复测，R0.3 仍未完成。WAN 活动闪烁已观察，物理灯位及真实插拔联动仍待系统确认。
 - Docker registry mirror 可配置，公共镜像的可用性不作保证。
 
 ## 构建与发布

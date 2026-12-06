@@ -8,7 +8,7 @@ IMAGE_MAKEFILE = ROOT / "istoreos-tree/target/linux/armsr/image/Makefile"
 
 class ARS2ImagePipelineTest(unittest.TestCase):
     def test_size_guards_run_before_padding(self):
-        lines = IMAGE_MAKEFILE.read_text().splitlines()
+        lines = IMAGE_MAKEFILE.read_text(encoding="utf-8").splitlines()
         for variable, limit in (
             ("KERNEL :=", "21672448"),
             ("IMAGE/sysupgrade.img/squashfs :=", "134209536"),

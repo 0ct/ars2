@@ -5,10 +5,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts-mac"
-CANDIDATE = (SCRIPTS / "flash_i2c-g2227-readonly-local.sh").read_text()
-BASELINE = (SCRIPTS / "flash_scpu-readonly-local.sh").read_text()
-DVFS_CANDIDATE = (SCRIPTS / "flash_dvfs-800-900-local.sh").read_text()
-TESTED_BASELINE = (SCRIPTS / "flash_i2c-g2227-tested.sh").read_text()
+CANDIDATE = (SCRIPTS / "flash_i2c-g2227-readonly-local.sh").read_text(encoding="utf-8")
+BASELINE = (SCRIPTS / "flash_scpu-readonly-local.sh").read_text(encoding="utf-8")
+DVFS_CANDIDATE = (SCRIPTS / "flash_dvfs-800-900-local.sh").read_text(encoding="utf-8")
+TESTED_BASELINE = (SCRIPTS / "flash_i2c-g2227-tested.sh").read_text(encoding="utf-8")
 PAIRS = ((CANDIDATE, BASELINE), (DVFS_CANDIDATE, TESTED_BASELINE))
 ALL_SCRIPTS = tuple(script for pair in PAIRS for script in pair)
 

@@ -12,7 +12,7 @@ CLOCK_PATCH = ROOT / "istoreos-tree/target/linux/armsr/patches-6.12/309-clk-ars2
 
 class ReadOnlySCPUClockTest(unittest.TestCase):
     def test_clock_ops_gate_dvfs_operations(self):
-        text = SOURCE.read_text()
+        text = SOURCE.read_text(encoding="utf-8")
         match = re.search(r"static const struct clk_ops ars2_scpu_ops = \{(.*?)\};", text, re.S)
         self.assertIsNotNone(match)
         operations = match.group(1)
@@ -24,16 +24,16 @@ class ReadOnlySCPUClockTest(unittest.TestCase):
             self.assertNotIn(f".{operation}", operations)
 
     def test_default_driver_has_no_register_write_path(self):
-        text = SOURCE.read_text()
+        text = SOURCE.read_text(encoding="utf-8")
         default_text = text.split("#ifdef CONFIG_CLK_ARS2_SCPU_DVFS", 1)[0]
         self.assertNotRegex(default_text, r"\b(?:write[bwlq]|iowrite(?:8|16|32|64)|clk_set_rate)\s*\(")
         self.assertNotIn("dev_pm_ops", text)
-        self.assertIn("# CONFIG_CLK_ARS2_SCPU_DVFS is not set", CONFIG.read_text())
+        self.assertIn("# CONFIG_CLK_ARS2_SCPU_DVFS is not set", CONFIG.read_text(encoding="utf-8"))
         dvfs = text.split("#ifdef CONFIG_CLK_ARS2_SCPU_DVFS", 1)[1].split("#endif", 1)[0]
         self.assertIsNone(re.search(r"writel\([\s\S]*?scpu->divider", dvfs))
 
     def test_dvfs_sequence_has_timeout_and_readback(self):
-        text = SOURCE.read_text()
+        text = SOURCE.read_text(encoding="utf-8")
         dvfs = text.split("#ifdef CONFIG_CLK_ARS2_SCPU_DVFS", 1)[1].split("#endif", 1)[0]
         update = dvfs.index("ARS2_SCPU_SSC_UPDATE,")
         frequency = dvfs.index("scpu->pll + ARS2_SCPU_FREQ_OFFSET);")
@@ -54,7 +54,7 @@ class ReadOnlySCPUClockTest(unittest.TestCase):
         self.assertIn("default:\n\t\treturn -EINVAL", dvfs)
 
     def test_frequency_table_matches_rtd129x_encoding(self):
-        text = SOURCE.read_text()
+        text = SOURCE.read_text(encoding="utf-8")
         match = re.search(r"ars2_scpu_rates\[\] = \{(.*?)\};", text, re.S)
         self.assertIsNotNone(match)
         entries = [
@@ -76,7 +76,7 @@ class ReadOnlySCPUClockTest(unittest.TestCase):
         self.assertIn((0x1C213, 1600000000), entries)
 
     def test_invalid_frequency_and_divider_fail_closed(self):
-        text = SOURCE.read_text()
+        text = SOURCE.read_text(encoding="utf-8")
         recalc = text.split("static unsigned long ars2_scpu_recalc_rate", 1)[1]
         self.assertIn("if (!rate)", recalc)
         self.assertIn("unknown frequency value", recalc)
@@ -87,7 +87,7 @@ class ReadOnlySCPUClockTest(unittest.TestCase):
         self.assertIsNotNone(re.search(r"default:.*return 0;", recalc, re.S))
 
     def test_recalc_and_set_share_lock(self):
-        text = SOURCE.read_text()
+        text = SOURCE.read_text(encoding="utf-8")
         recalc = text.split("static unsigned long ars2_scpu_recalc_rate", 1)[1]
         lock = recalc.index("spin_lock_irqsave")
         divider = recalc.index("readl(scpu->divider)")
@@ -98,13 +98,13 @@ class ReadOnlySCPUClockTest(unittest.TestCase):
         self.assertLess(frequency, unlock)
 
     def test_dvfs_symbol_has_kconfig_definition(self):
-        patch = CLOCK_PATCH.read_text()
+        patch = CLOCK_PATCH.read_text(encoding="utf-8")
         self.assertIn("config CLK_ARS2_SCPU_DVFS", patch)
         self.assertIn("depends on ARCH_REALTEK", patch)
         self.assertIn("default configuration remains read-only", patch)
 
     def test_device_tree_exposes_only_the_verified_registers(self):
-        text = DTS.read_text()
+        text = DTS.read_text(encoding="utf-8")
         match = re.search(r"clock-controller@500\s*\{(.*?)\};", text, re.S)
         self.assertIsNotNone(match)
         node = match.group(1)

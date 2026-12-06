@@ -11,17 +11,17 @@ CONFIG = ROOT / "istoreos-tree/target/linux/armsr/armv8/config-6.12"
 
 class ARS2I2CCandidateTest(unittest.TestCase):
     def test_polling_is_limited_to_ars2_compatible(self):
-        text = PATCH.read_text()
+        text = PATCH.read_text(encoding="utf-8")
         self.assertIn('of_device_is_compatible(device->of_node, "linkease,ars2-i2c")', text)
         self.assertIn("irq = platform_get_irq_optional(pdev, 0)", text)
         self.assertIn("else\n+\t\tirq = platform_get_irq(pdev, 0)", text)
         self.assertIn("if (ars2 && irq == -ENXIO)", text)
         self.assertIn("dev->flags |= ACCESS_POLLING", text)
         self.assertIn("if (ars2) {", text)
-        self.assertNotIn("wx,i2c-snps-model\",", DTS.read_text())
+        self.assertNotIn("wx,i2c-snps-model\",", DTS.read_text(encoding="utf-8"))
 
     def test_mux_patch_preserves_all_other_fields(self):
-        text = PATCH.read_text()
+        text = PATCH.read_text(encoding="utf-8")
         self.assertIn("#define ARS2_I2C_MUX_MASK GENMASK(25, 22)", text)
         self.assertIn("#define ARS2_I2C_MUX_VALUE (BIT(24) | BIT(22))", text)
         self.assertIn("(readl(mux) & ~ARS2_I2C_MUX_MASK)", text)
@@ -29,7 +29,7 @@ class ARS2I2CCandidateTest(unittest.TestCase):
         self.assertNotIn("reset_control_assert", text.split("if (ars2) {", 1)[1].split("}", 1)[0])
 
     def test_device_tree_has_no_fake_irq_or_reset(self):
-        text = DTS.read_text()
+        text = DTS.read_text(encoding="utf-8")
         match = re.search(r"i2c@98007d00\s*\{(.*?)\};", text, re.S)
         self.assertIsNotNone(match)
         node = match.group(1)
@@ -40,14 +40,14 @@ class ARS2I2CCandidateTest(unittest.TestCase):
         self.assertNotIn("resets", node)
         self.assertNotIn("cpu-supply", node)
         self.assertNotIn("system-power-controller", node)
-        config = CONFIG.read_text()
+        config = CONFIG.read_text(encoding="utf-8")
         self.assertIn("CONFIG_I2C_DESIGNWARE_CORE=y", config)
         self.assertIn("CONFIG_I2C_DESIGNWARE_PLATFORM=y", config)
         self.assertNotIn("CONFIG_I2C_DESIGNWARE_MASTER", config)
         for driver in ("ALTERA", "IMX", "IMX_LPI2C", "RIIC", "SYNQUACER", "THUNDERX"):
             self.assertIn(f"# CONFIG_I2C_{driver} is not set", config)
     def test_patch_hunk_counts_are_consistent(self):
-        lines = PATCH.read_text().splitlines()
+        lines = PATCH.read_text(encoding="utf-8").splitlines()
         checked = 0
         for index, line in enumerate(lines):
             match = re.match(r"@@ -(\d+),(\d+) \+(\d+),(\d+) @@", line)

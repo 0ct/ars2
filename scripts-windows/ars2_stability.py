@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 import argparse
 import json
-import os
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -12,6 +12,7 @@ printf 'uptime_seconds=%s\n' "$(cut -d' ' -f1 /proc/uptime)"
 printf 'load=%s\n' "$(cut -d' ' -f1-3 /proc/loadavg)"
 printf 'mem_available_kb=%s\n' "$(awk '/MemAvailable/{print $2}' /proc/meminfo)"
 printf 'temperature_mc=%s\n' "$(cat /sys/class/thermal/thermal_zone0/temp)"
+printf 'cpufreq_governor=%s\n' "$(cat /sys/devices/system/cpu/cpufreq/policy0/scaling_governor 2>/dev/null)"
 printf 'scpu_hz=%s\n' "$(cat /sys/kernel/debug/clk/scpu/clk_rate)"
 for d in /sys/class/regulator/regulator.*; do
  [ "$(cat "$d/name")" = cpudvs ] && printf 'cpudvs_uv=%s\n' "$(cat "$d/microvolts")"
@@ -38,36 +39,32 @@ def arguments():
     return parser.parse_args()
 
 
+BASELINE_KEYS = ("boot_id", "scpu_hz", "cpudvs_uv", "cpufreq_governor")
+
+
 def validate(record, baseline):
-    if record["boot_id"] != baseline:
-        raise RuntimeError("unexpected device reboot")
+    for key in BASELINE_KEYS:
+        if not record.get(key):
+            raise RuntimeError(f"missing {key}")
+        if record[key] != baseline[key]:
+            raise RuntimeError(f"unexpected {key} change")
+    if record["cpufreq_governor"] != "userspace":
+        raise RuntimeError("unexpected cpufreq governor")
     if record.get("sata_crc") != "0":
         raise RuntimeError("SATA CRC increased or missing")
     if record.get("critical_dmesg_count") != "0":
         raise RuntimeError("critical kernel log appeared")
     if record.get("jellyfin_health") != "healthy":
         raise RuntimeError("Jellyfin is not healthy")
-    for key in ("scpu_hz", "cpudvs_uv"):
-        if not record.get(key):
-            raise RuntimeError(f"missing {key}")
 
 
-def main():
-    args = arguments()
-    if args.duration <= 0 or args.interval <= 0:
-        raise SystemExit("duration and interval must be positive")
-    key = str(Path(args.key).expanduser())
-    output = Path(args.output).expanduser()
-    output.parent.mkdir(parents=True, exist_ok=True)
-    ssh = [
-        "ssh", "-o", "LogLevel=ERROR", "-o", "StrictHostKeyChecking=no",
-        "-o", f"UserKnownHostsFile={os.devnull}",
-    ]
-    ssh += [
-        "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-i", key,
-        f"root@{args.host}",
-    ]
-    subprocess.run(ssh + ["sh -n"], input=REMOTE, text=True, capture_output=True, check=True)
+def run(args, ssh, output):
+    preflight = subprocess.run(
+        ssh + ["sh -n"], input=REMOTE.encode("utf-8"), capture_output=True
+    )
+    if preflight.returncode:
+        error = preflight.stderr.decode("utf-8", errors="replace").strip()
+        raise SystemExit(f"remote shell preflight failed: {error}")
     start = time.time()
     end = start + args.duration
     baseline = None
@@ -92,8 +89,8 @@ def main():
                         key_name, value = line.split("=", 1)
                         record[key_name] = value
                 if baseline is None:
-                    baseline = record["boot_id"]
-                    record["baseline_boot_id"] = baseline
+                    baseline = {key: record.get(key) for key in BASELINE_KEYS}
+                    record["baseline_boot_id"] = baseline["boot_id"]
                 failures = 0
                 record["reachable"] = True
             except Exception as exc:
@@ -105,6 +102,8 @@ def main():
             print(json.dumps(record, sort_keys=True), flush=True)
             if record.get("reachable"):
                 validate(record, baseline)
+            elif args.once:
+                raise SystemExit("one read-only ARS2 sample failed")
             elif failures >= 3:
                 raise SystemExit("device unreachable for three consecutive samples")
             if args.once:
@@ -115,6 +114,23 @@ def main():
                 break
             time.sleep(min(args.interval, remaining))
     print("PASS: ARS2 stability sampling completed", flush=True)
+
+
+def main():
+    args = arguments()
+    if args.duration <= 0 or args.interval <= 0:
+        raise SystemExit("duration and interval must be positive")
+    key = str(Path(args.key).expanduser())
+    output = Path(args.output).expanduser()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="ars2-stability-") as directory:
+        ssh = [
+            "ssh", "-o", "LogLevel=ERROR", "-o", "StrictHostKeyChecking=no",
+            "-o", f"UserKnownHostsFile={Path(directory) / 'known_hosts'}",
+            "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-i", key,
+            f"root@{args.host}",
+        ]
+        run(args, ssh, output)
 
 
 if __name__ == "__main__":

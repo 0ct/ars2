@@ -10,11 +10,11 @@ TEMPERATURE_SUMMARY_NEW = 'u("CPU温度","CPU temperature")+" "+(((f=b.system)==
 
 
 def replace_required(path, old, new):
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     alternatives = (old,) if isinstance(old, str) else old
     matches = [candidate for candidate in alternatives if text.count(candidate) == 1]
     if len(matches) == 1 and sum(text.count(candidate) for candidate in alternatives) == 1:
-        path.write_text(text.replace(matches[0], new, 1))
+        path.write_text(text.replace(matches[0], new, 1), encoding="utf-8")
         return
     if not any(candidate in text for candidate in alternatives) and new in text:
         return
@@ -97,17 +97,17 @@ def main():
     replace_required(tests, 'assert(status == 500 and closed == 2, "socket creation failure not handled")',
         'assert(status == 500 and closed == 101, "socket creation failure not handled")')
 
-    text = index.read_text()
+    text = index.read_text(encoding="utf-8")
     if './app.js?v=ars2-6' not in text:
         for version in ('txJtMzYh', 'ars2-1', 'ars2-2', 'ars2-3', 'ars2-4', 'ars2-5'):
             old = f'from"./app.js?v={version}"'
             if old in text:
-                index.write_text(text.replace(old, 'from"./app.js?v=ars2-6"', 1))
+                index.write_text(text.replace(old, 'from"./app.js?v=ars2-6"', 1), encoding="utf-8")
                 break
         else:
             raise SystemExit(f"unexpected QuickStart app import in {index}")
 
-    text = template.read_text()
+    text = template.read_text(encoding="utf-8")
     text, count = re.subn(
         r'local asset_version = "[^"]+"',
         'local asset_version = "0.18.0-ars2-6"',
@@ -116,7 +116,7 @@ def main():
     )
     if count != 1:
         raise SystemExit(f"unexpected QuickStart asset version in {template}")
-    template.write_text(text)
+    template.write_text(text, encoding="utf-8")
 
 
 if __name__ == "__main__":

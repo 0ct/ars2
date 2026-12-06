@@ -50,8 +50,8 @@ class PrepareUpstreamCacheTest(unittest.TestCase):
         )
 
     def assert_checkout_and_cache(self, sentinel):
-        self.assertEqual((self.destination / "tracked.txt").read_text(), "upstream\n")
-        self.assertEqual((self.destination / sentinel).read_text(), "preserved\n")
+        self.assertEqual((self.destination / "tracked.txt").read_text(encoding="utf-8"), "upstream\n")
+        self.assertEqual((self.destination / sentinel).read_text(encoding="utf-8"), "preserved\n")
         head = subprocess.check_output(["git", "-C", str(self.destination), "rev-parse", "HEAD"], text=True).strip()
         self.assertEqual(head, self.commit)
 
@@ -74,7 +74,7 @@ class PrepareUpstreamCacheTest(unittest.TestCase):
             path.write_text("preserved\n")
         self.prepare()
         self.assert_checkout_and_cache("staging_dir/host/bin/tool")
-        self.assertEqual((self.destination / "build_dir/hostpkg/object").read_text(), "preserved\n")
+        self.assertEqual((self.destination / "build_dir/hostpkg/object").read_text(encoding="utf-8"), "preserved\n")
 
     def test_unknown_cache_content_is_rejected(self):
         (self.destination / "dl").mkdir(parents=True)

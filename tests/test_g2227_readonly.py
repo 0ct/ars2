@@ -11,7 +11,7 @@ VERIFY_SCRIPT = ROOT / "scripts-mac/verify_i2c_g2227.sh"
 
 
 def driver_source():
-    text = PATCH.read_text()
+    text = PATCH.read_text(encoding="utf-8")
     section = text.split("+++ b/drivers/regulator/ars2-g2227-readonly.c\n", 1)[1]
     return "\n".join(
         line[1:] for line in section.splitlines()
@@ -48,7 +48,7 @@ class ARS2G2227ReadOnlyTest(unittest.TestCase):
             self.assertNotIn(forbidden, source)
         self.assertIn("config.of_node = client->dev.of_node", source)
         self.assertIn(".of_match = \"dc2\"", source)
-        self.assertIn("# CONFIG_REGULATOR_ARS2_G2227_DVFS is not set", CONFIG.read_text())
+        self.assertIn("# CONFIG_REGULATOR_ARS2_G2227_DVFS is not set", CONFIG.read_text(encoding="utf-8"))
         operations = re.search(r"ars2_g2227_ops = \{(.*?)\};", source, re.S).group(1)
         self.assertIn("#ifdef CONFIG_REGULATOR_ARS2_G2227_DVFS", operations)
         self.assertIn(".set_voltage_sel = ars2_g2227_set_voltage_sel", operations)
@@ -69,7 +69,7 @@ class ARS2G2227ReadOnlyTest(unittest.TestCase):
         self.assertLess(write, reads[1])
 
     def test_device_tree_does_not_attach_cpu_supply(self):
-        match = re.search(r"pmic@12\s*\{(.*?)\};", DTS.read_text(), re.S)
+        match = re.search(r"pmic@12\s*\{(.*?)\};", DTS.read_text(encoding="utf-8"), re.S)
         self.assertIsNotNone(match)
         node = match.group(1)
         self.assertIn('compatible = "linkease,ars2-g2227"', node)
@@ -79,9 +79,9 @@ class ARS2G2227ReadOnlyTest(unittest.TestCase):
             "system-power-controller", "poweroff", "regulators",
         ):
             self.assertNotIn(forbidden, node)
-        self.assertIn("CONFIG_REGULATOR_ARS2_G2227=y", CONFIG.read_text())
+        self.assertIn("CONFIG_REGULATOR_ARS2_G2227=y", CONFIG.read_text(encoding="utf-8"))
     def test_remote_validation_has_no_device_write_or_reboot(self):
-        script = VERIFY_SCRIPT.read_text()
+        script = VERIFY_SCRIPT.read_text(encoding="utf-8")
         for forbidden in (
             "i2cset", "sysupgrade", "reboot", "poweroff", "shutdown",
             " of=/dev/", "uci set", "uci delete", "uci commit", "flash_",
