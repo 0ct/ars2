@@ -24,6 +24,7 @@ make verify    # Python 单元测试、Shell、ShellCheck 和 diff 静态检查
 | `scripts-mac/mac_integrate.sh` | 在无 KDIR 的全新树或已有构建树中统一集成 eMMC、GMAC、SATA 和 HWNAT |
 | `scripts-mac/make_rescue_pack.py` | 从 sysupgrade 提取并校验恢复材料 |
 | `scripts-mac/gen_flash_combined.py` | 生成绑定固件哈希和布局的 rescue 脚本 |
+| `scripts-windows/ars2_stability.py` | Windows/macOS/Linux 通用的只读 SSH 稳定性采样器 |
 | `scripts-mac/flash_release.sh` | 当前 release 基线恢复 |
 | `scripts-mac/flash_integrated.sh` | 旧 integrated 基线恢复 |
 | `scripts-mac/flash_rollback-quad-final.sh` | 早期 quad-final 回滚 |

@@ -12,6 +12,8 @@
 - ARS2 专用 sysupgrade，保留配置，逐段写入并回读校验。
 - 已验证升级中途断电后的 rescue 恢复。
 
+当前 stable 仍是 `v25.12.5-ars2.7`。另有已完成真机验收的本地候选，支持 DesignWare I2C、G2227 `cpudvs` 读回及 800/900 MHz userspace DVFS；候选不等于 stable，正式发布仍需最新 CI 和发布验收。
+
 详细支持范围和性能见 [PROJECT.md](PROJECT.md)。
 
 ## 获取固件
@@ -90,4 +92,5 @@ sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查�
 - `istoreos-tree/`：应用到上游的 ARS2 覆盖层，不是完整上游镜像。
 - `ref/`：参考文件、构建注入文件和公开签名公钥。
 - `scripts/`、`scripts-mac/`：当前构建与恢复工具。
+- `scripts-windows/`：Windows/Python 跨平台只读监测工具。
 - `output/`、`backup/`：本地构建和恢复材料，不进入 Git。

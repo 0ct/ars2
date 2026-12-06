@@ -2,7 +2,7 @@
 
 ## 当前能力
 
-ARS2 的板载 WAN/LAN L2 数据面已移植并通过真机验证，软件路由和软件 NAT 可用。四核 Cortex-A53 当前实测固定运行在 **800 MHz**（PLL 1.6 GHz、二分频），标准只读 `scpu` clock 已验证，尚无 cpufreq；驱动或节点名中的 `hwnat` 是厂商网络栈名称，不代表 L3/L4 硬件转发已经生效。
+ARS2 的板载 WAN/LAN L2 数据面已移植并通过真机验证，软件路由和软件 NAT 可用。stable 的四核 Cortex-A53 固定运行在 **800 MHz**（PLL 1.6 GHz、二分频）并提供只读时钟；本地候选已验证 800/900 MHz userspace DVFS。驱动或节点名中的 `hwnat` 是厂商网络栈名称，不代表 L3/L4 硬件转发已经生效。
 
 | 接口 | 默认角色 | 官方拓扑 |
 | --- | --- | --- |
@@ -41,6 +41,8 @@ ARS2 的板载 WAN/LAN L2 数据面已移植并通过真机验证，软件路由
 | --- | --- |
 | 红/绿灯 | MISC GPIO 98/97，高有效；已验证 |
 | 温控 | RTD129x 传感器，真实 CPU thermal zone 和 hwmon；连续读数及首页显示正常 |
+| I2C / PMIC | DesignWare 轮询与 G2227；VERSION=0xdb，实际 DC2 电压可读回 |
+| 受限 DVFS | 本地候选的 cpufreq-dt + userspace 支持 800/900 MHz；真实调频调压和 20 次往返通过 |
 | 风扇 | MISC GPIO 15，标准 `gpio-fan`；85°C 启动，82°C 停止 |
 | reset | MISC GPIO 100，低有效，`KEY_RESTART`；只记录事件 |
 | power | ISO GPIO 5，低有效，`KEY_POWER`；只记录事件 |
@@ -57,7 +59,7 @@ ARS2 的板载 WAN/LAN L2 数据面已移植并通过真机验证，软件路由
 
 - L3/L4 硬件 NAPT/offload 未启用。
 - WAN 灯、SATA 活动灯和现代 LED trigger 的对应关系未完整建立；LAN RTL8211F 官方灯效已验证。
-- CPU 调频、电压调节和厂商 TEE 电源管理未实现。
+- 其他 DVFS 档位、自动 governor、跨分频切换和厂商 TEE 电源管理未开放；800/900 MHz 仅限已验收本地候选。
 - 双向 TCP/UDP、小包、复杂 VLAN、EEE 和长期压力仍需独立验证。
 
 任何硬件加速实验都必须保留可回退的软件 NAT 基线，并单独审计 conntrack、flow 和 RTNL 路径。

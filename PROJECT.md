@@ -34,6 +34,8 @@
 | 按键 | 轮询 GPIO + evdev | reset/power 仅记录事件，不自动重启、关机或恢复出厂 |
 | 看门狗 | RTD119X restart | 正常重启多次验证 |
 | 升级 | 强制 usign/ucert 验签的 ARS2 sysupgrade | 本地签名镜像的命令行校验与升级、配置保留和断电恢复通过；页面与命令行共用相同校验实现 |
+| I2C / PMIC | ARS2 专用 DesignWare 轮询 + G2227 客户端 | VERSION=0xdb，DC2 selector 和实际 `cpudvs` 可重复读回 |
+| 受限 DVFS | cpufreq-dt、userspace governor、800/900 MHz | 900 MHz/900 mV 与 800 MHz/875 mV 已验证；20 次往返和并发 ping 通过，仅限本地候选 |
 
 QuickStart 首页“固件更新”指向 `/admin/system/flash`。WAN zone 管理输入为 `REJECT`，LAN 管理可用。
 
@@ -52,6 +54,12 @@ QuickStart 首页“固件更新”指向 `/admin/system/flash`。WAN zone 管�
 | 固件公钥指纹 | `bbd9fa16c5b13031` |
 
 公网 OTA 已通过真实 GitHub API 和直连 Release 下载，完成 manifest、SHA256SUMS、签名和 `sysupgrade -T`。
+
+### 当前真机验收候选
+
+本地签名候选 `bdce2580f7e4a3c018caec5d2deaf75ef3ef65891b08c23573565d25fd2329e3` 已完成真机 sysupgrade、四段 eMMC 回读和启动验收。它包含 I2C 轮询、G2227 电压读回和受限 800/900 MHz userspace DVFS；真实 900 MHz/900 mV、800 MHz/875 mV、20 次往返和并发 ping 均通过。
+
+该候选尚未经过最新正式 CI，也不是 stable。`main` 中两个 DVFS 开关默认关闭，是否纳入下一版正式发布由 `ROADMAP.md` 的发布门槛决定。
 
 ### 历史回滚基线
 
@@ -76,7 +84,7 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 - **温控**：RTD129x 传感器使用厂商的两次 ARM 写入、18 位有符号读数和换算；85°C active trip 控制风扇。
 - **链路状态**：`get_link_ksettings` 报告端口速率和双工，`ndo_open` 触发 `linkwatch_fire_event()`。
 - **接收调度**：通过标准 `packet-steering` 平台钩子将 NIC IRQ 留在 CPU0，关闭 RFS 全局应用亲和表，纯 RPS 使用 CPU1–3，避免单流被送回 IRQ 核；schema 5 自动迁移。
-- **只读 CPU 频率**：独立 SCPU clock 只实现 `recalc_rate`；标准 `clk_summary` 和 `clk_rate` 在空闲与负载下均读回 800 MHz，没有调频或寄存器写能力。
+- **CPU 频率与电压**：SCPU clock 提供动态只读 `recalc_rate`；本地候选另以 cpufreq-dt + userspace governor 支持已验收的 800/900 MHz，默认 DTS 不挂 CPU supply，两个 DVFS 开关默认关闭。
 - **首页稳定性**：Unix socket 有界等待，i18n 请求有界取消，普通 GET 仅一次退避重试，POST 不重放。
 - **页面升级**：独立 `flash_ars2.js` 避免旧缓存；页面 RPC 超时为 120 秒，只执行一次完整 `sysupgrade --test`。
 - **DNS**：WAN/WAN6 配置国内公共 DNS 并保留运营商 DNS，`filter_aaaa=0`。
@@ -91,6 +99,7 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 | 场景 | 结果 |
 | --- | ---: |
 | LAN 单流 / 四流（纯 RPS，三轮中位数） | 约 940.0 / 941.1 Mbit/s |
+| 800/900 MHz LAN 四流（上传 / 下载，三轮中位数） | 941.156/941.277 与 941.201/941.254 Mbit/s，均达千兆上限 |
 | LAN 双向 8 秒 5 轮（RPS 流哈希） | 高速轮约 874–937 Mbit/s/方向且无 drop；碰撞轮约 367–422，伴随单核约 98% 和 softnet drop |
 | LAN→WAN NAT 单流 / 四流（历史基线） | 约 688 / 778 Mbit/s |
 | 真实物理 NAT TCP 单流 / 四流（100 Mb/s 上联 + Mac 无线 WAN 侧） | 发送约 96.9 / 97.1，接收约 93.8 / 93.7 Mbit/s |
@@ -106,7 +115,7 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 完整缺陷和适配边界集中维护于 [KNOWN-ISSUES.md](KNOWN-ISSUES.md)，后续修复依赖与验收标准见 [ROADMAP.md](ROADMAP.md)，资源优化边界见 [OPTIMIZATION.md](OPTIMIZATION.md)。
 
 - L3/L4 硬件 NAT 未启用。
-- CPU 热插拔、调频、电压调节和厂商 TEE 电源管理不在支持范围。
+- CPU 热插拔和厂商 TEE 电源管理不在支持范围。stable 仅提供只读 800 MHz 时钟；本地候选的 800/900 MHz userspace DVFS 已验收，其他档位和自动 governor 未开放。
 - CI 签名 stable Release、真实公网 OTA 下载和 LAN→WAN IPv4/IPv6 HTTPS 已验证。
 - WAN 活动闪烁已观察，物理灯位及真实插拔联动仍待系统确认；当前上联协商 100 Mb/s Full。
 - Docker registry mirror 可配置，公共镜像的可用性不作保证。
