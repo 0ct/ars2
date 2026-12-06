@@ -13,6 +13,8 @@ class ARS2I2CCandidateTest(unittest.TestCase):
     def test_polling_is_limited_to_ars2_compatible(self):
         text = PATCH.read_text()
         self.assertIn('of_device_is_compatible(device->of_node, "linkease,ars2-i2c")', text)
+        self.assertIn("irq = platform_get_irq_optional(pdev, 0)", text)
+        self.assertIn("else\n+\t\tirq = platform_get_irq(pdev, 0)", text)
         self.assertIn("if (ars2 && irq == -ENXIO)", text)
         self.assertIn("dev->flags |= ACCESS_POLLING", text)
         self.assertIn("if (ars2) {", text)
@@ -44,6 +46,28 @@ class ARS2I2CCandidateTest(unittest.TestCase):
         self.assertNotIn("CONFIG_I2C_DESIGNWARE_MASTER", config)
         for driver in ("ALTERA", "IMX", "IMX_LPI2C", "RIIC", "SYNQUACER", "THUNDERX"):
             self.assertIn(f"# CONFIG_I2C_{driver} is not set", config)
+    def test_patch_hunk_counts_are_consistent(self):
+        lines = PATCH.read_text().splitlines()
+        checked = 0
+        for index, line in enumerate(lines):
+            match = re.match(r"@@ -(\d+),(\d+) \+(\d+),(\d+) @@", line)
+            if not match:
+                continue
+            declared_old, declared_new = int(match.group(2)), int(match.group(4))
+            actual_old = actual_new = 0
+            for following in lines[index + 1:]:
+                if following.startswith(("@@ ", "--- a/", "diff ")):
+                    break
+                if following.startswith("-"):
+                    actual_old += 1
+                elif following.startswith("+"):
+                    actual_new += 1
+                else:
+                    actual_old += 1
+                    actual_new += 1
+            self.assertEqual((actual_old, actual_new), (declared_old, declared_new))
+            checked += 1
+        self.assertGreater(checked, 0)
 
 
 if __name__ == "__main__":

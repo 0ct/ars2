@@ -5,8 +5,9 @@ ARS2 uses a DesignWare 1.14a I2C controller behind a vendor interrupt
 mux that is not available in mainline. Add an ARS2-specific compatible
 that uses the existing ACCESS_POLLING path and accepts the absence of an
 IRQ. The second register resource describes the pin mux; set only the
-SCL/SDA function fields to the vendor values. Other DesignWare devices
-retain their existing probe behavior.
+SCL/SDA function fields to the vendor values. Use an optional IRQ lookup
+for ARS2 so the expected polling configuration does not log an error.
+Other DesignWare devices retain their existing probe behavior.
 
 --- a/drivers/i2c/busses/i2c-designware-platdrv.c
 +++ b/drivers/i2c/busses/i2c-designware-platdrv.c
@@ -28,7 +29,7 @@ retain their existing probe behavior.
  static u32 i2c_dw_get_clk_rate_khz(struct dw_i2c_dev *dev)
  {
  	return clk_get_rate(dev->clk) / KILO;
-@@ -211,17 +215,27 @@
+@@ -211,17 +215,30 @@
  	struct device *device = &pdev->dev;
  	struct i2c_adapter *adap;
  	struct dw_i2c_dev *dev;
@@ -38,7 +39,11 @@ retain their existing probe behavior.
  	int irq, ret;
  
 +	ars2 = of_device_is_compatible(device->of_node, "linkease,ars2-i2c");
- 	irq = platform_get_irq(pdev, 0);
+-	irq = platform_get_irq(pdev, 0);
++	if (ars2)
++		irq = platform_get_irq_optional(pdev, 0);
++	else
++		irq = platform_get_irq(pdev, 0);
 -	if (irq < 0)
 -		return irq;
 +	if (irq < 0) {
