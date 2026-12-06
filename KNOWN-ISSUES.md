@@ -41,6 +41,7 @@ USB VBUS 映射沿用当前可用的 rescue 配置，与官方主系统描述不
 - 只读 SCPU 基线的空闲采样发现 eth0 `rx_dropped` 随上游二层背景流量周期性增加；一对照窗口中组播增加 49、dropped 增加 41，而 softnet drop、rx_errors、rx_missed_errors 均为 0。tcpdump 报告 0 kernel dropped，抓到上联 ARP 扫描突发、IEEE1905.1、SSDP 和未知 Ethertype 0xfffa，网关 8/8 ping 成功且平均 0.568 ms；随后单独抓取 60 个 ARP 时 dropped 增量为 0，排除了 ARP 批次直接导致计数增长。当前只能归类为 HWNAT 驱动的二层过滤/计数语义待确认，不能据此认定数据面故障，也不能用增大 backlog 掩盖；24 小时采样继续记录其增量。
 - I2C/G2227 已验收版本在电脑离线前后保持同一 boot ID，设备未重启。恢复直连后发现 eth1 累计 rx_errors=1612、rx_crc_errors=806；日志包含 eth1 link down/up，链路恢复为 1000 Mb/s Full，恢复后 60 秒两项增量均为 0。该现象暂按拔插或物理接触事件记录，不归因于本次固件；后续采样若再次增长才展开驱动调查。
 - 软件 NAT 四流历史结果约 778 Mbit/s，低于 LAN 约 941 Mbit/s。没有官方同环境数据，不能据此声称官方 NAT 更快。
+- PPPoE 当前标记为 **WIP**：需要真实宽带账号，近期无法测试；这不是已确认故障，也不据此阻塞其他网络验收。
 - flowtable 在隔离环境有收益，但真实 WAN 兼容性和长期稳定性未证明，因此未默认启用。
 
 ## 升级与恢复边界
