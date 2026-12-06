@@ -75,15 +75,15 @@
 
 **依赖顺序**：
 
-1. 采集当前基线：已实测 CPU 为 **800 MHz**（PLL 1.6 GHz、二分频），空闲和负载下相同；实际电压和功耗仍未知，不能用 BogoMIPS 或频率反推电压；
+1. 采集当前基线：已实测 CPU 为 **800 MHz**（PLL 1.6 GHz、二分频），空闲和负载下相同；G2227 DC2 实测为 **1000 mV**（selector 16），实际功耗仍未知，不能用 BogoMIPS 或频率反推电压；
 2. 已完成独立只读 `clk-ars2-scpu.c` 及真机验收：启动注册 800000000 Hz，`clk_summary` 和标准 `clk_rate` 均读回 800 MHz，负载下相同，enable/prepare count 为 0；驱动没有 set_rate、enable/disable、PM 或寄存器写路径；
-3. 复用主线 DesignWare I2C master，而非移植完整厂商状态机；已实测 comp_type=0x44570140、版本 1.14a，clock/reset 已就绪。为 ARS2 compatible 增加无 IRQ 轮询入口，并以第二段 DT 资源描述 mux 寄存器，只在该 compatible 下把 SCL/SDA mux 从 0 设为官方值 1；不伪造 GIC 中断、不改 PFUNC、不写 reset/clock gate。本地候选已完成完整构建、15 项测试和 sysupgrade/恢复包 payload 校验；尚未刷机，不能据此宣称 I2C 总线已工作。6.12 源码审计确认 `ACCESS_POLLING` 会跳过 `devm_request_irq`，轮询原始中断状态并处理同一传输状态机，超时路径为 `-ETIMEDOUT`，不存在无 IRQ 时等待 completion 的路径；
-4. 实现无 regcache、无 MFD 子设备、无 poweroff、无 set_voltage 的 G2227 只读客户端，先读 VERSION，再读 DC2_NRMVOLT(0x10) 并核对 32 档电压表；候选已按此边界实现，通过 19 项静态测试、补丁应用、Checkpatch、完整本地构建和 sysupgrade/恢复包 payload 校验。编译对象的 PMIC 接口只有 `i2c_smbus_read_byte_data`；DT 只声明地址 0x12 的客户端，不挂 cpu-supply、不写 regulator 约束。尚未刷机读回实际电压，确认前不进行任何电压写入；
+3. 复用主线 DesignWare I2C master，而非移植完整厂商状态机；已实测 comp_type=0x44570140、版本 1.14a，clock/reset 已就绪。为 ARS2 compatible 增加无 IRQ 轮询入口，并以第二段 DT 资源描述 mux 寄存器，只在该 compatible 下把 SCL/SDA mux 从 0 设为官方值 1；不伪造 GIC 中断、不改 PFUNC、不写 reset/clock gate。本地候选已完成完整构建和 sysupgrade/恢复包 payload 校验，并已通过保留配置的真机 sysupgrade 和启动验收。6.12 源码审计确认 `ACCESS_POLLING` 会跳过 `devm_request_irq`，轮询原始中断状态并处理同一传输状态机，超时路径为 `-ETIMEDOUT`，不存在无 IRQ 时等待 completion 的路径；
+4. 已实现无 regcache、无 MFD 子设备、无 poweroff、无 set_voltage 的 G2227 只读客户端，先读 VERSION，再读 DC2_NRMVOLT(0x10) 并核对 32 档电压表；编译对象的 PMIC 接口只有 `i2c_smbus_read_byte_data`，DT 不挂 cpu-supply、不写 regulator 约束。真机读回 VERSION=0xdb（rev219）、DC2 selector=16、cpudvs=1000000 µV，100 次连续读取一致，未进行任何电压写入；
 5. 核对 `pll_scpu` 的 lock、分频、旁路和调压时序；同代源码的只读寄存器映射已与 ARS2 实测完全对齐，可实现动态只读 recalc；写路径存在 ready 错误被吞掉、外层忽略错误和可写 debugfs，不能原样移植。SSC ready、分频 glitch workaround 和升降压先后次序必须分别验收；
 6. 接入 cpufreq-dt，逐档验证频率与电压；
 7. 测试空闲/负载功耗、温度、网络吞吐和长时间稳定性。
 
-I2C/G2227 候选的真机验收门槛：启动无总线超时或 panic；`0-0012` 绑定只读驱动；启动日志报告 VERSION 和 DC2 原始读数；`regulator_summary` 的 `cpudvs` 与 32 档表一致；SCPU 仍为 800 MHz，且网络、SATA、Docker 不回归。验收只执行读取，不能用 `i2cset`、regulator 写 sysfs 或 OPP 调频代替证据；失败时回退到只读 SCPU clock 基线。远程只读检查统一使用 `ARS2_SSH_KEY=/path/to/key scripts-mac/verify_i2c_g2227.sh`；该脚本已在未刷候选的基线上确认会以缺少 G2227 设备而 fail closed，候选启动后的通过状态仍待真机验证。
+I2C/G2227 候选的真机验收门槛：启动无总线超时或 panic；`0-0012` 绑定只读驱动；启动日志报告 VERSION 和 DC2 原始读数；`regulator_summary` 的 `cpudvs` 与 32 档表一致；SCPU 仍为 800 MHz，且网络、SATA、Docker 不回归。验收只执行读取，不能用 `i2cset`、regulator 写 sysfs 或 OPP 调频代替证据；失败时回退到只读 SCPU clock 基线。远程只读检查统一使用 `ARS2_SSH_KEY=/path/to/key scripts-mac/verify_i2c_g2227.sh`；脚本会等待 Jellyfin 健康检查最多 120 秒，避免启动暂态误报。该组合候选已完成真机 sysupgrade、完整脚本验收、100 次电压读取和四段 eMMC 哈希回读，证据保存在本地 `backup/i2c-g2227-tested-20261206/`。
 
 **完成标准**：每档频率和电压有读回证据；调频无 panic、数据损坏或网络回归；确实获得可测的功耗或温度收益。缺少时序资料时停止，不猜寄存器。
 

@@ -46,8 +46,15 @@ sata_crc=$(smartctl -a /dev/sda | awk "\$1 == 199 {print \$10}")
 [ "$sata_crc" = 0 ] || fail "unexpected SATA CRC count: $sata_crc"
 echo "sata_crc=$sata_crc"
 
-jellyfin=$(docker inspect -f "{{.State.Health.Status}}" jellyfin)
-[ "$jellyfin" = healthy ] || fail "Jellyfin health: $jellyfin"
+jellyfin=starting
+attempt=0
+while [ "$attempt" -lt 24 ]; do
+	jellyfin=$(docker inspect -f "{{.State.Health.Status}}" jellyfin 2>/dev/null || true)
+	[ "$jellyfin" = healthy ] && break
+	sleep 5
+	attempt=$((attempt + 1))
+done
+[ "$jellyfin" = healthy ] || fail "Jellyfin health after 120 seconds: $jellyfin"
 echo "jellyfin_health=$jellyfin"
 
 critical=$(dmesg | grep -ciE "Kernel panic|BUG:|segfault|I/O error|controller timed out" || true)
