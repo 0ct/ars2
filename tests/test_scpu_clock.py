@@ -30,7 +30,7 @@ class ReadOnlySCPUClockTest(unittest.TestCase):
         self.assertNotIn("dev_pm_ops", text)
         self.assertIn("# CONFIG_CLK_ARS2_SCPU_DVFS is not set", CONFIG.read_text())
         dvfs = text.split("#ifdef CONFIG_CLK_ARS2_SCPU_DVFS", 1)[1].split("#endif", 1)[0]
-        self.assertNotIn("scpu->divider", dvfs)
+        self.assertIsNone(re.search(r"writel\([\s\S]*?scpu->divider", dvfs))
 
     def test_dvfs_sequence_has_timeout_and_readback(self):
         text = SOURCE.read_text()
@@ -45,6 +45,10 @@ class ReadOnlySCPUClockTest(unittest.TestCase):
         self.assertIn("return -ETIME", dvfs)
         self.assertIn("clk_hw_get_rate(hw) != rate", dvfs)
         self.assertIn("return -EIO", dvfs)
+        divider_check = dvfs.index("readl(scpu->divider)")
+        self.assertLess(divider_check, dvfs.index("ARS2_SCPU_SSC_UPDATE,"))
+        self.assertIn("return -EOPNOTSUPP", dvfs)
+        self.assertIn("spin_unlock_irqrestore", dvfs)
         self.assertIn("case 800000000", dvfs)
         self.assertIn("case 900000000", dvfs)
         self.assertIn("default:\n\t\treturn -EINVAL", dvfs)
@@ -81,6 +85,17 @@ class ReadOnlySCPUClockTest(unittest.TestCase):
         self.assertIn("case 3:\n\t\treturn rate / 4;", recalc)
         self.assertIn("invalid divider code", recalc)
         self.assertIsNotNone(re.search(r"default:.*return 0;", recalc, re.S))
+
+    def test_recalc_and_set_share_lock(self):
+        text = SOURCE.read_text()
+        recalc = text.split("static unsigned long ars2_scpu_recalc_rate", 1)[1]
+        lock = recalc.index("spin_lock_irqsave")
+        divider = recalc.index("readl(scpu->divider)")
+        frequency = recalc.index("readl(scpu->pll + ARS2_SCPU_FREQ_OFFSET)")
+        unlock = recalc.index("spin_unlock_irqrestore")
+        self.assertLess(lock, divider)
+        self.assertLess(divider, frequency)
+        self.assertLess(frequency, unlock)
 
     def test_dvfs_symbol_has_kconfig_definition(self):
         patch = CLOCK_PATCH.read_text()

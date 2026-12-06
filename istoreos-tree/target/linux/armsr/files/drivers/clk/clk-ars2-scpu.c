@@ -47,14 +47,17 @@ static unsigned long ars2_scpu_recalc_rate(struct clk_hw *hw,
 {
 	struct ars2_scpu *scpu = container_of(hw, struct ars2_scpu, hw);
 	u32 divider_register, frequency, value, divider_code;
+	unsigned long flags;
 	unsigned long rate = 0;
 	int i;
 
 	if (parent_rate != 27000000)
 		return 0;
 
+	spin_lock_irqsave(&scpu->lock, flags);
 	divider_register = readl(scpu->divider);
 	frequency = readl(scpu->pll + ARS2_SCPU_FREQ_OFFSET);
+	spin_unlock_irqrestore(&scpu->lock, flags);
 	value = frequency & ARS2_SCPU_FREQ_MASK;
 	divider_code = (divider_register >> ARS2_SCPU_DIV_SHIFT) &
 		       ARS2_SCPU_DIV_MASK;
@@ -127,6 +130,11 @@ static int ars2_scpu_set_rate(struct clk_hw *hw, unsigned long rate,
 	}
 
 	spin_lock_irqsave(&scpu->lock, flags);
+	value = readl(scpu->divider);
+	if (((value >> ARS2_SCPU_DIV_SHIFT) & ARS2_SCPU_DIV_MASK) != 2) {
+		spin_unlock_irqrestore(&scpu->lock, flags);
+		return -EOPNOTSUPP;
+	}
 	value = readl(scpu->pll + ARS2_SCPU_SSC_CONTROL_OFFSET);
 	writel((value & ~0x7) | ARS2_SCPU_SSC_UPDATE,
 	       scpu->pll + ARS2_SCPU_SSC_CONTROL_OFFSET);
