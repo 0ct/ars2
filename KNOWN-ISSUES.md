@@ -56,7 +56,7 @@ USB VBUS 映射沿用当前可用的 rescue 配置，与官方主系统描述不
 
 ### KI-15：最新候选仍需 CI 与发布验收
 
-最新本地候选已完成测试签名、真机 sysupgrade、四段回读和自动重启；四核、约 4 GiB、双网口、SATA、Docker/Jellyfin、温控、QuickStart HTTP 和短时 LAN 吞吐均通过。`iso_reset -EBUSY` 已消失，HWNAT 正常初始化。
+最新本地候选已完成测试签名、真机 sysupgrade、四段回读和自动重启；四核、约 4 GiB、双网口、SATA、Docker/Jellyfin、温控、QuickStart HTTP 和三轮四流 LAN 吞吐均通过。I2C 轮询、G2227 读回及受限 800/900 MHz DVFS 已完成真机验收，包括 20 次往返、并发 ping 和内核/存储检查；默认 DTS 和正式 stable 不因此自动获得这些能力。`iso_reset -EBUSY` 已消失，HWNAT 正常初始化。
 
 测试还发现旧 overlay 会遮挡 QuickStart 新 ROM；活动文件已与 ROM 同步，四个代码文件已加入升级受管清单。该修复仍需由后续正式 CI 镜像验证。
 
