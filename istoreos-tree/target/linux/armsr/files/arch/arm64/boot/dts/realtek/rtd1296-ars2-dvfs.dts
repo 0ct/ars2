@@ -1,0 +1,54 @@
+#include "rtd1296-ars2.dts"
+
+/ {
+	ars2_opp_table: opp-table {
+		compatible = "operating-points-v2";
+		opp-shared;
+
+		opp-800mhz {
+			opp-hz = <0 800000000>;
+			opp-microvolt = <875000>;
+			clock-latency-ns = <150000>;
+		};
+
+		opp-900mhz {
+			opp-hz = <0 900000000>;
+			opp-microvolt = <900000>;
+			clock-latency-ns = <150000>;
+		};
+	};
+};
+
+&cpu0 {
+	clocks = <&scpu_clock>;
+	cpu-supply = <&cpudvs>;
+	operating-points-v2 = <&ars2_opp_table>;
+};
+
+&cpu1 {
+	clocks = <&scpu_clock>;
+	cpu-supply = <&cpudvs>;
+	operating-points-v2 = <&ars2_opp_table>;
+};
+
+&cpu2 {
+	clocks = <&scpu_clock>;
+	cpu-supply = <&cpudvs>;
+	operating-points-v2 = <&ars2_opp_table>;
+};
+
+&cpu3 {
+	clocks = <&scpu_clock>;
+	cpu-supply = <&cpudvs>;
+	operating-points-v2 = <&ars2_opp_table>;
+};
+
+&g2227 {
+	cpudvs: dc2 {
+		regulator-name = "cpudvs";
+		regulator-min-microvolt = <800000>;
+		regulator-max-microvolt = <1187500>;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+};

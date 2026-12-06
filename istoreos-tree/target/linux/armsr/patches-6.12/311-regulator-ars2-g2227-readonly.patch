@@ -51,7 +51,7 @@ Signed-off-by: Kimi <kimi@local>
  obj-$(CONFIG_REGULATOR_ARM_SCMI) += scmi-regulator.o
 --- /dev/null
 +++ b/drivers/regulator/ars2-g2227-readonly.c
-@@ -0,0 +1,151 @@
+@@ -0,0 +1,153 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +#include <linux/i2c.h>
 +#include <linux/module.h>
@@ -136,6 +136,7 @@ Signed-off-by: Kimi <kimi@local>
 +
 +static const struct regulator_desc ars2_g2227_desc = {
 +	.name = "cpudvs",
++	.of_match = "dc2",
 +	.ops = &ars2_g2227_ops,
 +	.type = REGULATOR_VOLTAGE,
 +	.n_voltages = ARRAY_SIZE(ars2_g2227_dc2_voltages),
@@ -160,6 +161,7 @@ Signed-off-by: Kimi <kimi@local>
 +	g2227->client = client;
 +	mutex_init(&g2227->lock);
 +	config.driver_data = g2227;
++	config.of_node = client->dev.of_node;
 +
 +	version = i2c_smbus_read_byte_data(client, G2227_REG_VERSION);
 +	if (version < 0)

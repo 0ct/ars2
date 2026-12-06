@@ -46,8 +46,8 @@ class ARS2G2227ReadOnlyTest(unittest.TestCase):
             "sys_off", ".shutdown", ".suspend", ".resume", "mfd",
         ):
             self.assertNotIn(forbidden, source)
-        self.assertNotIn("config.of_node", source)
-        self.assertNotIn(".of_match =", source)
+        self.assertIn("config.of_node = client->dev.of_node", source)
+        self.assertIn(".of_match = \"dc2\"", source)
         self.assertIn("# CONFIG_REGULATOR_ARS2_G2227_DVFS is not set", CONFIG.read_text())
         operations = re.search(r"ars2_g2227_ops = \{(.*?)\};", source, re.S).group(1)
         self.assertIn("#ifdef CONFIG_REGULATOR_ARS2_G2227_DVFS", operations)

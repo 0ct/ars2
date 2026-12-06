@@ -131,7 +131,11 @@ endef
 
 define Device/ars2
   DEVICE_TITLE := LinkEase EasePi ARS2
-  DEVICE_DTS := realtek/rtd1296-ars2
+  ifeq ($(CONFIG_CLK_ARS2_SCPU_DVFS)-$(CONFIG_REGULATOR_ARS2_G2227_DVFS),y-y)
+    DEVICE_DTS := realtek/rtd1296-ars2-dvfs
+  else
+    DEVICE_DTS := realtek/rtd1296-ars2
+  endif
   FILESYSTEMS := squashfs
   SUPPORTED_DEVICES := linkease,ars2
   IMAGE_METADATA := "ars2_layout":1
