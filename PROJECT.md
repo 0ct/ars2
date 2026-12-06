@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | SMP | 私有 `rtk-spin-table` | `possible/present/online=0-3`，重启后保持四核 |
 | 内存 | 两段 RAM，排除 32 MiB MMIO 窗口 | 约 4 GiB 可用；3 GiB 逐页读写通过 |
-| WAN | 板载 `eth0`，DHCP | 公网 IPv4/IPv6、默认路由和 DNS 正常；原记录为 100 Mb/s Full，2026-12-06 Windows 只读复检为 1000 Mb/s Full，仍需 WAN 侧真实吞吐和误码验收 |
+| WAN | 板载 `eth0`，DHCP | 公网 IPv4/IPv6、默认路由和 DNS 正常；当前 1000 Mb/s Full。真实 ARS2→Windows Wi-Fi 路径单/四流中位数为 701.117/828.984 Mbit/s 上传、673.617/767.474 Mbit/s 下载，接口 error 增量为 0；旧百兆外部因素排查已关闭，NAT/PPPoE 等矩阵仍独立验收 |
 | LAN | 板载 `eth1` 加入 `br-lan` | 千兆全双工，客户端 DHCP、TCP、HTTP 正常 |
 | NAT | 软件 NAT + RPS | Mac 有线客户端经 ARS2 的真实 GitHub IPv4、百度 IPv6 HTTPS 均为 HTTP 200 |
 | LuCI | 完整 LuCI、iStore、QuickStart、ttyd | 首页请求、链路显示、CPU 温度和页面升级校验通过 |
@@ -102,6 +102,8 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 | 800/900 MHz LAN 四流（上传 / 下载，三轮中位数） | 941.156/941.277 与 941.201/941.254 Mbit/s，均达千兆上限 |
 | Windows↔ARS2 LAN 四流（800 MHz/1000 mV，上传 / 下载，三轮中位数） | 947.951/948.259 Mbit/s；接口 error 增量为 0 |
 | 最终 CI 候选 LAN 四流（只读 800 MHz，上传 / 下载，三轮中位数） | 923.613/946.051 Mbit/s；相对上行基线回退 2.567%/0.233%，接口 error 增量为 0 |
+| 最终 CI 候选真实 WAN→Windows Wi-Fi（单流上传 / 下载，三轮中位数） | 701.117/673.617 Mbit/s |
+| 最终 CI 候选真实 WAN→Windows Wi-Fi（四流上传 / 下载，三轮中位数） | 828.984/767.474 Mbit/s；接口 error 增量为 0 |
 | LAN 双向 8 秒 5 轮（RPS 流哈希） | 高速轮约 874–937 Mbit/s/方向且无 drop；碰撞轮约 367–422，伴随单核约 98% 和 softnet drop |
 | LAN→WAN NAT 单流 / 四流（历史基线） | 约 688 / 778 Mbit/s |
 | 真实物理 NAT TCP 单流 / 四流（100 Mb/s 上联 + Mac 无线 WAN 侧） | 发送约 96.9 / 97.1，接收约 93.8 / 93.7 Mbit/s |
@@ -113,6 +115,8 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 Windows LAN 对照使用 Windows iperf3 3.22.1 与设备 iperf3 3.22，每轮 8 秒、四流、双向各三轮；原始 JSON 和前后计数保存在本地 `backup/lan-windows-20261206/`。上传三轮为 947.951、948.726、927.180 Mbit/s，下载为 940.598、948.259、948.386 Mbit/s；该结果只证明 Windows↔LAN 路径，不替代 WAN 侧吞吐验收。
 
 最终 CI 候选升级后使用相同方法复测，上传三轮为 919.103、923.613、929.527 Mbit/s，下载为 942.743、946.051、948.658 Mbit/s；原始证据位于 `backup/ci-47636718874/lan/`。测试期间接口 error 和 SATA CRC 增量为 0，Jellyfin healthy，风扇在高温负载下正常启用。
+
+真实 WAN 测试拓扑为 ARS2 `eth0` 经上联到 Windows Wi-Fi 端点，私网地址仅保留在本地证据；Windows 报告无线链路 1.2 Gbps。单流和四流双向各三轮、每轮 10 秒，原始 JSON、CPU、retransmits、前后计数和风扇证据位于 `backup/ci-47636718874/wan/`。该结果只关闭旧百兆外部因素，不替代 NAT/PPPoE 等矩阵。
 
 这些是短时测试，不构成长期稳定性承诺。四核和 RPS 不代表硬件 NAT；flowtable 的真实 WAN 兼容性和长期稳定性仍需验证。物理 NAT TCP 路径受 100 Mb/s 上联限制，不代表设备最高 NAT 吞吐；64 B UDP 同时包含 ARS2 上的客户端发包开销，是纯转发能力的保守下限，不能据此断言小包上限。双向低速轮已定位到两个 TCP 流的 RPS 哈希碰撞：高速轮多核共同工作，低速轮一个 RPS 核约 98% 并产生 softnet drop。默认不通过增大 backlog 或包级轮询掩盖问题，以免增加延迟或 TCP 乱序。
 
