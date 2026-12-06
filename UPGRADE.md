@@ -42,6 +42,8 @@ sysupgrade-ars2/
 
 32 MiB kernel 和 16 KiB DTB 是软件保守上限，不代表已测得硬件分区容量。打包器另要求 kernel 不越过 `0x6000000`，且 DTB 与 kernel 不重叠。
 
+ARS2 kernel 和 p1 rootfs 均先执行 `check-size`，再执行 `pad-to`。超限时守卫删除输入，后续 `dd` 立即失败，不再把超限文件膨胀成双倍尺寸后才由后续 `cp` 报错。两条路径均已通过临时降低上限的故障注入验证；恢复正常规则后，候选 sysupgrade 和 kernel 的 SHA-256 与修改前完全一致。
+
 fw table 校验和是 `bytes[12:496]` 的逐字节累加和，存放于 offset 8 的 little-endian u32。表结构变化时必须同步校验逻辑；当前守卫遇到未知结构会失败。
 
 ## 校验内容

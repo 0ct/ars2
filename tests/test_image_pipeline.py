@@ -1,0 +1,29 @@
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+IMAGE_MAKEFILE = ROOT / "istoreos-tree/target/linux/armsr/image/Makefile"
+
+
+class ARS2ImagePipelineTest(unittest.TestCase):
+    def test_size_guards_run_before_padding(self):
+        lines = IMAGE_MAKEFILE.read_text().splitlines()
+        for variable, limit in (
+            ("KERNEL :=", "21672448"),
+            ("IMAGE/sysupgrade.img/squashfs :=", "134209536"),
+        ):
+            matches = [
+                line for line in lines
+                if line.strip().startswith(variable) and f"pad-to {limit}" in line
+            ]
+            self.assertEqual(len(matches), 1)
+            pipeline = matches[0]
+            self.assertLess(
+                pipeline.index(f"check-size {limit}"),
+                pipeline.index(f"pad-to {limit}"),
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
