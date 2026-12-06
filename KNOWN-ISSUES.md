@@ -54,13 +54,13 @@ USB VBUS 映射沿用当前可用的 rescue 配置，与官方主系统描述不
 - 恢复守卫只接受绑定基线和已知失效表；未知主表会拒绝写入。跨版本、跨布局和长期恢复材料兼容性需单独验证。
 - 离线设备时间早于证书 `validfrom` 时，验签会正确失败。应先同步时间，禁止使用 `sysupgrade -F` 绕过。
 
-### KI-15：最新候选仍需 CI 与发布验收
+### KI-15：最新 CI 候选仍需长期稳定性与恢复验收
 
-最新本地候选已完成测试签名、真机 sysupgrade、四段回读和自动重启；四核、约 4 GiB、双网口、SATA、Docker/Jellyfin、温控、QuickStart HTTP 和三轮四流 LAN 吞吐均通过。I2C 轮询、G2227 读回及受限 800/900 MHz DVFS 已完成真机验收，包括 20 次往返、并发 ping 和内核/存储检查；默认 DTS 和正式 stable 不因此自动获得这些能力。`iso_reset -EBUSY` 已消失，HWNAT 正常初始化。
+最终 CI run `47636718874` 已成功，候选提交为 `9830eace667999a73da5f9e55385fc6cf54a6430`，镜像 SHA-256 为 `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe`。真机 `sysupgrade -T`、保留配置升级、自动重启和四段精确回读已通过；四核、约 4 GiB、双网口、SATA、USB、Docker/Jellyfin、温控和 QuickStart 静态资源正常，LAN 性能回退小于 5%。该 CI 镜像不包含 DVFS。
 
-测试还发现旧 overlay 会遮挡 QuickStart 新 ROM；活动文件已与 ROM 同步，四个代码文件已加入升级受管清单。该修复仍需由后续正式 CI 镜像验证。
+旧 DVFS 候选的 I2C/G2227 和 800/900 MHz 调频调压已验收，保留为独立回退基线；正式 stable 不因此获得这些能力。QuickStart 新 ROM 受管文件同步已进入当前 CI 候选，启动后静态资源请求正常。
 
-USB 主机和 xHCI 初始化正常，但不同外设、双口和 RTL8153B 的完整回归仍属于 KI-10。最新 main 仍需完成正式 CI artifact 的真机验收后才能晋升 stable。看门狗重启路径保留必要诊断输出。
+当前候选的最终 24 小时采样、对应 rescue 实写和 WAN 侧吞吐仍未完成，不能晋升 stable。USB 外设覆盖仍属于 KI-10。
 
 ## 运维与安全边界
 

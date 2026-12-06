@@ -57,9 +57,9 @@ QuickStart 首页“固件更新”指向 `/admin/system/flash`。WAN zone 管�
 
 ### 当前真机验收候选
 
-本地签名候选 `bdce2580f7e4a3c018caec5d2deaf75ef3ef65891b08c23573565d25fd2329e3` 已完成真机 sysupgrade、四段 eMMC 回读和启动验收。它包含 I2C 轮询、G2227 电压读回和受限 800/900 MHz userspace DVFS；真实 900 MHz/900 mV、800 MHz/875 mV、20 次往返和并发 ping 均通过。
+当前设备运行 CI run `47636718874`、提交 `9830eace667999a73da5f9e55385fc6cf54a6430` 的候选，镜像 SHA-256 为 `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe`，kernel vermagic 为 `dd16a69e9d597ac1fce7aef6d6274046`。它不包含 DVFS，已完成正式 CI、签名/payload 校验、真机 `sysupgrade -T`、一次保留配置 sysupgrade 和自动重启，以及 kernel、22 扇区 DTB、p1、fw table 四段精确回读。四核、内存、网络、管理页面、SATA、USB、Docker/Jellyfin、温控和 LAN 性能回归通过；最终 24 小时采样与对应 rescue 实写仍未完成。
 
-该候选尚未经过最新正式 CI，也不是 stable。`main` 中两个 DVFS 开关默认关闭，是否纳入下一版正式发布由 `ROADMAP.md` 的发布门槛决定。
+旧本地候选 `bdce2580f7e4a3c018caec5d2deaf75ef3ef65891b08c23573565d25fd2329e3` 保留为独立 DVFS 回退基线，支持 I2C 轮询、G2227 读回和 800/900 MHz userspace DVFS；其真实调频调压、20 次往返和并发 ping 已验收，但不属于当前 CI 镜像。
 
 ### 历史回滚基线
 
@@ -101,6 +101,7 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 | LAN 单流 / 四流（纯 RPS，三轮中位数） | 约 940.0 / 941.1 Mbit/s |
 | 800/900 MHz LAN 四流（上传 / 下载，三轮中位数） | 941.156/941.277 与 941.201/941.254 Mbit/s，均达千兆上限 |
 | Windows↔ARS2 LAN 四流（800 MHz/1000 mV，上传 / 下载，三轮中位数） | 947.951/948.259 Mbit/s；接口 error 增量为 0 |
+| 最终 CI 候选 LAN 四流（只读 800 MHz，上传 / 下载，三轮中位数） | 923.613/946.051 Mbit/s；相对上行基线回退 2.567%/0.233%，接口 error 增量为 0 |
 | LAN 双向 8 秒 5 轮（RPS 流哈希） | 高速轮约 874–937 Mbit/s/方向且无 drop；碰撞轮约 367–422，伴随单核约 98% 和 softnet drop |
 | LAN→WAN NAT 单流 / 四流（历史基线） | 约 688 / 778 Mbit/s |
 | 真实物理 NAT TCP 单流 / 四流（100 Mb/s 上联 + Mac 无线 WAN 侧） | 发送约 96.9 / 97.1，接收约 93.8 / 93.7 Mbit/s |
@@ -110,6 +111,8 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 | 隔离 netns flowtable 单流 | 约 5.48 → 6.73 Gbps，未默认启用 |
 
 Windows LAN 对照使用 Windows iperf3 3.22.1 与设备 iperf3 3.22，每轮 8 秒、四流、双向各三轮；原始 JSON 和前后计数保存在本地 `backup/lan-windows-20261206/`。上传三轮为 947.951、948.726、927.180 Mbit/s，下载为 940.598、948.259、948.386 Mbit/s；该结果只证明 Windows↔LAN 路径，不替代 WAN 侧吞吐验收。
+
+最终 CI 候选升级后使用相同方法复测，上传三轮为 919.103、923.613、929.527 Mbit/s，下载为 942.743、946.051、948.658 Mbit/s；原始证据位于 `backup/ci-47636718874/lan/`。测试期间接口 error 和 SATA CRC 增量为 0，Jellyfin healthy，风扇在高温负载下正常启用。
 
 这些是短时测试，不构成长期稳定性承诺。四核和 RPS 不代表硬件 NAT；flowtable 的真实 WAN 兼容性和长期稳定性仍需验证。物理 NAT TCP 路径受 100 Mb/s 上联限制，不代表设备最高 NAT 吞吐；64 B UDP 同时包含 ARS2 上的客户端发包开销，是纯转发能力的保守下限，不能据此断言小包上限。双向低速轮已定位到两个 TCP 流的 RPS 哈希碰撞：高速轮多核共同工作，低速轮一个 RPS 核约 98% 并产生 softnet drop。默认不通过增大 backlog 或包级轮询掩盖问题，以免增加延迟或 TCP 乱序。
 
