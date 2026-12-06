@@ -1,16 +1,17 @@
 From: Kimi <kimi@local>
-Subject: [PATCH] regulator: add read-only ARS2 G2227 DC2 monitor
+Subject: [PATCH] regulator: add ARS2 G2227 DC2 monitor
 
 Expose the bootcode-selected G2227 DC2 voltage through the standard
 regulator read interface. Probe reads VERSION before DC2_NRMVOLT. The
-client has no regmap cache, MFD children, power-off handler or voltage
-write operation, and ARS2 does not attach it to cpu-supply.
+client has no regmap cache, MFD children or power-off handler, and ARS2
+does not attach it to cpu-supply. DC2 writes are behind a separate DVFS
+option which remains disabled by default.
 
 Signed-off-by: Kimi <kimi@local>
 ---
 --- a/drivers/regulator/Kconfig
 +++ b/drivers/regulator/Kconfig
-@@ -31,6 +31,16 @@ config REGULATOR_DEBUG
+@@ -31,6 +31,27 @@ config REGULATOR_DEBUG
  	help
  	  Say yes here to enable debugging support.
  
@@ -19,8 +20,19 @@ Signed-off-by: Kimi <kimi@local>
 +	depends on I2C
 +	help
 +	  Read the G2227 revision and DC2 normal-voltage selector on the
-+	  LinkEase EasePi ARS2. This driver deliberately provides no operation
-+	  that changes regulator state or voltage.
++	  LinkEase EasePi ARS2. Voltage writes require the separate DVFS
++	  option and are disabled by default.
++
++	  If unsure, say no.
++
++config REGULATOR_ARS2_G2227_DVFS
++	bool "Enable ARS2 G2227 DC2 voltage writes"
++	depends on REGULATOR_ARS2_G2227
++	help
++	  Enable validated read-modify-write and readback operations for DC2.
++	  This must only be used with the official CPU supply constraints and
++	  a verified cpufreq sequence. The default read-only mode is enough
++	  for voltage monitoring.
 +
 +	  If unsure, say no.
 +
@@ -39,16 +51,22 @@ Signed-off-by: Kimi <kimi@local>
  obj-$(CONFIG_REGULATOR_ARM_SCMI) += scmi-regulator.o
 --- /dev/null
 +++ b/drivers/regulator/ars2-g2227-readonly.c
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,151 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +#include <linux/i2c.h>
 +#include <linux/module.h>
++#include <linux/mutex.h>
 +#include <linux/of.h>
 +#include <linux/regulator/driver.h>
 +
 +#define G2227_REG_DC2_NRMVOLT	0x10
 +#define G2227_REG_VERSION	0x20
 +#define G2227_DC2_NRMVOLT_MASK	0x1f
++
++struct ars2_g2227 {
++	struct i2c_client *client;
++	struct mutex lock;
++};
 +
 +static const unsigned int ars2_g2227_dc2_voltages[] = {
 +	800000, 812500, 825000, 837500, 850000, 862500, 875000, 887500,
@@ -60,19 +78,60 @@ Signed-off-by: Kimi <kimi@local>
 +
 +static int ars2_g2227_get_voltage_sel(struct regulator_dev *rdev)
 +{
-+	struct i2c_client *client = rdev_get_drvdata(rdev);
++	struct ars2_g2227 *g2227 = rdev_get_drvdata(rdev);
 +	int value;
 +
-+	value = i2c_smbus_read_byte_data(client, G2227_REG_DC2_NRMVOLT);
++	mutex_lock(&g2227->lock);
++	value = i2c_smbus_read_byte_data(g2227->client, G2227_REG_DC2_NRMVOLT);
++	mutex_unlock(&g2227->lock);
 +	if (value < 0)
 +		return value;
 +
 +	return value & G2227_DC2_NRMVOLT_MASK;
 +}
 +
++#ifdef CONFIG_REGULATOR_ARS2_G2227_DVFS
++static int ars2_g2227_set_voltage_sel(struct regulator_dev *rdev,
++				      unsigned int selector)
++{
++	struct ars2_g2227 *g2227 = rdev_get_drvdata(rdev);
++	int ret;
++	int value;
++
++	if (selector >= ARRAY_SIZE(ars2_g2227_dc2_voltages))
++		return -EINVAL;
++
++	mutex_lock(&g2227->lock);
++	value = i2c_smbus_read_byte_data(g2227->client, G2227_REG_DC2_NRMVOLT);
++	if (value < 0) {
++		ret = value;
++		goto unlock;
++	}
++
++	value = (value & ~G2227_DC2_NRMVOLT_MASK) | selector;
++	ret = i2c_smbus_write_byte_data(g2227->client, G2227_REG_DC2_NRMVOLT,
++					value);
++	if (ret)
++		goto unlock;
++
++	value = i2c_smbus_read_byte_data(g2227->client, G2227_REG_DC2_NRMVOLT);
++	if (value < 0)
++		ret = value;
++	else if ((value & G2227_DC2_NRMVOLT_MASK) != selector)
++		ret = -EIO;
++
++unlock:
++	mutex_unlock(&g2227->lock);
++	return ret;
++}
++#endif
++
 +static const struct regulator_ops ars2_g2227_ops = {
 +	.list_voltage = regulator_list_voltage_table,
 +	.get_voltage_sel = ars2_g2227_get_voltage_sel,
++#ifdef CONFIG_REGULATOR_ARS2_G2227_DVFS
++	.set_voltage_sel = ars2_g2227_set_voltage_sel,
++#endif
 +};
 +
 +static const struct regulator_desc ars2_g2227_desc = {
@@ -88,11 +147,19 @@ Signed-off-by: Kimi <kimi@local>
 +{
 +	struct regulator_config config = {
 +		.dev = &client->dev,
-+		.driver_data = client,
 +	};
++	struct ars2_g2227 *g2227;
 +	struct regulator_dev *rdev;
 +	int selector;
 +	int version;
++
++	g2227 = devm_kzalloc(&client->dev, sizeof(*g2227), GFP_KERNEL);
++	if (!g2227)
++		return -ENOMEM;
++
++	g2227->client = client;
++	mutex_init(&g2227->lock);
++	config.driver_data = g2227;
 +
 +	version = i2c_smbus_read_byte_data(client, G2227_REG_VERSION);
 +	if (version < 0)

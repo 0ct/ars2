@@ -39,16 +39,34 @@ class ARS2G2227ReadOnlyTest(unittest.TestCase):
         self.assertLess(version, dc2)
         self.assertLess(dc2, register)
 
-    def test_no_pmic_write_or_power_management_path(self):
+    def test_default_driver_has_no_power_management_or_unconditional_write(self):
         source = driver_source()
         for forbidden in (
-            "i2c_smbus_write", "regmap", "set_voltage", "set_voltage_sel",
-            ".enable", ".disable", "poweroff", "pm_power_off", "sys_off",
-            ".shutdown", ".suspend", ".resume", "mfd",
+            "regmap", ".enable", ".disable", "poweroff", "pm_power_off",
+            "sys_off", ".shutdown", ".suspend", ".resume", "mfd",
         ):
             self.assertNotIn(forbidden, source)
         self.assertNotIn("config.of_node", source)
         self.assertNotIn(".of_match =", source)
+        self.assertIn("# CONFIG_REGULATOR_ARS2_G2227_DVFS is not set", CONFIG.read_text())
+        operations = re.search(r"ars2_g2227_ops = \{(.*?)\};", source, re.S).group(1)
+        self.assertIn("#ifdef CONFIG_REGULATOR_ARS2_G2227_DVFS", operations)
+        self.assertIn(".set_voltage_sel = ars2_g2227_set_voltage_sel", operations)
+
+    def test_dvfs_write_validates_preserves_and_verifies_selector(self):
+        source = driver_source()
+        block = source.split("#ifdef CONFIG_REGULATOR_ARS2_G2227_DVFS", 1)[1].split("#endif", 1)[0]
+        self.assertIn("if (selector >= ARRAY_SIZE(ars2_g2227_dc2_voltages))", block)
+        self.assertIn("mutex_lock(&g2227->lock)", block)
+        self.assertIn("mutex_unlock(&g2227->lock)", block)
+        self.assertIn("(value & ~G2227_DC2_NRMVOLT_MASK) | selector", block)
+        self.assertIn("!= selector", block)
+        self.assertIn("ret = -EIO", block)
+        reads = [match.start() for match in re.finditer("i2c_smbus_read_byte_data", block)]
+        write = block.index("i2c_smbus_write_byte_data")
+        self.assertEqual(len(reads), 2)
+        self.assertLess(reads[0], write)
+        self.assertLess(write, reads[1])
 
     def test_device_tree_does_not_attach_cpu_supply(self):
         match = re.search(r"pmic@12\s*\{(.*?)\};", DTS.read_text(), re.S)
