@@ -184,6 +184,8 @@ L3/L4 offload 除 ASIC 表函数外，还需要协议栈在 conntrack 建立与�
 - `pll_scpu` 的 ARS2 官方编程序列仍未确认。BPI 同代 CCF 已提供 SSC、ready 轮询、分频和 workaround 参考，但其 lock、分频与旁路切换以及与调压的先后顺序仍需对照 ARS2 证据审计，不能把同代代码当作官方实现。
 - 当前 6.12 已通过一次性只读模块取得 bootcode 留下的实际频率：`0x98000504=0x0001c213`，对应 PLL 1600 MHz；`0x98000030` 的 `SCPU_FREQ_SEL=2`，对应二分频，因此 CPU 为 **800 MHz**。空闲和约 936 Mbit/s 吞吐负载下读数相同。探针只执行 `ioremap/readl/iounmap`，已卸载并从设备删除；没有写寄存器。
 - 当前 6.12 已通过 G2227 只读客户端实测 `cpudvs=1000000 µV`（VERSION=0xdb、DC2 selector=16，100 次读取一致）；这只是当前 bootcode 配置下的读数，不能反推其他频率的电压，也未进行任何调压写入。
+- 6.12 `cpufreq-dt` 通过 `dev_pm_opp_set_rate()` 进入 OPP 核心：[上游 `_set_opp()`](https://github.com/torvalds/linux/blob/v6.12/drivers/opp/core.c) 在升频时先调压再 `clk_set_rate()`，降频时先改时钟再降压。调压失败不会改频；升压后改频失败会保留较高电压，降频后降压失败会保留较低频率，单路 CPU supply 的失败组合因此仍偏安全，但驱动必须真实返回错误，不能沿用厂商 SCPU 的吞错行为。
+- 官方 DC2 节点明确带 `regulator-boot-on`、`regulator-always-on`，范围 800000–1187500 µV，且没有 `regulator-ramp-delay`；不能从 gpudvs 的 ramp-delay 推断 cpudvs。当前 bootcode 的 800 MHz/1000 mV 高于官方 800 MHz/875000 µV OPP，说明存在潜在功耗优化空间，但也要求第一次测试限定在已确认的官方档位并逐次读回，不能直接写 0x10 尝试降压。
 - 官方运行时的 governor 与频率分布：sysfs 采集里没有 `scaling_*`、`cpuinfo_*`，所以不知道空闲时是否降频。
 - 官方 ARS2 内核的 ccsc 是否必要。同一样本里 1400 MHz 配 900 mV 的 `ldo3` 没有观察到问题，但只有一次采样，不能据此判定安全。
 - DC2 变压的爬升延迟：官方 DTS 里 `dc2` 没有 `regulator-ramp-delay`（`gpudvs` 有 0x271）。
