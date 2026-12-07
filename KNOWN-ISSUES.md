@@ -37,8 +37,8 @@ USB VBUS 映射沿用当前可用的 rescue 配置，与官方主系统描述不
 ### KI-14：长期稳定性和完整性能矩阵尚未完成
 
 - WAN 旧记录为 100 Mb/s Full；当前为 1000 Mb/s Full，并已通过真实 ARS2 eth0→Windows Wi-Fi 吞吐验收。单流上传/下载中位数 701.117/673.617 Mbit/s，四流为 828.984/767.474 Mbit/s，接口 error 和 SATA CRC 增量为 0，R0.3 的旧百兆外部因素排查已关闭。无线 TCP retransmits 和吞吐波动如实保留，不能据此宣称有线千兆上限或 NAT/PPPoE 矩阵通过。
-- 已有真实 IPv4/IPv6 HTTPS、真实 NAT TCP 和 64 B UDP、短时吞吐和 15 分钟 LAN + SATA + Docker 测试，但 PPPoE、完整双向 TCP/UDP 矩阵、更完整的小包与大量连接矩阵、复杂 VLAN、EEE 和 24 小时运行仍未完成。5 轮双向测试的低速轮已定位到 RPS 流哈希碰撞和对应 softnet drop，不是物理接口 errors。另一次性能测试累计的 eth1 813 个 dropped 与 softnet CPU2 精确对应；随后对 e/f/c 三种 RPS mask 各做一轮四流下载，均约 941 Mbit/s 且 drop 增量全为 0，未复现碰撞，已恢复 e，不据此修改默认配置。
-- 只读 SCPU 基线的空闲采样发现 eth0 `rx_dropped` 随上游二层背景流量周期性增加；一对照窗口中组播增加 49、dropped 增加 41，而 softnet drop、rx_errors、rx_missed_errors 均为 0。tcpdump 报告 0 kernel dropped，抓到上联 ARP 扫描突发、IEEE1905.1、SSDP 和未知 Ethertype 0xfffa，网关 8/8 ping 成功且平均 0.568 ms；随后单独抓取 60 个 ARP 时 dropped 增量为 0，排除了 ARP 批次直接导致计数增长。当前只能归类为 HWNAT 驱动的二层过滤/计数语义待确认，不能据此认定数据面故障，也不能用增大 backlog 掩盖；24 小时采样继续记录其增量。
+- 已有真实 IPv4/IPv6 HTTPS、真实 NAT TCP 和 64 B UDP、短时吞吐、15 分钟 LAN + SATA + Docker 测试，以及最终 CI rescue 后通过的正式 24 小时采样。PPPoE、完整双向 TCP/UDP 矩阵、更完整的小包与大量连接矩阵、复杂 VLAN 和 EEE 仍未完成。5 轮双向测试的低速轮已定位到 RPS 流哈希碰撞和对应 softnet drop，不是物理接口 errors。另一次性能测试累计的 eth1 813 个 dropped 与 softnet CPU2 精确对应；随后对 e/f/c 三种 RPS mask 各做一轮四流下载，均约 941 Mbit/s 且 drop 增量全为 0，未复现碰撞，已恢复 e，不据此修改默认配置。
+- 只读 SCPU 基线的空闲采样发现 eth0 `rx_dropped` 随上游二层背景流量周期性增加；一对照窗口中组播增加 49、dropped 增加 41，而 softnet drop、rx_errors、rx_missed_errors 均为 0。tcpdump 报告 0 kernel dropped，抓到上联 ARP 扫描突发、IEEE1905.1、SSDP 和未知 Ethertype 0xfffa，网关 8/8 ping 成功且平均 0.568 ms；随后单独抓取 60 个 ARP 时 dropped 增量为 0，排除了 ARP 批次直接导致计数增长。当前只能归类为 HWNAT 驱动的二层过滤/计数语义待确认，不能据此认定数据面故障，也不能用增大 backlog 掩盖；最终 CI 的 24 小时采样继续记录该计数，eth0 `rx_dropped` 增加 61041、eth1 增加 91，但对应 rx/tx errors 均为 0，服务、吞吐和 OTA 正常。
 - I2C/G2227 已验收版本在电脑离线前后保持同一 boot ID，设备未重启。恢复直连后发现 eth1 累计 rx_errors=1612、rx_crc_errors=806；日志包含 eth1 link down/up，链路恢复为 1000 Mb/s Full，恢复后 60 秒两项增量均为 0。该现象暂按拔插或物理接触事件记录，不归因于本次固件；后续采样若再次增长才展开驱动调查。
 - 软件 NAT 四流历史结果约 778 Mbit/s，低于 LAN 约 941 Mbit/s。没有官方同环境数据，不能据此声称官方 NAT 更快。最终 CI 的 netns NAT 单流上传/下载为 621.428/476.735 Mbit/s、四流为 770.933/753.157 Mbit/s，包含同 SoC 客户端开销，只作为保守下限。
 - PPPoE 当前标记为 **WIP**：需要真实宽带账号，近期无法测试；这不是已确认故障，也不据此阻塞其他网络验收。
@@ -55,13 +55,13 @@ USB VBUS 映射沿用当前可用的 rescue 配置，与官方主系统描述不
 - 恢复守卫只接受绑定基线和已知失效表；未知主表会拒绝写入。跨版本、跨布局和长期恢复材料兼容性需单独验证。
 - 离线设备时间早于证书 `validfrom` 时，验签会正确失败。应先同步时间，禁止使用 `sysupgrade -F` 绕过。
 
-### KI-15：最新 CI 候选仍需长期稳定性验收
+### KI-15：最新 CI 候选仍需发布验收
 
 最终 CI run `47636718874` 已成功，候选提交为 `9830eace667999a73da5f9e55385fc6cf54a6430`，镜像 SHA-256 为 `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe`。真机 `sysupgrade -T`、保留配置升级、自动重启和四段精确回读已通过；四核、约 4 GiB、双网口、SATA、USB、Docker/Jellyfin、温控和 QuickStart 静态资源正常，LAN 性能回退小于 5%。该 CI 镜像不包含 DVFS。
 
 旧 DVFS 候选的 I2C/G2227 和 800/900 MHz 调频调压已验收，保留为独立回退基线；正式 stable 不因此获得这些能力。QuickStart 新 ROM 受管文件同步已进入当前 CI 候选，启动后静态资源请求正常。
 
-当前候选的对应 rescue 已完成真实错误 payload 写前拒绝、正常 `WRITE_OK`、一次重启和恢复后四段/配置/应用验收；最终 24 小时采样与完整 NAT/PPPoE 等网络矩阵仍未完成，不能晋升 stable。USB 外设覆盖仍属于 KI-10。
+当前候选的对应 rescue 和 rescue 后正式 24 小时采样均已通过；剩余实物 WAN 灯对应和发布决策，候选尚未晋升 stable。完整 NAT/PPPoE 等网络矩阵仍未完成，USB 外设覆盖仍属于 KI-10。
 
 ## 运维与安全边界
 

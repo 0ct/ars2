@@ -15,7 +15,7 @@
 3. 备份当前 fw table、实际长度的 kernel/DTB/p1 和配置后，获得授权再升级。
 4. 回归四核、内存、SSH、LuCI、QuickStart、双网口、SATA、USB、Docker、温度和重启。
 
-**当前进展**：run `47636718874` 的 CI、签名/payload、真机 `sysupgrade -T`、保留配置升级、自动重启、四段回读和启动后功能/性能回归已通过；对应 rescue 也已完成实写、重启和恢复后验收。实物 WAN 灯对应和最终 24 小时仍由后续项目验收，候选尚未晋升 stable。
+**当前进展**：run `47636718874` 的 CI、签名/payload、真机 `sysupgrade -T`、保留配置升级、自动重启、四段回读、启动后功能/性能、对应 rescue 和正式 24 小时采样均已通过；剩余实物 WAN 灯对应和发布决策，候选尚未晋升 stable。
 
 **完成标准**：写入四段回读一致；禁止区域不变；无新增内核异常；实物灯效和原有应用不回归；性能回退不超过 5%。
 
@@ -39,7 +39,7 @@
 
 **下一步**：在真实 LAN→WAN、SATA 和 Docker 负载下运行 24 小时，采样温度、内存、接口错误、SATA SMART/CRC 和服务状态。
 
-**当前进展**：当前 CI 候选已完成实际升级、短期回归和对应 rescue 实写/重启验收；正在 rescue 后的新 boot ID 下进行独立的正式 24 小时采样，不能与任何旧日志拼接。
+**当前进展**：rescue 后的正式采样已通过：288 次、86400 秒、0 次不可达，最大间隔 309.6 秒；boot ID、800 MHz 和 1100000 µV 基线不变，接口 error 和 SATA CRC 增量为 0，Jellyfin healthy，严重内核日志为 0。结束时配置、双千兆、LuCI/QuickStart 和 OTA 正常。原始日志与报告为 `backup/ci-47636718874/ars2-ci-final-24h-20261206.jsonl`、`ci-final-stability-result.json` 和 `final-device-health.txt`。
 
 **完成标准**：无 panic、死锁、持续错误增长或服务退出；结束时配置、网络、存储和 OTA 仍可用。
 
@@ -93,7 +93,7 @@
 4. 已实现无 regcache、无 MFD 子设备、无 poweroff 的 G2227 客户端，先读 VERSION，再读 DC2_NRMVOLT(0x10) 并核对 32 档电压表；默认配置不提供 set_voltage，DT 不挂 cpu-supply、不写 regulator 约束。只读版本已真机读回 VERSION=0xdb（rev219）、DC2 selector=16、cpudvs=1000000 µV，100 次连续读取一致。源码另有默认关闭的 `REGULATOR_ARS2_G2227_DVFS` 开关，提供档位校验、保留高位、I2C 错误传播、互斥和写后读回；在专用 DVFS 镜像中已完成真实 900 MHz/900 mV 和 800 MHz/875 mV 写入验证；
 5. 核对 `pll_scpu` 的 lock、分频、旁路和调压时序；同代源码的只读寄存器映射已与 ARS2 实测完全对齐，动态只读 recalc 已验收。写路径存在 ready 错误被吞掉、外层忽略错误和可写 debugfs，不能原样移植。`CLK_ARS2_SCPU_DVFS` 默认关闭；专用候选只允许 800/900 MHz，保持二分频不变，SSC 按 update→频率→enable→ready 顺序执行，超时返回 `-ETIME`，成功后用 recalc 读回。真实 800→900→800 MHz 切换及 20 次往返均已通过。后续加固候选在写 SSC 前强制确认当前为二分频，否则返回 `-EOPNOTSUPP`，并用同一 spinlock 保护 recalc 的 PLL/分频读回，避免切换中的混合状态；该候选已完成默认完整构建、显式 DVFS 对象编译和默认对象逐字节恢复验证，恢复包已生成，但尚未刷入；跨分频 glitch workaround 和其他档位仍未开放；
 6. 接入 cpufreq-dt，逐档验证频率与电压；6.12 的 `dev_pm_opp_set_rate()` 已保证升频先调压、降频先调频。G2227 只修改 DC2_NRMVOLT 低 5 位、保留高位、传播 I2C 错误并读回 selector；DT 保留官方 800000–1187500 µV 约束和 boot-on/always-on。专用 DTS 只含官方 800/900 MHz、875/900 mV，四核共享 OPP 和 cpudvs；默认 DTS 不变。候选使用 userspace governor，启动保持 800 MHz，只有显式写 scaling_setspeed 才切换。真机已完成 900 MHz/900 mV、800 MHz/875 mV 及 20 次往返；并发网关 ping 25/25、0% 丢包，SATA CRC=0、Jellyfin healthy、无严重内核日志。完整证据在本地 `backup/dvfs-800-900-tested-20261206/`；其他档位仍需逐个验收；
-7. 测试空闲/负载功耗、温度、网络吞吐和长时间稳定性。已完成 800/900 MHz 三轮四流 LAN 对比：上传中位数 941.156/941.201 Mbit/s，下载 941.277/941.254 Mbit/s，均达到千兆上限，900 MHz 没有吞吐收益。尚无功耗测量；24 小时采样进行中，不据此推断更高频率的收益；
+7. 测试空闲/负载功耗、温度、网络吞吐和长时间稳定性。已完成 800/900 MHz 三轮四流 LAN 对比：上传中位数 941.156/941.201 Mbit/s，下载 941.277/941.254 Mbit/s，均达到千兆上限，900 MHz 没有吞吐收益。旧 DVFS 基线采样未完成 24 小时，且尚无功耗测量，不据此推断更高频率的收益；
 
 I2C/G2227 候选的真机验收门槛：启动无总线超时或 panic；`0-0012` 绑定只读驱动；启动日志报告 VERSION 和 DC2 原始读数；`regulator_summary` 的 `cpudvs` 与 32 档表一致；SCPU 仍为 800 MHz，且网络、SATA、Docker 不回归。验收只执行读取，不能用 `i2cset`、regulator 写 sysfs 或 OPP 调频代替证据；失败时回退到只读 SCPU clock 基线。远程只读检查统一使用 `ARS2_SSH_KEY=/path/to/key scripts-mac/verify_i2c_g2227.sh`；脚本会等待 Jellyfin 健康检查最多 120 秒，避免启动暂态误报。该组合候选已完成真机 sysupgrade、完整脚本验收、100 次电压读取和四段 eMMC 哈希回读，证据保存在本地 `backup/i2c-g2227-tested-20261206/`。
 
