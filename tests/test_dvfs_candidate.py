@@ -50,6 +50,11 @@ class ARS2DVFSCandidateTest(unittest.TestCase):
         config = CONFIG.read_text(encoding="utf-8")
         self.assertIn("CONFIG_CLK_ARS2_SCPU_DVFS=y", config)
         self.assertIn("CONFIG_REGULATOR_ARS2_G2227_DVFS=y", config)
+        self.assertIn("CONFIG_CPU_FREQ=y", config)
+        self.assertIn("CONFIG_CPU_FREQ_DEFAULT_GOV_USERSPACE=y", config)
+        self.assertIn("CONFIG_CPU_FREQ_GOV_USERSPACE=y", config)
+        self.assertIn("CONFIG_CPUFREQ_DT=y", config)
+        self.assertIn("CONFIG_PM_OPP=y", config)
         self.assertIn("# CONFIG_COMMON_CLK_ROCKCHIP is not set", config)
 
     def test_default_dts_has_no_dvfs_consumers(self):
