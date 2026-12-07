@@ -140,8 +140,8 @@ jobs:
           for required in /usr/bin/dockerd /usr/bin/containerd /usr/bin/ctr /usr/sbin/runc /usr/bin/containerd-shim-runc-v2; do
             grep -q "${required}$" output/ars2-rootfs-files.txt
           done
-          grep -Eq '/lib/modules/[^/]+/exfat/exfat.ko$' output/ars2-rootfs-files.txt
-          grep -q '/usr/libexec/sftp-server$' output/ars2-rootfs-files.txt
+          grep -Eq '/lib/modules/[^/]+/exfat.ko$' output/ars2-rootfs-files.txt || { echo 'missing exfat.ko in rootfs'; exit 1; }
+          grep -q '/usr/libexec/sftp-server$' output/ars2-rootfs-files.txt || { echo 'missing sftp-server in rootfs'; exit 1; }
           python3 - <<'PY'
           import json, re
           from pathlib import Path
