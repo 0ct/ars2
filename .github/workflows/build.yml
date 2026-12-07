@@ -140,6 +140,8 @@ jobs:
           for required in /usr/bin/dockerd /usr/bin/containerd /usr/bin/ctr /usr/sbin/runc /usr/bin/containerd-shim-runc-v2; do
             grep -q "${required}$" output/ars2-rootfs-files.txt
           done
+          grep -Eq '/lib/modules/[^/]+/exfat/exfat.ko$' output/ars2-rootfs-files.txt
+          grep -q '/usr/libexec/sftp-server$' output/ars2-rootfs-files.txt
           python3 - <<'PY'
           import json, re
           from pathlib import Path
@@ -160,6 +162,7 @@ jobs:
             output/ars2-p1-ci.pad.img
             output/ars2-fwtable-ci.bin
             output/ars2-kernel-metadata.json
+            output/ars2-rootfs-files.txt
             ref/ars2-sysupgrade-signing-public-key.pub
           if-no-files-found: error
           retention-days: 14
