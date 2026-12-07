@@ -73,6 +73,8 @@
 
 **下一步**：按“枚举→供电→链路→吞吐→热插拔→长时间运行”测试双 USB、UAS、第二 SATA 和不同文件系统。
 
+**当前进展**：Realtek RTL8153 已完成 SuperSpeed、千兆 Full、DHCP、单/四流双向 TCP、清理和板载 WAN 恢复，rx/tx errors 为 0。Fanxiang FF958 U盘完成 USB 2.0 枚举、exFAT 分区识别和 256 MiB 原始读取（约 40.9 MB/s），无 I/O 错误。当前 stable 缺 exFAT 驱动，维护候选已加入对应 kmod；U盘未写入或格式化。原始证据为 `backup/followup-20261207/usb/`。
+
 **完成标准**：每种设备记录 VID/PID 或磁盘型号、链路速率、错误计数和挂载结果；失败项进入独立缺陷，不笼统标记整个子系统不可用。
 
 ### R1.4 定义按键的安全行为

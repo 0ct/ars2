@@ -48,7 +48,7 @@ ARS2 的板载 WAN/LAN L2 数据面已移植并通过真机验证，软件路由
 | power | ISO GPIO 5，低有效，`KEY_POWER`；只记录事件 |
 | 内存 | 约 4 GiB；两段 RAM 排除 32 MiB MMIO 窗口，3 GiB 逐页读写通过 |
 | SATA | Realtek AHCI/PHY；ata1 6.0 Gbps，原分区只读识别后按需挂载 |
-| USB | 两个 DWC3/xHCI host，RTL8153B 维护网络可用 |
+| USB | 两个 DWC3/xHCI host，RTL8153/RTL8153B 维护网络可用；已实测千兆 DHCP 与 TCP。U盘可枚举和读取，当前 stable 缺 exFAT 内核驱动，维护候选待验收 |
 | eMMC | HS200，p3 overlay 持久化 |
 
 按键默认不执行重启、关机、恢复出厂或写 flash。SATA 不使用未经确认的电源 GPIO。

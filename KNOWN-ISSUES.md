@@ -23,7 +23,7 @@
 
 ### KI-10：USB 与存储兼容性覆盖有限
 
-已验证当前 RTL8153B 和当前 SATA 磁盘，但以下组合尚未逐一证明：
+已验证当前 RTL8153B 和当前 SATA 磁盘。新增 RTL8153 在另一 USB 口完成 SuperSpeed、千兆 Full、DHCP 和 TCP 吞吐，Fanxiang FF958 U盘完成 USB 2.0 枚举及原始读取；但当前 stable 没有 exFAT 内核驱动，只读挂载 exFAT 会返回未知文件系统。维护候选 `c130df6` 已加入 `kmod-fs-exfat`，尚未完成 CI 和真机验收。以下组合尚未逐一证明：
 
 - 双 USB 口的 SuperSpeed 和不同供电负载；
 - 不同 USB/UAS 桥接芯片；

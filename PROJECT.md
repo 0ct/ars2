@@ -28,7 +28,7 @@
 | Docker | Docker、Compose、containerd、runc | 容器跨升级和重启运行，存储位于 SATA |
 | SATA | Realtek AHCI/PHY | ata1 6.0 Gbps，原 ext4 分区挂载，不格式化 |
 | eMMC | HS200，p3 overlay | 配置和软件包记录持久化 |
-| USB 维护网络 | RTL8153B 驱动及固件 | 可用于板载网口不可用时的维护 |
+| USB 维护网络及存储 | RTL8153B 驱动及固件 | 新增 Realtek RTL8153 实测 SuperSpeed、千兆 Full、DHCP 和单/四流双向 TCP；Fanxiang FF958 USB 2.0 U盘枚举及 256 MiB 原始读取约 40.9 MB/s。当前 stable 可识别 exFAT 分区但缺 `exfat.ko`，维护候选已加入 `kmod-fs-exfat`，待 CI/真机验收 |
 | LED | GPIO 红/绿灯；WAN netdev/PHY 路径；LAN RTL8211F PHY LED | 系统灯已验证；WAN 右侧绿灯的空闲常亮、活动连续闪烁、拔线熄灭和插回恢复均已实物确认；LAN PHY 1 页 `0xd04` 寄存器 16 写入 `0x6c11`，链路、活动及拔插恢复均已验证 |
 | 温控与风扇 | RTD129x thermal + `gpio-fan` | 连续温度读数和 QuickStart 显示正常；85°C 启用风扇，3°C 回差 |
 | 按键 | 轮询 GPIO + evdev | reset/power 仅记录事件，不自动重启、关机或恢复出厂 |
