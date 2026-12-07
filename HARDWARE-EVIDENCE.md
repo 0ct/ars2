@@ -318,3 +318,12 @@ LED 寄存器快照、`rtk_led_probe`、`rtd129x_phy_8211f_init` 和官方 `/sys
 - 正式 CI run `47530364317` 的 artifact SHA-256 为 `fbf55c7a1e6920bff87e859a1b891b89b0152568d2cafc7acc14384096a471db`；CONTROL、kernel、DTB、root 内部哈希及真机 `sysupgrade -T` 均通过。该旧候选未再次刷写，最终发布使用包含后续修复的新 CI 候选。
 - 启动日志确认 `Setting LED mode of RTL8211F (phyid 1) to 0x6c11`。实物确认绿色链路灯、活动闪烁、拔线熄灭和重新插入恢复。6 轮 50 Mbit/s UDP 间歇测试每轮接收约 19.35 MiB，活动时闪烁/变化，停止 3 秒后稳定绿灯。LAN 闪烁频率约为 WAN 的 6–10 倍且亮度较低，属于不同灯控硬件路径和电气特性的实测差异，不修改官方功能位。
 - 第二轮网络回归：单流三轮中位数 939.995 Mbit/s，四流 941.144 Mbit/s；15 分钟 LAN+SATA+Docker 平均 936.097 Mbit/s，结束温度 82.27°C，SATA 6.0 Gbps、SMART/CRC 为 0、Jellyfin healthy，无新增 ATA/I/O 或内核异常。
+
+### 7.7 当前 CI 的 WAN 灯实物闭环
+
+- 当前候选不再依赖历史 ISO 29 试验来推断灯效。只读状态为 `green:wan` 使用 netdev trigger，GPIO 为低有效输出。
+- 链路空闲时，WAN 口右侧绿灯常亮，偶发背景活动闪烁。
+- 60 秒真实 WAN 四流测试中，右侧绿灯与上游交换机同步连续活动闪烁；流量停止后恢复常亮。
+- 拔线时实物右侧绿灯熄灭，日志同时记录 `Link detected: no` 和 `brightness=0`；插回后实物恢复常亮，日志恢复 `yes/1`。
+- 全程未写 LED GPIO、pinmux 或 ASIC。原始用户观察、流量 JSON 和链路日志位于 `backup/wan-led-20261207/`。
+- 因此 R1.1 已完成。历史 ISO 27/28/29 资料用于解释硬件路径，不再作为当前灯效缺陷或重复实验依据。

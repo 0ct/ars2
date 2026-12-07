@@ -29,7 +29,7 @@
 | SATA | Realtek AHCI/PHY | ata1 6.0 Gbps，原 ext4 分区挂载，不格式化 |
 | eMMC | HS200，p3 overlay | 配置和软件包记录持久化 |
 | USB 维护网络 | RTL8153B 驱动及固件 | 可用于板载网口不可用时的维护 |
-| LED | GPIO 红/绿灯；LAN RTL8211F PHY LED | 系统灯已验证；LAN PHY 1 页 `0xd04` 寄存器 16 写入 `0x6c11`，绿色链路、活动闪烁、拔线熄灭和重新插入恢复均已验证 |
+| LED | GPIO 红/绿灯；WAN netdev/PHY 路径；LAN RTL8211F PHY LED | 系统灯已验证；WAN 右侧绿灯的空闲常亮、活动连续闪烁、拔线熄灭和插回恢复均已实物确认；LAN PHY 1 页 `0xd04` 寄存器 16 写入 `0x6c11`，链路、活动及拔插恢复均已验证 |
 | 温控与风扇 | RTD129x thermal + `gpio-fan` | 连续温度读数和 QuickStart 显示正常；85°C 启用风扇，3°C 回差 |
 | 按键 | 轮询 GPIO + evdev | reset/power 仅记录事件，不自动重启、关机或恢复出厂 |
 | 看门狗 | RTD119X restart | 正常重启多次验证 |
@@ -57,7 +57,7 @@ QuickStart 首页“固件更新”指向 `/admin/system/flash`。WAN zone 管�
 
 ### 当前真机验收候选
 
-当前设备运行 CI run `47636718874`、提交 `9830eace667999a73da5f9e55385fc6cf54a6430` 的候选，镜像 SHA-256 为 `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe`，kernel vermagic 为 `dd16a69e9d597ac1fce7aef6d6274046`。它不包含 DVFS，已完成正式 CI、签名/payload 校验、真机 `sysupgrade -T`、一次保留配置 sysupgrade 和自动重启，以及 kernel、22 扇区 DTB、p1、fw table 四段精确回读。四核、内存、网络、管理页面、SATA、USB、Docker/Jellyfin、温控和 LAN 性能回归通过；对应 rescue 已完成真实错误 payload 拒绝、正常 `WRITE_OK`、一次重启和恢复后四段/配置/应用验收。rescue 后正式 24 小时采样已通过，剩余实物 WAN 灯对应和发布决策。
+当前设备运行 CI run `47636718874`、提交 `9830eace667999a73da5f9e55385fc6cf54a6430` 的候选，镜像 SHA-256 为 `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe`，kernel vermagic 为 `dd16a69e9d597ac1fce7aef6d6274046`。它不包含 DVFS，已完成正式 CI、签名/payload 校验、真机 `sysupgrade -T`、一次保留配置 sysupgrade 和自动重启，以及 kernel、22 扇区 DTB、p1、fw table 四段精确回读。四核、内存、网络、管理页面、SATA、USB、Docker/Jellyfin、温控和 LAN 性能回归通过；对应 rescue 已完成真实错误 payload 拒绝、正常 `WRITE_OK`、一次重启和恢复后四段/配置/应用验收。rescue 后正式 24 小时采样已通过，WAN 灯实物对应也已完成，剩余发布决策。
 
 旧本地候选 `bdce2580f7e4a3c018caec5d2deaf75ef3ef65891b08c23573565d25fd2329e3` 保留为独立 DVFS 回退基线，支持 I2C 轮询、G2227 读回和 800/900 MHz userspace DVFS；其真实调频调压、20 次往返和并发 ping 已验收，但不属于当前 CI 镜像。
 
@@ -131,7 +131,7 @@ NAT 对照使用临时 netns/veth 客户端和相同 Windows Wi-Fi 端点，原�
 - L3/L4 硬件 NAT 未启用。
 - CPU 热插拔和厂商 TEE 电源管理不在支持范围。stable 仅提供只读 800 MHz 时钟；本地候选的 800/900 MHz userspace DVFS 已验收，其他档位和自动 governor 未开放。
 - CI 签名 stable Release、真实公网 OTA 下载和 LAN→WAN IPv4/IPv6 HTTPS 已验证。
-- 原记录中的 WAN 百兆协商已变化：2026-12-06 Windows 只读复检 `eth0` 为 1000 Mb/s Full，但 WAN 侧真实吞吐尚未复测，R0.3 仍未完成。WAN 活动闪烁已观察，物理灯位及真实插拔联动仍待系统确认。
+- WAN 旧百兆外部因素已由真实 WAN 吞吐关闭；WAN 右侧绿灯的常亮、活动、拔线和插回也已全部实物验收。其余网络矩阵和 USB/SATA 覆盖限制不因这些结果自动消失。
 - Docker registry mirror 可配置，公共镜像的可用性不作保证。
 
 ## 构建与发布

@@ -58,7 +58,7 @@ ARS2 的板载 WAN/LAN L2 数据面已移植并通过真机验证，软件路由
 实施顺序与验收标准见 [ROADMAP.md](ROADMAP.md)。
 
 - L3/L4 硬件 NAPT/offload 未启用。
-- WAN 灯、SATA 活动灯和现代 LED trigger 的对应关系未完整建立；LAN RTL8211F 官方灯效已验证。
+- SATA 活动灯和现代 LED trigger 的其他对应关系未完整建立；WAN 右侧绿灯及 LAN RTL8211F 官方灯效均已验证。
 - 其他 DVFS 档位、自动 governor、跨分频切换和厂商 TEE 电源管理未开放；800/900 MHz 仅限已验收本地候选。
 - 双向 TCP/UDP、小包、复杂 VLAN、EEE 和长期压力仍需独立验证。
 
