@@ -43,21 +43,21 @@ QuickStart 首页“固件更新”指向 `/admin/system/flash`。WAN zone 管�
 
 ### 当前 stable Release
 
-`v25.12.5-ars2.7` 已完成 CI 构建、全部资产 SHA-256、正式公钥验签、真机 sysupgrade、stable/latest 发布和设备端 OTA 下载验证。
+`v25.12.5-ars2.8` 已完成 CI 构建、全部资产 SHA-256、正式公钥验签、真机 sysupgrade、rescue、24 小时稳定性、stable/latest 发布和公网直连下载校验。
 
 | 对象 | 值 |
 | --- | --- |
-| sysupgrade SHA-256 | `7b340805e6d0238e42e37fc4e4d5646bbfe02660372569833b82184a20b5d4a2` |
+| sysupgrade SHA-256 | `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe` |
 | sysupgrade 大小 | 155,904,803 B |
-| kernel vermagic | `bdafe4283c04262206c856a868aaf936` |
-| CI run | `46641881042` |
+| kernel vermagic | `dd16a69e9d597ac1fce7aef6d6274046` |
+| CI run | `47636718874` |
 | 固件公钥指纹 | `bbd9fa16c5b13031` |
 
-公网 OTA 已通过真实 GitHub API 和直连 Release 下载，完成 manifest、SHA256SUMS、签名和 `sysupgrade -T`。
+公网 Release 资产已逐项下载校验，直连镜像 SHA-256 与已验收 artifact 一致。设备端 `ars2-ota list` 可见新 stable；本次没有自动执行设备端 OTA 升级，因为设备已运行同一镜像。
 
-### 当前真机验收候选
+### 当前 stable 真机验收版本
 
-当前设备运行 CI run `47636718874`、提交 `9830eace667999a73da5f9e55385fc6cf54a6430` 的候选，镜像 SHA-256 为 `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe`，kernel vermagic 为 `dd16a69e9d597ac1fce7aef6d6274046`。它不包含 DVFS，已完成正式 CI、签名/payload 校验、真机 `sysupgrade -T`、一次保留配置 sysupgrade 和自动重启，以及 kernel、22 扇区 DTB、p1、fw table 四段精确回读。四核、内存、网络、管理页面、SATA、USB、Docker/Jellyfin、温控和 LAN 性能回归通过；对应 rescue 已完成真实错误 payload 拒绝、正常 `WRITE_OK`、一次重启和恢复后四段/配置/应用验收。rescue 后正式 24 小时采样已通过，WAN 灯实物对应也已完成，剩余发布决策。
+当前设备运行 CI run `47636718874`、提交 `9830eace667999a73da5f9e55385fc6cf54a6430` 的 stable，镜像 SHA-256 为 `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe`，kernel vermagic 为 `dd16a69e9d597ac1fce7aef6d6274046`。它不包含 DVFS，已完成正式 CI、签名/payload 校验、真机 `sysupgrade -T`、一次保留配置 sysupgrade 和自动重启，以及 kernel、22 扇区 DTB、p1、fw table 四段精确回读。四核、内存、网络、管理页面、SATA、USB、Docker/Jellyfin、温控和 LAN 性能回归通过；对应 rescue 已完成真实错误 payload 拒绝、正常 `WRITE_OK`、一次重启和恢复后四段/配置/应用验收。rescue 后正式 24 小时采样和 WAN 灯实物对应均已通过，已作为 `v25.12.5-ars2.8` stable/latest 发布。
 
 旧本地候选 `bdce2580f7e4a3c018caec5d2deaf75ef3ef65891b08c23573565d25fd2329e3` 保留为独立 DVFS 回退基线，支持 I2C 轮询、G2227 读回和 800/900 MHz userspace DVFS；其真实调频调压、20 次往返和并发 ping 已验收，但不属于当前 CI 镜像。
 

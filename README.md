@@ -12,7 +12,7 @@
 - ARS2 专用 sysupgrade，保留配置，逐段写入并回读校验。
 - 已验证升级中途断电后的 rescue 恢复。
 
-当前 stable 仍是 `v25.12.5-ars2.7`。当前真机已升级到 CI run `47636718874`、提交 `9830eace667999a73da5f9e55385fc6cf54a6430` 的候选，镜像 SHA-256 为 `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe`。该候选已完成正式 CI、签名和 payload 校验、真机 `sysupgrade -T`、保留配置升级、四段回读及启动/性能回归；不包含 DVFS，对应 rescue 已完成真实错误 payload 拒绝、`WRITE_OK`、重启和恢复后验收，rescue 后正式 24 小时采样已通过。旧 800/900 MHz DVFS 版本保留为独立本地回退候选，候选均不等于 stable。
+当前 stable 为 `v25.12.5-ars2.8`，镜像 SHA-256 为 `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe`，复用 CI run `47636718874`、固件提交 `9830eace667999a73da5f9e55385fc6cf54a6430` 的 artifact。它已完成正式 CI、签名/payload、真机升级和四段回读、rescue、真实 WAN、隔离 NAT、WAN 灯及 rescue 后 24 小时验收，并已完成 stable/latest 发布和公网直连下载校验。旧 800/900 MHz DVFS 版本保留为独立本地回退候选，不包含在该 stable 中。
 
 详细支持范围和性能见 [PROJECT.md](PROJECT.md)。
 
@@ -65,7 +65,7 @@ make -C .build/istoreos ... # 已准备构建树中的 OpenWrt 目标
 
 仓库使用持久 secret `ARS2_SYSUPGRADE_SIGNING_KEY` 对 sysupgrade 进行 OpenWrt usign/ucert 签名。固定公钥位于 `ref/ars2-sysupgrade-signing-public-key.pub`，CI 会校验签名身份。
 
-sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查签名；APK 签名使用另一套密钥，不能替代固件签名。`v25.12.5-ars2.7` 已完成 CI 签名、全部资产校验、真机升级、stable Release 和真实公网 OTA 下载验收，边界见升级文档。
+sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查签名；APK 签名使用另一套密钥，不能替代固件签名。`v25.12.5-ars2.8` 已完成 CI 签名、全部资产校验、真机升级、rescue、24 小时稳定性、stable Release 和真实公网下载验收，边界见升级文档。
 
 ## 安全说明
 

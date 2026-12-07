@@ -55,13 +55,13 @@ USB VBUS 映射沿用当前可用的 rescue 配置，与官方主系统描述不
 - 恢复守卫只接受绑定基线和已知失效表；未知主表会拒绝写入。跨版本、跨布局和长期恢复材料兼容性需单独验证。
 - 离线设备时间早于证书 `validfrom` 时，验签会正确失败。应先同步时间，禁止使用 `sysupgrade -F` 绕过。
 
-### KI-15：最新 CI 候选仍需发布验收
+### KI-15：当前 stable 的扩展验收边界
 
-最终 CI run `47636718874` 已成功，候选提交为 `9830eace667999a73da5f9e55385fc6cf54a6430`，镜像 SHA-256 为 `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe`。真机 `sysupgrade -T`、保留配置升级、自动重启和四段精确回读已通过；四核、约 4 GiB、双网口、SATA、USB、Docker/Jellyfin、温控和 QuickStart 静态资源正常，LAN 性能回退小于 5%。该 CI 镜像不包含 DVFS。
+`v25.12.5-ars2.8` 已完成正式 CI run `47636718874`、签名/payload、真机 `sysupgrade -T`、保留配置升级、自动重启、四段精确回读、rescue、24 小时采样、真实 WAN 和 WAN 灯验收，并已晋升 stable/latest。固件提交为 `9830eace667999a73da5f9e55385fc6cf54a6430`，镜像 SHA-256 为 `2e3099d94969de7b40994fd4a8c4473129c5258dd012f54cd5c4adb58777b3fe`。该 stable 不包含 DVFS。
 
 旧 DVFS 候选的 I2C/G2227 和 800/900 MHz 调频调压已验收，保留为独立回退基线；正式 stable 不因此获得这些能力。QuickStart 新 ROM 受管文件同步已进入当前 CI 候选，启动后静态资源请求正常。
 
-当前候选的对应 rescue、rescue 后正式 24 小时采样和 WAN 灯实物对应均已通过；剩余发布决策，候选尚未晋升 stable。完整 NAT/PPPoE 等网络矩阵仍未完成，USB 外设覆盖仍属于 KI-10。
+当前 stable 的对应 rescue、24 小时采样、WAN 链路和 WAN 灯均已通过；完整 NAT/PPPoE 等网络矩阵仍未完成，USB 外设覆盖仍属于 KI-10。
 
 ## 运维与安全边界
 
