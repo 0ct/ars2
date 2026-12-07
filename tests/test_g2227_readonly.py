@@ -39,7 +39,7 @@ class ARS2G2227ReadOnlyTest(unittest.TestCase):
         self.assertLess(version, dc2)
         self.assertLess(dc2, register)
 
-    def test_default_driver_has_no_power_management_or_unconditional_write(self):
+    def test_readonly_path_and_dvfs_switch(self):
         source = driver_source()
         for forbidden in (
             "regmap", ".enable", ".disable", "poweroff", "pm_power_off",
@@ -48,7 +48,7 @@ class ARS2G2227ReadOnlyTest(unittest.TestCase):
             self.assertNotIn(forbidden, source)
         self.assertIn("config.of_node = client->dev.of_node", source)
         self.assertIn(".of_match = \"dc2\"", source)
-        self.assertIn("# CONFIG_REGULATOR_ARS2_G2227_DVFS is not set", CONFIG.read_text(encoding="utf-8"))
+        self.assertIn("CONFIG_REGULATOR_ARS2_G2227_DVFS=y", CONFIG.read_text(encoding="utf-8"))
         operations = re.search(r"ars2_g2227_ops = \{(.*?)\};", source, re.S).group(1)
         self.assertIn("#ifdef CONFIG_REGULATOR_ARS2_G2227_DVFS", operations)
         self.assertIn(".set_voltage_sel = ars2_g2227_set_voltage_sel", operations)

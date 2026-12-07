@@ -23,12 +23,12 @@ class ReadOnlySCPUClockTest(unittest.TestCase):
         for operation in ("determine_rate", "enable", "disable"):
             self.assertNotIn(f".{operation}", operations)
 
-    def test_default_driver_has_no_register_write_path(self):
+    def test_readonly_path_and_dvfs_switch(self):
         text = SOURCE.read_text(encoding="utf-8")
         default_text = text.split("#ifdef CONFIG_CLK_ARS2_SCPU_DVFS", 1)[0]
         self.assertNotRegex(default_text, r"\b(?:write[bwlq]|iowrite(?:8|16|32|64)|clk_set_rate)\s*\(")
         self.assertNotIn("dev_pm_ops", text)
-        self.assertIn("# CONFIG_CLK_ARS2_SCPU_DVFS is not set", CONFIG.read_text(encoding="utf-8"))
+        self.assertIn("CONFIG_CLK_ARS2_SCPU_DVFS=y", CONFIG.read_text(encoding="utf-8"))
         dvfs = text.split("#ifdef CONFIG_CLK_ARS2_SCPU_DVFS", 1)[1].split("#endif", 1)[0]
         self.assertIsNone(re.search(r"writel\([\s\S]*?scpu->divider", dvfs))
 

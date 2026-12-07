@@ -48,8 +48,8 @@ class ARS2DVFSCandidateTest(unittest.TestCase):
         self.assertIn("else", selected)
         self.assertIn("DEVICE_DTS := realtek/rtd1296-ars2", selected)
         config = CONFIG.read_text(encoding="utf-8")
-        self.assertIn("# CONFIG_CLK_ARS2_SCPU_DVFS is not set", config)
-        self.assertIn("# CONFIG_REGULATOR_ARS2_G2227_DVFS is not set", config)
+        self.assertIn("CONFIG_CLK_ARS2_SCPU_DVFS=y", config)
+        self.assertIn("CONFIG_REGULATOR_ARS2_G2227_DVFS=y", config)
         self.assertIn("# CONFIG_COMMON_CLK_ROCKCHIP is not set", config)
 
     def test_default_dts_has_no_dvfs_consumers(self):
