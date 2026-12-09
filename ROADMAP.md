@@ -73,7 +73,7 @@
 
 **下一步**：按“枚举→供电→链路→吞吐→热插拔→长时间运行”测试双 USB、UAS、第二 SATA 和不同文件系统。
 
-**当前进展**：Realtek RTL8153 已完成 SuperSpeed、千兆 Full、DHCP、单/四流双向 TCP、清理和板载 WAN 恢复，rx/tx errors 为 0。Fanxiang FF958 U盘完成 USB 2.0 枚举、exFAT 分区识别和 256 MiB 原始读取（约 40.9 MB/s），无 I/O 错误。当前 stable 缺 exFAT 驱动，维护候选已加入对应 kmod；U盘未写入或格式化。原始证据为 `backup/followup-20261207/usb/`。
+**当前进展**：Realtek RTL8153 已完成 SuperSpeed、千兆 Full、DHCP、单/四流双向 TCP、清理和板载 WAN 恢复，rx/tx errors 为 0。Fanxiang FF958 U盘完成 USB 2.0 枚举、exFAT 分区识别和 256 MiB 原始读取（约 40.9 MB/s），无 I/O 错误。当前 stable `v25.12.5-ars2.8` 缺 exFAT 驱动；维护候选 run `47875528868` 已完成 exFAT 只读挂载、受控测试文件写入/读回/删除/卸载和 SFTP 实际上传下载，校验一致且无测试期 I/O 错误。原始证据为 `backup/followup-20261207/usb/`、`sftp-test.sha256` 和 `storage-device-validation.json`。
 
 **完成标准**：每种设备记录 VID/PID 或磁盘型号、链路速率、错误计数和挂载结果；失败项进入独立缺陷，不笼统标记整个子系统不可用。
 
