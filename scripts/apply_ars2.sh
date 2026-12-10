@@ -7,6 +7,7 @@ export FORCE_UNSAFE_CONFIGURE=1
 cd "$ISTOREOS"
 
 cp -Rp "$ROOT/istoreos-tree/." .
+python3 "$ROOT/scripts/patch_kernel_olddefconfig.py" include/kernel-defaults.mk
 rm -f target/linux/armsr/base-files/etc/uci-defaults/12-ars2-quickstart-off
 rm -f target/linux/armsr/base-files/etc/uci-defaults/11-ars2-dhcp-client
 rm -f target/linux/armsr/base-files/usr/lib/lua/luci/controller/admin/ars2_upgrade.lua

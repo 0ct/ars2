@@ -1,9 +1,14 @@
+import importlib.util
 import unittest
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE_MAKEFILE = ROOT / "istoreos-tree/target/linux/armsr/image/Makefile"
+PATCH = ROOT / "scripts/patch_kernel_olddefconfig.py"
+SPEC = importlib.util.spec_from_file_location("patch_kernel_olddefconfig", PATCH)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
 
 
 class ARS2ImagePipelineTest(unittest.TestCase):
@@ -23,6 +28,12 @@ class ARS2ImagePipelineTest(unittest.TestCase):
                 pipeline.index(f"check-size {limit}"),
                 pipeline.index(f"pad-to {limit}"),
             )
+    def test_kernel_configuration_uses_olddefconfig_once(self):
+        text = '\t}\n' + MODULE.MARKER + ' headers_install\n'
+        patched = MODULE.patch(text)
+        self.assertEqual(patched.count(MODULE.INSERT), 1)
+        self.assertLess(patched.index(MODULE.INSERT), patched.index(MODULE.MARKER))
+        self.assertEqual(MODULE.patch(patched), patched)
 
 
 if __name__ == "__main__":
