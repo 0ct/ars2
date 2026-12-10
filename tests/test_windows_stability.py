@@ -34,6 +34,11 @@ class WindowsStabilityTest(unittest.TestCase):
         ):
             self.assertNotIn(forbidden, MODULE.REMOTE)
 
+    def test_sata_probe_uses_model_instead_of_device_name(self):
+        self.assertIn("QW521", MODULE.REMOTE)
+        self.assertIn("device/model", MODULE.REMOTE)
+        self.assertNotIn("/dev/sda", MODULE.REMOTE)
+
     def test_valid_sample_passes(self):
         MODULE.validate(self.record(), self.baseline())
 

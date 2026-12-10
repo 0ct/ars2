@@ -23,7 +23,14 @@ for n in eth0 eth1; do
  printf '%s_rx_dropped=%s\n' "$n" "$(cat /sys/class/net/$n/statistics/rx_dropped)"
  printf '%s_tx_dropped=%s\n' "$n" "$(cat /sys/class/net/$n/statistics/tx_dropped)"
 done
-printf 'sata_crc=%s\n' "$(smartctl -a /dev/sda | awk '$1 == 199 {print $10}')"
+printf 'sata_crc=%s\n' "$(
+ sata=
+ for disk in /sys/block/sd*; do
+  [ -f "$disk/device/model" ] || continue
+  case "$(cat "$disk/device/model")" in *QW521*) sata=${disk##*/}; break;; esac
+done
+ [ -n "$sata" ] && smartctl -a "/dev/$sata" | awk '$1 == 199 {print $10}'
+)"
 printf 'jellyfin_health=%s\n' "$(docker inspect -f '{{.State.Health.Status}}' jellyfin 2>/dev/null)"
 printf 'critical_dmesg_count=%s\n' "$(dmesg | grep -ciE 'Kernel panic|BUG:|segfault|I/O error|controller timed out|wait pll ready timeout')"'''
 
