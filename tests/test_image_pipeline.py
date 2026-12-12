@@ -9,6 +9,7 @@ PATCH = ROOT / "scripts/patch_kernel_olddefconfig.py"
 SPEC = importlib.util.spec_from_file_location("patch_kernel_olddefconfig", PATCH)
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
+CONFIG = ROOT / "istoreos-tree/config.fragment"
 
 
 class ARS2ImagePipelineTest(unittest.TestCase):
@@ -34,6 +35,11 @@ class ARS2ImagePipelineTest(unittest.TestCase):
         self.assertEqual(patched.count(MODULE.INSERT), 1)
         self.assertLess(patched.index(MODULE.INSERT), patched.index(MODULE.MARKER))
         self.assertEqual(MODULE.patch(patched), patched)
+
+    def test_maintenance_packages_are_selected(self):
+        text = CONFIG.read_text(encoding="utf-8")
+        self.assertIn("CONFIG_PACKAGE_kmod-fs-exfat=y", text)
+        self.assertIn("CONFIG_PACKAGE_openssh-sftp-server=y", text)
 
 
 if __name__ == "__main__":
