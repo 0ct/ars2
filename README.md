@@ -84,6 +84,7 @@ sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查�
 | [ROADMAP.md](ROADMAP.md) | 按优先级排列的修复任务、依赖和验收标准 |
 | [OPTIMIZATION.md](OPTIMIZATION.md) | 构建、镜像、运行时和维护成本的优化边界 |
 | [scripts/README.md](scripts/README.md) | 构建、打包和上游同步工具 |
+| [tools/ars2-cli/README.md](tools/ars2-cli/README.md) | Windows、Linux、macOS 主机端验收工具，以及新会话直接调用说明 |
 
 ## 源码组织
 
@@ -93,5 +94,5 @@ sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查�
 - `ref/`：参考文件、构建注入文件和公开签名公钥。
 - `scripts/`、`scripts-mac/`：当前构建与恢复工具。
 - `scripts-windows/`：Windows/Python 跨平台只读监测工具。
-- `tools/ars2-cli/`：Rust 编写的 Windows 只读验收、报告与发布资产核验工具。
+- `tools/ars2-cli/`：Rust 编写的跨平台只读验收、报告与发布资产核验工具；新会话先读其 README。
 - `output/`、`backup/`：本地构建和恢复材料，不进入 Git。
