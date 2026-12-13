@@ -99,6 +99,21 @@ class ValidationContextTest(unittest.TestCase):
         self.assertIn('for name in ("fwtool", "ucert", "usign"):', text)
 
 
+class RootfsListingTest(unittest.TestCase):
+    def test_unsquashfs_prefix_is_normalized_without_weakening_checks(self):
+        paths = VALIDATE.rootfs_paths(
+            "squashfs-root\n"
+            "squashfs-root/usr/bin/dockerd\n"
+            "squashfs-root/lib/modules/6.12.94/exfat.ko\n"
+        )
+        self.assertIn("/", paths)
+        self.assertIn("/usr/bin/dockerd", paths)
+        self.assertIn("/lib/modules/6.12.94/exfat.ko", paths)
+        self.assertNotIn("/usr/bin/containerd-stress", paths)
+        with self.assertRaises(SystemExit):
+            VALIDATE.rootfs_paths("relative/path\n")
+
+
 class SourceTimestampTest(unittest.TestCase):
     def test_source_times_are_stable_without_touching_build_outputs(self):
         with tempfile.TemporaryDirectory() as temporary:

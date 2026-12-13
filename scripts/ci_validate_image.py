@@ -136,6 +136,20 @@ def run_checked(arguments, **kwargs):
     return subprocess.run([str(argument) for argument in arguments], check=True, **kwargs)
 
 
+def rootfs_paths(listing):
+    paths = set()
+    for line in listing.splitlines():
+        path = line.strip()
+        if path == "squashfs-root":
+            path = "/"
+        elif path.startswith("squashfs-root/"):
+            path = path[len("squashfs-root"):]
+        if not path.startswith("/"):
+            raise SystemExit(f"unexpected rootfs listing entry: {line!r}")
+        paths.add(path)
+    return paths
+
+
 def verify_image(root, output):
     context = output / "ars2-validation-context"
     verify_context(context)
@@ -194,12 +208,13 @@ def verify_image(root, output):
         capture_output=True,
     ).stdout
     (output / "ars2-rootfs-files.txt").write_text(listing, encoding="utf-8")
-    if re.search(r"(?m)^/usr/bin/containerd-stress$", listing):
+    rootfs = rootfs_paths(listing)
+    if "/usr/bin/containerd-stress" in rootfs:
         raise SystemExit("containerd-stress must not be installed")
     for required in REQUIRED_ROOTFS_FILES:
-        if not re.search(rf"(?m)^{re.escape(required)}$", listing):
+        if required not in rootfs:
             raise SystemExit(f"missing required rootfs file: {required}")
-    if not re.search(r"(?m)^/lib/modules/[^/]+/exfat\.ko$", listing):
+    if not any(re.fullmatch(r"/lib/modules/[^/]+/exfat\.ko", path) for path in rootfs):
         raise SystemExit("missing exfat.ko in rootfs")
     kernels = list((context / "kernel").glob("kernel-*.apk"))
     if len(kernels) != 1:
