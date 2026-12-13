@@ -36,8 +36,8 @@ jobs:
           lscpu
           free -h
           df -h "$GITHUB_WORKSPACE"
-          cat /sys/fs/cgroup/cpu.max
-          cat /sys/fs/cgroup/memory.max
+          test ! -r /sys/fs/cgroup/cpu.max || cat /sys/fs/cgroup/cpu.max
+          test ! -r /sys/fs/cgroup/memory.max || cat /sys/fs/cgroup/memory.max
 
       - name: Restore source downloads
         id: downloads_cache
