@@ -90,3 +90,23 @@ flowchart TB
     STEERING -. "只作为待测参考" .-> NET
     OPP -. "不能直接移植旧内核档位" .-> THERM
 ```
+## 21.02.3 SDK 针对性对照
+
+旧 SDK 仅用于理解 ARS2 原始设计。当前实现以 25.12.5 源码、当前内核 ABI 和真机读数为准。
+
+| 对照项 | 旧 SDK 证据 | 当前处理 |
+| --- | --- | --- |
+| SATA | 两个 SATA 口声明 MISC GPIO 11/12 的 `led-io`，但没有可靠软件消费者 | 保留已验证 SATA 数据面，不猜写 SATA 灯 GPIO |
+| USB | 禁用部分 EHCI/OHCI/U2 路径，保留 DWC3 | 当前 RTL8153 和 exFAT 已验证；双 USB 全速率与 UAS 仍属于未测矩阵 |
+| eMMC/overlay | 旧设备定义采用 8 GiB 布局 | 当前 overlay 与恢复布局保持不变，Docker 数据继续位于 SATA |
+| 风扇与温控 | MISC GPIO15、85°C active trip 和回差控制 | 当前保留 85°C/82°C 控制路径及 130°C critical trip；设备无实际风扇，不把 GPIO 状态当作物理散热证据 |
+| LED 与按键 | MISC GPIO97/98 红/绿灯，GPIO 按键包 | 当前红/绿及 WAN 灯已验收；按键仅记录事件，不增加误触写盘行为 |
+| RPS/XPS | eth0 RX=`a`、TX=`7`；eth1 RX=`5`、TX=`e` | 当前双口 RPS 均为 `e`；先采集多轮 softnet/IRQ/CPU，不照搬旧掩码 |
+| OPP | 800 MHz=875000 µV，900 MHz=900000 µV | 与当前已验收值一致；1400 MHz 有 `opp-suspend`，不开放其他频点 |
+| 设备包 | 旧定义含 kmod-tun、UAS、GPIO fan/LED 等 | 当前 fw4 使用 kmod-nft-tproxy 和 dnsmasq-full nftset，不使用旧 fw3 kmod-ipt-tproxy 路径 |
+| 内存 | 旧 SDK 设置 `vm.extra_free_kbytes=102400` | 当前没有内存压力证据，不移植该值 |
+| HWNAT | 厂商网络栈 | 维持已知 L2-only 边界，不启用 L3/L4 硬件 NAT |
+
+`DEVICE_PACKAGES`、target 默认包和固件 `.manifest` 分别代表选择意图、依赖展开和实际安装内容，不能混用。若没有可信旧固件 `.manifest`，只记录证据缺失，不根据 SDK 目录推测旧镜像实际安装内容。
+
+当前目标从旧 `realtek/rtd129x` 迁移到 `armsr/armv8`，但目标名称变化本身不是性能瓶颈证据。性能判断仍以真机 CPU、软中断、接口计数和负载数据为准。
