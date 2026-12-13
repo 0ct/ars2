@@ -28,7 +28,16 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential ca-certificates ccache clang cmake curl file flex gawk gettext git libelf-dev libncurses-dev libssl-dev lua5.1 ninja-build perl pkg-config python3 python3-dev rsync shellcheck squashfs-tools swig unzip wget zlib1g-dev zstd
+          sudo apt-get install -y build-essential ca-certificates ccache clang cmake curl file flex gawk gettext git libelf-dev libncurses-dev libssl-dev lua5.1 ninja-build perl pkg-config python3 python3-dev rsync shellcheck squashfs-tools swig time unzip wget zlib1g-dev zstd
+
+      - name: Record runner resources
+        run: |
+          nproc
+          lscpu
+          free -h
+          df -h "$GITHUB_WORKSPACE"
+          cat /sys/fs/cgroup/cpu.max
+          cat /sys/fs/cgroup/memory.max
 
       - name: Restore source downloads
         id: downloads_cache
@@ -79,7 +88,7 @@ jobs:
           cargo build --release
 
       - name: Prepare ARS2 source tree
-        run: make prepare
+        run: /usr/bin/time -v make prepare
 
       - name: Test QuickStart backend
         run: lua5.1 .build/istoreos/feeds/nas_luci/luci/luci-app-quickstart/tests/security_regression.lua .build/istoreos/feeds/nas_luci/luci/luci-app-quickstart
@@ -99,8 +108,8 @@ jobs:
             printf '%s\n' "$ARS2_SYSUPGRADE_SIGNING_KEY" > .build/istoreos/key-build
             chmod 600 .build/istoreos/key-build
             cp ref/ars2-sysupgrade-signing-public-key.pub .build/istoreos/key-build.pub
-            make -C .build/istoreos tools/libdeflate/compile tools/ninja/compile tools/ccache/compile
-            make -C .build/istoreos package/system/ucert/host/compile V=s
+            /usr/bin/time -v make -C .build/istoreos tools/libdeflate/compile tools/ninja/compile tools/ccache/compile
+            /usr/bin/time -v make -C .build/istoreos package/system/ucert/host/compile V=s
             export PATH="$PWD/.build/istoreos/staging_dir/host/bin:$PATH"
             .build/istoreos/staging_dir/host/bin/ucert -I \
               -c .build/istoreos/key-build.ucert \
@@ -112,13 +121,13 @@ jobs:
           fi
 
       - name: Download all sources
-        run: time make -C .build/istoreos -j"$(nproc)" download
+        run: /usr/bin/time -v make -C .build/istoreos -j"$(nproc)" download
 
       - name: Reset compiler statistics
         run: ccache --zero-stats
 
       - name: Build ARS2
-        run: time make -C .build/istoreos -j"$(nproc)" V=s
+        run: /usr/bin/time -v make -C .build/istoreos -j"$(nproc)" V=s
 
       - name: Report compiler statistics
         if: always()
@@ -131,6 +140,12 @@ jobs:
             echo '## Cache sizes'
             echo '```'
             du -sh .cache/ccache .build/istoreos/dl .cache/go
+            echo '```'
+            echo '## Runner resources after build'
+            echo '```'
+            free -h
+            test ! -r /sys/fs/cgroup/memory.peak || cat /sys/fs/cgroup/memory.peak
+            test ! -r /sys/fs/cgroup/cpu.stat || cat /sys/fs/cgroup/cpu.stat
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
