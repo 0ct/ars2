@@ -48,6 +48,12 @@
       "allow_upstream_missing": true
     },
     {
+      "id": "runtime-packages",
+      "strategy": "overlay",
+      "local": "istoreos-tree/config.fragment",
+      "upstream": "target/linux/armsr/armv8/config-6.12"
+    },
+    {
       "id": "fixed-network-not-generic-rescan",
       "strategy": "exclusion",
       "local": "istoreos-tree/target/linux/armsr/base-files/etc/board.d/20_ars2_network",

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "mode": "fw4-nftables-fake-ip-tproxy",
+  "plugin": {
+    "project": "vernesong/OpenClash",
+    "version": "0.48.002",
+    "source_commit": "e553e82e01c697aefbe1555261a503f425e00ccd",
+    "url": "https://github.com/vernesong/OpenClash/releases/download/v0.48.002/luci-app-openclash-0.48.002.apk",
+    "filename": "luci-app-openclash-0.48.002.apk",
+    "size": 10702048,
+    "sha256": "f7ebbd43f9be15c5e6df26e5d0c03d50d0bb8f7fa4cc0d2c2bf048b08c0b155b"
+  },
+  "core": {
+    "project": "MetaCubeX/mihomo",
+    "version": "1.19.35",
+    "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.35/mihomo-linux-arm64-v1.19.35.gz",
+    "filename": "mihomo-linux-arm64-v1.19.35.gz",
+    "size": 20698645,
+    "sha256": "c905e5b269be631c0b0335ea23e26693d168f01ffc6bedcd818f6e7fa86fcf94",
+    "uncompressed_size": 57344126,
+    "uncompressed_sha256": "482a2c247334e892356598d956d492067d100cc7cc874145b0e0c96e4529db13"
+  }
+}

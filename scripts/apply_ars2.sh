@@ -33,6 +33,8 @@ sh "$ROOT/scripts-mac/mac_integrate.sh" all
 mkdir -p target/linux/armsr/base-files/etc/dropbear target/linux/armsr/base-files/etc/apk/keys target/linux/armsr/base-files/etc/opkg/keys
 cp "$ROOT/ref/ars2-apk-signing-public-key.pub" target/linux/armsr/base-files/etc/apk/keys/ars2-ci.pem
 cp "$ROOT/ref/ars2-sysupgrade-signing-public-key.pub" target/linux/armsr/base-files/etc/opkg/keys/bbd9fa16c5b13031
+mkdir -p target/linux/armsr/base-files/usr/share/ars2
+cp "$ROOT/ref/openclash-runtime.lock" target/linux/armsr/base-files/usr/share/ars2/openclash-runtime.lock
 KEYS=${ARS2_AUTHORIZED_KEYS:-}
 if [ -n "$KEYS" ] && [ -f "$KEYS" ]; then
 	cp "$KEYS" target/linux/armsr/base-files/etc/dropbear/authorized_keys

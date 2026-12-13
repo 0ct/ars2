@@ -1,0 +1,73 @@
+#!/bin/sh
+# shellcheck shell=sh
+# shellcheck disable=SC3043
+set -eu
+
+LOCK=/usr/share/ars2/openclash-runtime.lock
+BUNDLE=${1:-/tmp/ars2-openclash}
+
+fail() {
+	echo "ars2-openclash-install: $*" >&2
+	exit 1
+}
+
+lock_value() {
+	jsonfilter -i "$LOCK" -e "$1"
+}
+
+fetch() {
+	local url="$1" destination="$2"
+	curl --fail --location --silent --show-error --retry 2 \
+		--connect-timeout 10 --max-time 600 "$url" -o "$destination.part"
+	mv "$destination.part" "$destination"
+}
+
+verify_file() {
+	local path="$1" expected_size="$2" expected_hash="$3" actual_size actual_hash
+	[ -f "$path" ] || fail "missing $path"
+	actual_size=$(wc -c < "$path" | tr -d '[:space:]')
+	actual_hash=$(sha256sum "$path" | awk '{print $1}')
+	[ "$actual_size" = "$expected_size" ] || fail "size mismatch: $path"
+	[ "$actual_hash" = "$expected_hash" ] || fail "SHA-256 mismatch: $path"
+}
+
+[ -f "$LOCK" ] || fail "runtime lock is missing"
+[ ! -e /etc/config/openclash ] || fail "existing OpenClash configuration requires a separate migration plan"
+
+for package in dnsmasq-full bash curl ca-bundle ip-full ruby ruby-yaml \
+	kmod-tun kmod-nft-tproxy kmod-nf-conntrack-netlink kmod-inet-diag \
+	unzip luci-compat luci luci-base; do
+	apk info -e "$package" >/dev/null 2>&1 || fail "required package is not installed: $package"
+done
+dnsmasq --version | grep -Eq '(^|[[:space:]])nftset([[:space:]]|$)' || fail "dnsmasq-full lacks nftset support"
+
+plugin_name=$(lock_value '@.plugin.filename')
+core_name=$(lock_value '@.core.filename')
+mkdir -p "$BUNDLE"
+plugin="$BUNDLE/$plugin_name"
+core_archive="$BUNDLE/$core_name"
+core="$BUNDLE/clash_meta"
+
+[ -f "$plugin" ] || fetch "$(lock_value '@.plugin.url')" "$plugin"
+[ -f "$core_archive" ] || fetch "$(lock_value '@.core.url')" "$core_archive"
+verify_file "$plugin" "$(lock_value '@.plugin.size')" "$(lock_value '@.plugin.sha256')"
+verify_file "$core_archive" "$(lock_value '@.core.size')" "$(lock_value '@.core.sha256')"
+
+if [ ! -f "$core" ]; then
+	gzip -dc "$core_archive" > "$core.part"
+	mv "$core.part" "$core"
+fi
+verify_file "$core" "$(lock_value '@.core.uncompressed_size')" "$(lock_value '@.core.uncompressed_sha256')"
+[ "$(dd if="$core" bs=4 count=1 2>/dev/null | hexdump -v -e '1/1 "%02x"')" = 7f454c46 ] || fail "core is not an ELF executable"
+chmod 755 "$core"
+"$core" -v || fail "Mihomo core cannot execute on this device"
+
+echo "Installing the hash-pinned OpenClash package; the pinned digest has been verified."
+apk add --allow-untrusted "$plugin"
+mkdir -p /etc/openclash/core
+cp "$core" /etc/openclash/core/.clash_meta.part
+chmod 755 /etc/openclash/core/.clash_meta.part
+mv /etc/openclash/core/.clash_meta.part /etc/openclash/core/clash_meta
+
+printf 'OpenClash %s and Mihomo %s are installed but not started.\n' \
+	"$(lock_value '@.plugin.version')" "$(lock_value '@.core.version')"

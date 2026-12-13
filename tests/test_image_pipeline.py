@@ -41,6 +41,24 @@ class ARS2ImagePipelineTest(unittest.TestCase):
         self.assertIn("CONFIG_PACKAGE_kmod-fs-exfat=y", text)
         self.assertIn("CONFIG_PACKAGE_openssh-sftp-server=y", text)
 
+    def test_proxy_runtime_packages_are_selected(self):
+        text = CONFIG.read_text(encoding="utf-8")
+        for symbol in (
+            "dnsmasq-full",
+            "ruby",
+            "ruby-yaml",
+            "kmod-tun",
+            "kmod-nft-tproxy",
+            "kmod-nf-conntrack-netlink",
+            "kmod-inet-diag",
+            "xfrpc",
+            "luci-app-xfrpc",
+        ):
+            self.assertIn(f"CONFIG_PACKAGE_{symbol}=y", text)
+        self.assertIn("CONFIG_PACKAGE_dnsmasq_full_nftset=y", text)
+        self.assertIn("CONFIG_PACKAGE_dnsmasq_full_dhcpv6=y", text)
+        self.assertIn("# CONFIG_PACKAGE_dnsmasq is not set", text)
+
 
 if __name__ == "__main__":
     unittest.main()
