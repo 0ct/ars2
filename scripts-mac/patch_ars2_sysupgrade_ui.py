@@ -2,9 +2,6 @@
 import sys
 from pathlib import Path
 
-source = Path(sys.argv[1])
-menu = Path(sys.argv[2])
-text = source.read_text()
 
 declaration = """const callSystemValidateFirmwareImage = rpc.declare({
 \tobject: 'system',
@@ -32,22 +29,41 @@ tested = """\t\t\t\treturn fs.exec('/sbin/sysupgrade', [ '--test', '/tmp/firmwar
 timeout = "const isReadonlyView = !L.hasViewPermission();\n"
 timeout_patched = timeout + "\nL.env.rpctimeout = 120;\n"
 
-for old, new in [(declaration, ''), (validation, validated), (test, tested), (timeout, timeout_patched)]:
-    if text.count(old) != 1:
+
+def replace_required(source, text, alternatives, new):
+    candidates = (alternatives,) if isinstance(alternatives, str) else alternatives
+    matches = [candidate for candidate in candidates if text.count(candidate) == 1]
+    if len(matches) != 1 or sum(text.count(candidate) for candidate in candidates) != 1:
         raise SystemExit(f"unexpected sysupgrade UI content in {source}")
-    text = text.replace(old, new, 1)
+    return text.replace(matches[0], new, 1)
 
-if text.count("'192.168.1.1'") != 3:
-    raise SystemExit(f"unexpected fallback network addresses in {source}")
-text = text.replace("'192.168.1.1'", "'192.168.100.1'")
-source.with_name('flash_ars2.js').write_text(text)
 
-menu_text = menu.read_text()
-old_path = '"path": "system/flash"'
-new_path = '"path": "system/flash_ars2"'
-if old_path in menu_text:
-    if menu_text.count(old_path) != 1:
-        raise SystemExit(f"unexpected flash menu content in {menu}")
-    menu.write_text(menu_text.replace(old_path, new_path, 1))
-elif new_path not in menu_text:
-    raise SystemExit(f"flash menu patch did not apply to {menu}")
+def main():
+    source = Path(sys.argv[1])
+    menu = Path(sys.argv[2])
+    text = source.read_text()
+    for old, new in [
+        ((declaration, declaration.replace("const ", "var ", 1)), ""),
+        (validation, validated),
+        (test, tested),
+        ((timeout, timeout.replace("const ", "var ", 1)), timeout_patched),
+    ]:
+        text = replace_required(source, text, old, new)
+    if text.count("'192.168.1.1'") != 3:
+        raise SystemExit(f"unexpected fallback network addresses in {source}")
+    text = text.replace("'192.168.1.1'", "'192.168.100.1'")
+    source.with_name("flash_ars2.js").write_text(text)
+
+    menu_text = menu.read_text()
+    old_path = '"path": "system/flash"'
+    new_path = '"path": "system/flash_ars2"'
+    if old_path in menu_text:
+        if menu_text.count(old_path) != 1:
+            raise SystemExit(f"unexpected flash menu content in {menu}")
+        menu.write_text(menu_text.replace(old_path, new_path, 1))
+    elif new_path not in menu_text:
+        raise SystemExit(f"flash menu patch did not apply to {menu}")
+
+
+if __name__ == "__main__":
+    main()
