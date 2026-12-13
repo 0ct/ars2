@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,6 +19,7 @@ def load_module(name):
 
 FINGERPRINT = load_module("ci_firmware_fingerprint")
 VALIDATE = load_module("ci_validate_image")
+NORMALIZE = load_module("ci_normalize_source_times")
 
 
 class FirmwareFingerprintTest(unittest.TestCase):
@@ -91,6 +93,27 @@ class ValidationContextTest(unittest.TestCase):
             (context / "unexpected").write_bytes(b"extra")
             with self.assertRaises(SystemExit):
                 VALIDATE.verify_context(context)
+
+
+class SourceTimestampTest(unittest.TestCase):
+    def test_source_times_are_stable_without_touching_build_outputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "package/example/Makefile"
+            output = root / "build_dir/host/tool/.built"
+            nested = root / "package/example/bin/tool"
+            nested.parent.mkdir(parents=True)
+            output.parent.mkdir(parents=True)
+            source.write_text("all:\n", encoding="utf-8")
+            nested.write_bytes(b"source")
+            output.write_bytes(b"built")
+            os.utime(output, (200, 200))
+            self.assertEqual(NORMALIZE.normalize_tree(root, 1700000000), 2)
+            self.assertEqual(source.stat().st_mtime, 1700000000)
+            self.assertEqual(nested.stat().st_mtime, 1700000000)
+            self.assertEqual(output.stat().st_mtime, 200)
+            self.assertEqual(NORMALIZE.normalize_tree(root, 1700000000), 2)
+            self.assertEqual(source.stat().st_mtime, 1700000000)
 
 
 class PerformanceWorkflowTest(unittest.TestCase):
