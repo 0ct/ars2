@@ -43,6 +43,16 @@
 
 **完成标准**：无 panic、死锁、持续错误增长或服务退出；结束时配置、网络、存储和 OTA 仍可用。
 
+### R0.5 上游、OpenClash/Mihomo 与 xfrpc 集成候选
+
+**范围**：同步锁定主树和 feeds，保留 ARS2 固定网络、签名升级、存储、看门狗和受限 DVFS；加入 OpenClash 的 fw4/nftables、dnsmasq-full/nftset 和完整依赖，以及 xfrpc/LuCI 的 TCP/UDP 支持。
+
+**当前进展**：固件代码提交 `d935823` 的 static 和 CLI 已通过，完整构建 run `49171884286` 正在进行。官方 OpenClash `v0.48.002`、Mihomo `v1.19.35` 的尺寸和散列已锁定，核心 ARM64 可执行性及有效/无效 YAML 预检通过；20 个依赖的真实 defconfig 闭包通过。xfrpc 的真实 UCI TCP/UDP 配置生成和本地 frps 工具预检通过。上述均不等于真机部署或服务验收。
+
+**下一步**：只验收同一 run 的 artifact，生成匹配当前合并候选的定向恢复材料，执行保留配置升级；验证 OpenClash 页面、核心、DNS、IPv4/IPv6、TCP/UDP、故障停止恢复，以及 xfrpc 局域网 frps TCP/UDP。随后回归 Docker、Jellyfin、LinkEase、SATA、overlay 和管理入口，再开始代码冻结候选的最终 24 小时采样。
+
+**边界**：没有真实订阅，使用 DIRECT 配置验证本地闭环；真实节点、订阅更新和 chnroute 标为未测/WIP。PPPoE 继续受真实账号条件限制。没有功率计时不推导功耗，未经多轮复现不修改 RPS/XPS。
+
 ## P1：核心使用体验与兼容性
 
 ### R1.1 WAN 灯物理对应与插拔联动
