@@ -55,6 +55,12 @@
       "allow_upstream_missing": true
     },
     {
+      "id": "xfrpc-luci",
+      "strategy": "strict-patch",
+      "local": "scripts-mac/patch_xfrpc.py",
+      "upstream": "feeds/packages/net/xfrpc"
+    },
+    {
       "id": "runtime-packages",
       "strategy": "overlay",
       "local": "istoreos-tree/config.fragment",

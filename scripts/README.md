@@ -38,6 +38,7 @@ make verify    # Python 单元测试、Shell、ShellCheck 和 diff 静态检查
 - armsr 的 image Makefile、DTS Makefile 和其他构建覆盖文件只维护 `istoreos-tree/` 中的副本，不在 `ref/` 保留第二份构建源。
 - 页面修改通过 `patch_ars2_sysupgrade_ui.py` 或 `patch_quickstart_home.py` 注入。
 - Docker 启动修改通过 `patch_ars2_docker.py` 注入；containerd 只排除生产镜像不需要的 `containerd-stress`。
+- xfrpc 通过 `patch_xfrpc.py` 兼容旧式 typed sections 与当前 LuCI 通用代理配置，并将页面启动开关写入 `common.enabled`。
 - 构建产物、备份、私钥和本地配置不进入 Git。
 
 ## 恢复边界

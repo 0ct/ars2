@@ -17,6 +17,7 @@ rm -f bin/rescan_nic
 python3 "$ROOT/scripts-mac/patch_quickstart_home.py" feeds/nas_luci/luci/luci-app-quickstart
 python3 "$ROOT/scripts-mac/patch_ars2_sysupgrade_ui.py" feeds/luci/modules/luci-mod-system/htdocs/luci-static/resources/view/system/flash.js feeds/luci/modules/luci-mod-system/root/usr/share/luci/menu.d/luci-mod-system.json
 python3 "$ROOT/scripts-mac/patch_ars2_docker.py" feeds/packages/utils/dockerd/files/dockerd.init feeds/packages/utils/dockerd/files/lib/fstab.d/dockerd.sh
+python3 "$ROOT/scripts-mac/patch_xfrpc.py" feeds/packages/net/xfrpc/files/xfrpc.init feeds/luci/applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
 CONTAINERD_MAKEFILE=feeds/packages/utils/containerd/Makefile
 "$SED" -i 's/,containerd-stress//' "$CONTAINERD_MAKEFILE"
 if grep -q 'PKG_INSTALL_DIR.*containerd-stress' "$CONTAINERD_MAKEFILE"; then

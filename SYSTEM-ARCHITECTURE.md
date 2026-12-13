@@ -107,6 +107,8 @@ flowchart TB
 | 内存 | 旧 SDK 设置 `vm.extra_free_kbytes=102400` | 当前没有内存压力证据，不移植该值 |
 | HWNAT | 厂商网络栈 | 维持已知 L2-only 边界，不启用 L3/L4 硬件 NAT |
 
+当前集成候选另加入 OpenClash/Mihomo 的 fw4/nftables 依赖和 xfrpc/LuCI。xfrpc 上游页面的通用 `config xfrpc` 与启动脚本的 typed sections 模型不同，候选通过严格锚点补丁同时保留两者，并让页面启动开关直接控制 `common.enabled`；最终状态以 CI 和真机 TCP/UDP 验收为准。
+
 `DEVICE_PACKAGES`、target 默认包和固件 `.manifest` 分别代表选择意图、依赖展开和实际安装内容，不能混用。若没有可信旧固件 `.manifest`，只记录证据缺失，不根据 SDK 目录推测旧镜像实际安装内容。
 
 当前目标从旧 `realtek/rtd129x` 迁移到 `armsr/armv8`，但目标名称变化本身不是性能瓶颈证据。性能判断仍以真机 CPU、软中断、接口计数和负载数据为准。
