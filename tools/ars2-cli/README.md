@@ -256,7 +256,7 @@ ars2-rescue-flash.sh
 
 检查内容包括 manifest schema、固件文件名和大小、必需资产、空文件、重复或非法 checksum 行、路径穿越、逐文件 SHA-256，以及 manifest 与实际固件哈希的一致性。`SHA256SUMS` 中列出的额外文件也会被核验。
 
-该命令负责发布资产完整性；固件 usign/ucert 签名继续由设备端 `sysupgrade -T` 验收。
+该命令接受已组装的完整 Release/候选资产目录；只含镜像、拆分 payload 和公钥的原始 CI artifact 需要先按现有流程组装，不能被当作完整 Release 判定。命令负责发布资产完整性；固件 usign/ucert 签名继续由设备端 `sysupgrade -T` 验收。
 
 ## 7. 监测、续采和报告规则
 

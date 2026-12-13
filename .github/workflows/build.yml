@@ -70,6 +70,14 @@ jobs:
       - name: Static verification
         run: make verify
 
+      - name: Verify acceptance CLI
+        working-directory: tools/ars2-cli
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+          cargo build --release
+
       - name: Prepare ARS2 source tree
         run: make prepare
 

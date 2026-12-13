@@ -46,6 +46,13 @@ class ARS2ImagePipelineTest(unittest.TestCase):
         self.assertIn("pull_request:", text)
         self.assertIn("- upstream.lock", text)
 
+    def test_acceptance_cli_is_verified(self):
+        text = BUILD_WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("working-directory: tools/ars2-cli", text)
+        self.assertIn("cargo clippy --all-targets -- -D warnings", text)
+        self.assertIn("cargo test", text)
+        self.assertIn("cargo build --release", text)
+
 
 if __name__ == "__main__":
     unittest.main()
