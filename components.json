@@ -48,6 +48,13 @@
       "allow_upstream_missing": true
     },
     {
+      "id": "openclash-deploy",
+      "strategy": "overlay",
+      "local": "istoreos-tree/target/linux/armsr/base-files/usr/sbin/ars2-openclash-install",
+      "upstream": "target/linux/armsr/base-files/usr/sbin/ars2-openclash-install",
+      "allow_upstream_missing": true
+    },
+    {
       "id": "runtime-packages",
       "strategy": "overlay",
       "local": "istoreos-tree/config.fragment",
