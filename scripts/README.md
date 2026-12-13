@@ -18,6 +18,7 @@ make verify    # Python 单元测试、Shell、ShellCheck 和 diff 静态检查
 | --- | --- |
 | `scripts/prepare_upstream.py` | 按 lock 获取固定上游，不允许意外前进到分支头 |
 | `scripts/check_upstream.py` | 生成供人工审核的上游 lock 更新 |
+| `scripts/sync_components.py` | 按 `components.json` 核对自研组件、上游路径和集成后的必需/禁止文件 |
 | `scripts/prepare_go.py` | 下载并校验固定 Go 工具链 |
 | `scripts/apply_ars2.sh` | 注入 DTS、驱动、配置、页面和系统修复 |
 | `scripts/package_kmod_repo.py` | 生成精确 ABI 的签名 kmod 仓库并拒绝元数据污染 |

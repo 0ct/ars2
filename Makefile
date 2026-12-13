@@ -15,7 +15,9 @@ endif
 prepare:
 	python3 scripts/prepare_upstream.py
 	cd "$(ISTOREOS)" && ./scripts/feeds update -a && ./scripts/feeds install -a
+	python3 scripts/sync_components.py --check
 	$(SETUP)
+	python3 scripts/sync_components.py --check --final
 
 build: prepare
 	$(MAKE) -C "$(ISTOREOS)" -j"$(JOBS)"

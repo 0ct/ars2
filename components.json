@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "components": [
+    {
+      "id": "board-dts",
+      "strategy": "overlay",
+      "local": "rtd1296-ars2.dts",
+      "upstream": "target/linux/armsr/files/arch/arm64/boot/dts/realtek/rtd1296-ars2.dts",
+      "allow_upstream_missing": true
+    },
+    {
+      "id": "board-network",
+      "strategy": "overlay",
+      "local": "istoreos-tree/target/linux/armsr/base-files/etc/board.d/20_ars2_network",
+      "upstream": "target/linux/armsr/base-files/etc/board.d/20_ars2_network",
+      "allow_upstream_missing": true
+    },
+    {
+      "id": "board-drivers",
+      "strategy": "overlay",
+      "local": "port",
+      "upstream": "target/linux/armsr/files/drivers",
+      "allow_upstream_missing": true
+    },
+    {
+      "id": "quickstart",
+      "strategy": "strict-patch",
+      "local": "scripts-mac/patch_quickstart_home.py",
+      "upstream": "feeds/nas_luci/luci/luci-app-quickstart"
+    },
+    {
+      "id": "upgrade-ui",
+      "strategy": "strict-patch",
+      "local": "scripts-mac/patch_ars2_sysupgrade_ui.py",
+      "upstream": "feeds/luci/modules/luci-mod-system"
+    },
+    {
+      "id": "docker-storage",
+      "strategy": "strict-patch",
+      "local": "scripts-mac/patch_ars2_docker.py",
+      "upstream": "feeds/packages/utils/dockerd"
+    },
+    {
+      "id": "signed-upgrade",
+      "strategy": "overlay",
+      "local": "istoreos-tree/target/linux/armsr/base-files/lib/upgrade/ars2.sh",
+      "upstream": "target/linux/armsr/base-files/lib/upgrade/ars2.sh",
+      "allow_upstream_missing": true
+    },
+    {
+      "id": "fixed-network-not-generic-rescan",
+      "strategy": "exclusion",
+      "local": "istoreos-tree/target/linux/armsr/base-files/etc/board.d/20_ars2_network",
+      "upstream": "package/base-files/files/usr/libexec/rescan_nic.sh",
+      "allow_upstream_missing": true
+    }
+  ],
+  "required_integrated": [
+    "target/linux/armsr/base-files/etc/board.d/20_ars2_network",
+    "target/linux/armsr/base-files/lib/upgrade/ars2.sh",
+    "target/linux/armsr/base-files/usr/sbin/ars2-ota",
+    "target/linux/armsr/files/arch/arm64/boot/dts/realtek/rtd1296-ars2.dts"
+  ],
+  "forbidden_integrated": [
+    "bin/rescan_nic"
+  ]
+}
