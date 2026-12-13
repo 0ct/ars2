@@ -61,6 +61,12 @@
       "upstream": "feeds/packages/net/xfrpc"
     },
     {
+      "id": "lzo-cmake4",
+      "strategy": "strict-patch",
+      "local": "scripts-mac/patch_lzo_cmake.py",
+      "upstream": "feeds/packages/libs/lzo"
+    },
+    {
       "id": "runtime-packages",
       "strategy": "overlay",
       "local": "istoreos-tree/config.fragment",
