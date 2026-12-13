@@ -76,6 +76,7 @@ sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查�
 | 文件 | 内容 |
 | --- | --- |
 | [PROJECT.md](PROJECT.md) | 技术规格、支持矩阵、产物哈希、性能和限制 |
+| [SYSTEM-ARCHITECTURE.md](SYSTEM-ARCHITECTURE.md) | 当前系统、旧 SDK 对照和候选集成的架构边界 |
 | [UPGRADE.md](UPGRADE.md) | sysupgrade 格式、写入顺序、故障与 rescue 恢复 |
 | [HARDWARE.md](HARDWARE.md) | 网口、存储、GPIO、性能和未实现硬件能力 |
 | [HARDWARE-EVIDENCE.md](HARDWARE-EVIDENCE.md) | HWNAT、LED、调频和电源管理的一手证据与反汇编 |
@@ -88,6 +89,7 @@ sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查�
 ## 源码组织
 
 - `rtd1296-ars2.dts`：ARS2 设备树主副本。
+- `components.json`：自研组件、上游对应路径及集成后禁止/必需项的机器可读清单。
 - `port/`：厂商驱动主副本，修复必须回写对应目录。
 - `istoreos-tree/`：应用到上游的 ARS2 覆盖层，不是完整上游镜像。
 - `ref/`：参考文件、构建注入文件和公开签名公钥。
