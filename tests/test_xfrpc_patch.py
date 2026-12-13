@@ -78,6 +78,8 @@ class XfrpcPatchTest(unittest.TestCase):
             init, view = self.apply_patch(Path(temporary))
             self.assertEqual(init.count('config_foreach handle_luci_proxy xfrpc "$conf_file"'), 1)
             self.assertEqual(init.count("handle_luci_proxy() {"), 1)
+            self.assertNotIn("\r", init)
+            self.assertNotIn("\r", view)
             self.assertIn('config_get proxy_type "$section" type', init)
             for proxy_type in ("tcp", "http", "https", "socks5", "iod"):
                 self.assertIn(f'{proxy_type}) handle_{proxy_type} "$section" "$config"', init)

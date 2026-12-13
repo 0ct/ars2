@@ -79,8 +79,8 @@ service_triggers() {
 \t\to = s.taboption('init', form.ListValue, 'loglevel', _('Log level'), 
 """
     text = replace_once(view_path, text, old_startup, new_startup)
-    init_path.write_text(init_text, encoding="utf-8")
-    view_path.write_text(text, encoding="utf-8")
+    init_path.write_text(init_text, encoding="utf-8", newline="\n")
+    view_path.write_text(text, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":
