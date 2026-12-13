@@ -55,11 +55,12 @@ and whether the callback is entered.
  };
  
  static const struct watchdog_info rtd119x_wdt_info = {
-@@ -98,6 +124,7 @@
+@@ -98,7 +124,8 @@
  {
  	struct device *dev = &pdev->dev;
  	struct rtd119x_watchdog_device *data;
 +	int ret;
+ 	unsigned long rate;
  
  	data = devm_kzalloc(dev, sizeof(*data), GFP_KERNEL);
  	if (!data)
