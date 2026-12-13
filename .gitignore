@@ -28,3 +28,7 @@ modules.order
 .tmp_versions/
 __pycache__/
 *.pyc
+
+# Rust 验收工具构建与本地交付产物
+tools/ars2-cli/target/
+tools/ars2-cli/dist/

@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE_MAKEFILE = ROOT / "istoreos-tree/target/linux/armsr/image/Makefile"
+BUILD_WORKFLOW = ROOT / ".github/workflows/build.yml"
 PATCH = ROOT / "scripts/patch_kernel_olddefconfig.py"
 SPEC = importlib.util.spec_from_file_location("patch_kernel_olddefconfig", PATCH)
 MODULE = importlib.util.module_from_spec(SPEC)
@@ -40,6 +41,17 @@ class ARS2ImagePipelineTest(unittest.TestCase):
         text = CONFIG.read_text(encoding="utf-8")
         self.assertIn("CONFIG_PACKAGE_kmod-fs-exfat=y", text)
         self.assertIn("CONFIG_PACKAGE_openssh-sftp-server=y", text)
+    def test_upstream_lock_prs_trigger_build(self):
+        text = BUILD_WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("pull_request:", text)
+        self.assertIn("- upstream.lock", text)
+
+    def test_acceptance_cli_is_verified(self):
+        text = BUILD_WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("working-directory: tools/ars2-cli", text)
+        self.assertIn("cargo clippy --all-targets -- -D warnings", text)
+        self.assertIn("cargo test", text)
+        self.assertIn("cargo build --release", text)
 
 
 if __name__ == "__main__":

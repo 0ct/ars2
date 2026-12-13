@@ -19,6 +19,9 @@ make verify    # Python 单元测试、Shell、ShellCheck 和 diff 静态检查
 | `scripts/prepare_upstream.py` | 按 lock 获取固定上游，不允许意外前进到分支头 |
 | `scripts/check_upstream.py` | 生成供人工审核的上游 lock 更新 |
 | `scripts/prepare_go.py` | 下载并校验固定 Go 工具链 |
+| `scripts/ci_firmware_fingerprint.py` | 对固件输入、runner ABI 和签名模式计算内容寻址 SHA-256 |
+| `scripts/ci_normalize_source_times.py` | 将 CI 源文件时间归一到锁定提交，避免全新克隆使 OpenWrt host stamp 失效 |
+| `scripts/ci_validate_image.py` | 打包受校验的验证上下文，并对新构建或缓存镜像执行完整 CI 验证 |
 | `scripts/apply_ars2.sh` | 注入 DTS、驱动、配置、页面和系统修复 |
 | `scripts/package_kmod_repo.py` | 生成精确 ABI 的签名 kmod 仓库并拒绝元数据污染 |
 | `scripts-mac/mac_integrate.sh` | 在无 KDIR 的全新树或已有构建树中统一集成 eMMC、GMAC、SATA 和 HWNAT |
