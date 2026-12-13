@@ -18,11 +18,12 @@ def main():
     init_path = Path(sys.argv[1])
     view_path = Path(sys.argv[2])
     text = init_path.read_text(encoding="utf-8")
-    text = replace_once(
-        init_path,
-        text,
-        "service_triggers() {\n",
-        """handle_luci_proxy() {
+    if "handle_luci_proxy() {" not in text:
+        text = replace_once(
+            init_path,
+            text,
+            "service_triggers() {\n",
+            """handle_luci_proxy() {
 	local section="$1"
 	local config="$2"
 	local proxy_type
@@ -44,13 +45,56 @@ def main():
 
 service_triggers() {
 """,
-    )
+        )
     text = replace_once(
         init_path,
         text,
         '\tconfig_foreach handle_xfrpc xfrpc "$conf_file"\n',
         '\tconfig_foreach handle_xfrpc xfrpc "$conf_file"\n'
         '\tconfig_foreach handle_luci_proxy xfrpc "$conf_file"\n',
+    )
+    text = replace_once(
+        init_path,
+        text,
+        "handle_http() {\n",
+        """handle_udp() {
+	local section="$1"
+	local config="$2"
+
+	uci_validate_section xfrpc udp $section \
+		'enabled:bool:1' \
+		'local_ip:host' \
+		'local_port:uinteger' \
+		'remote_port:uinteger' \
+		'start_time:string' \
+		'end_time:string'
+
+	[ $enabled = 0 ] && return
+	echo "[${section}]" >> "$config"
+	echo "type = udp" >> "$config"
+	[ -z "$local_ip" ] || echo "local_ip = $local_ip" >> "$config"
+	[ -z "$local_port" ] || echo "local_port = $local_port" >> "$config"
+	[ -z "$remote_port" ] || echo "remote_port = $remote_port" >> "$config"
+	[ -z "$start_time" ] || echo "start_time = $start_time" >> "$config"
+	[ -z "$end_time" ] || echo "end_time = $end_time" >> "$config"
+}
+
+handle_http() {
+""",
+    )
+    text = replace_once(
+        init_path,
+        text,
+        '\t\ttcp) handle_tcp "$section" "$config" ;;\n',
+        '\t\ttcp) handle_tcp "$section" "$config" ;;\n'
+        '\t\tudp) handle_udp "$section" "$config" ;;\n',
+    )
+    text = replace_once(
+        init_path,
+        text,
+        '\tconfig_foreach handle_tcp tcp "$conf_file"\n',
+        '\tconfig_foreach handle_tcp tcp "$conf_file"\n'
+        '\tconfig_foreach handle_udp udp "$conf_file"\n',
     )
     init_text = text
     text = view_path.read_text(encoding="utf-8")
@@ -78,6 +122,24 @@ service_triggers() {
 
 \t\to = s.taboption('init', form.ListValue, 'loglevel', _('Log level'), 
 """
+    text = replace_once(
+        view_path,
+        text,
+        "Valid values include \"tcp\", \"http\", \"https\".",
+        "Valid values include \"tcp\", \"udp\", \"http\", \"https\".",
+    )
+    text = replace_once(
+        view_path,
+        text,
+        "\t\to.value('tcp');\n",
+        "\t\to.value('tcp');\n\t\to.value('udp');\n",
+    )
+    text = replace_once(
+        view_path,
+        text,
+        "\t\to.depends.apply(o, [{type: 'tcp'}]);\n",
+        "\t\to.depends.apply(o, [{type: 'tcp'}, {type: 'udp'}]);\n",
+    )
     text = replace_once(view_path, text, old_startup, new_startup)
     init_path.write_text(init_text, encoding="utf-8", newline="\n")
     view_path.write_text(text, encoding="utf-8", newline="\n")

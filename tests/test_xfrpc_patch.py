@@ -11,13 +11,17 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 
-INIT = """start_service() {
+INIT = """handle_http() {
+	return 0
+}
+start_service() {
 	local conf_file="/var/etc/$NAME.ini"
 
 	> "$conf_file"
 	config_load "$NAME"
 	config_foreach handle_xfrpc xfrpc "$conf_file"
 	config_foreach handle_tcp tcp "$conf_file"
+	config_foreach handle_udp udp "$conf_file"
 	config_foreach handle_http http "$conf_file"
 	config_foreach handle_https https "$conf_file"
 	config_foreach handle_socks5 socks5 "$conf_file"
@@ -51,7 +55,10 @@ VIEW = """return view.extend({
 
 		s = m.section(form.GridSection, 'xfrpc', _('Proxy Settings'));
 		s.option(form.Value, 'type', _('Proxy type'));
-		o = s.taboption('general', form.ListValue, 'type', _('Proxy type'));
+		o = s.taboption('general', form.ListValue, 'type', _('Proxy type'),
+			_('Valid values include "tcp", "http", "https".'));
+		o.value('tcp');
+		o.depends.apply(o, [{type: 'tcp'}]);
 		return m.render();
 	}
 });
@@ -81,12 +88,16 @@ class XfrpcPatchTest(unittest.TestCase):
             self.assertNotIn("\r", init)
             self.assertNotIn("\r", view)
             self.assertIn('config_get proxy_type "$section" type', init)
-            for proxy_type in ("tcp", "http", "https", "socks5", "iod"):
+            for proxy_type in ("tcp", "udp", "http", "https", "socks5", "iod"):
                 self.assertIn(f'{proxy_type}) handle_{proxy_type} "$section" "$config"', init)
             self.assertIn('config_foreach handle_tcp tcp "$conf_file"', init)
             self.assertIn("s.taboption('init', form.Flag, 'enabled'", view)
             self.assertNotIn("form.Flag, 'disabled'", view)
             self.assertEqual(view.count("form.ListValue, 'type'"), 1)
+            self.assertIn("o.value('udp');", view)
+            self.assertIn("[{type: 'tcp'}, {type: 'udp'}]", view)
+            self.assertIn('config_foreach handle_udp udp "$conf_file"', init)
+            self.assertEqual(init.count("handle_udp() {"), 1)
             self.assertNotIn("form.Value, 'type'", view)
 
     def test_unknown_upstream_content_is_rejected(self):
