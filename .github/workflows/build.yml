@@ -2,6 +2,9 @@ name: Build ARS2
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - upstream.lock
 
 permissions:
   contents: read
@@ -11,6 +14,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - name: Install static verification dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+      - name: Static verification
+        run: make verify
+
+  cli:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - name: Verify acceptance CLI
+        working-directory: tools/ars2-cli
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+          cargo build --release
+
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
@@ -25,9 +57,55 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential ca-certificates ccache clang cmake curl file flex gawk gettext git libelf-dev libncurses-dev libssl-dev lua5.1 ninja-build perl pkg-config python3 python3-dev rsync shellcheck squashfs-tools swig unzip wget zlib1g-dev zstd
+          sudo apt-get install -y build-essential ca-certificates ccache clang cmake curl file flex gawk gettext git libelf-dev libncurses-dev libssl-dev lua5.1 ninja-build perl pkg-config python3 python3-dev rsync shellcheck squashfs-tools swig time unzip wget zlib1g-dev zstd
+
+      - name: Record runner resources
+        run: |
+          nproc
+          lscpu
+          free -h
+          df -h "$GITHUB_WORKSPACE"
+          test ! -r /sys/fs/cgroup/cpu.max || cat /sys/fs/cgroup/cpu.max
+          test ! -r /sys/fs/cgroup/memory.max || cat /sys/fs/cgroup/memory.max
+
+      - name: Fingerprint firmware inputs
+        id: firmware_inputs
+        env:
+          ARS2_HAS_PERSISTENT_SIGNING_KEY: ${{ secrets.ARS2_SYSUPGRADE_SIGNING_KEY != '' }}
+        run: python3 scripts/ci_firmware_fingerprint.py --output .cache/ars2-firmware-fingerprint.json --github-output "$GITHUB_OUTPUT"
+
+      - name: Restore validated firmware
+        id: firmware_cache
+        uses: actions/cache/restore@v6
+        with:
+          path: output
+          key: ars2-firmware-v1-${{ steps.firmware_inputs.outputs.sha256 }}
+
+      - name: Validate cached sysupgrade
+        id: cached_validation
+        if: steps.firmware_cache.outputs.cache-hit == 'true'
+        continue-on-error: true
+        run: python3 scripts/ci_validate_image.py
+
+      - name: Determine whether full build is required
+        id: build_required
+        env:
+          CACHE_HIT: ${{ steps.firmware_cache.outputs.cache-hit }}
+          CACHED_VALIDATION: ${{ steps.cached_validation.outcome }}
+        run: |
+          required=false
+          if [ "$CACHE_HIT" != true ] || [ "$CACHED_VALIDATION" = failure ]; then
+            required=true
+          fi
+          if [ "$required" = true ] && [ "$CACHE_HIT" = true ]; then
+            echo 'Cached firmware failed validation; rebuilding all firmware inputs.' | tee -a "$GITHUB_STEP_SUMMARY"
+            rm -rf output
+          fi
+          echo "required=$required" >> "$GITHUB_OUTPUT"
+          echo "Firmware full build required: $required" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Restore source downloads
+        if: steps.build_required.outputs.required == 'true'
         id: downloads_cache
         uses: actions/cache/restore@v6
         with:
@@ -37,6 +115,7 @@ jobs:
             ars2-dl-
 
       - name: Restore Go bootstrap
+        if: steps.build_required.outputs.required == 'true'
         id: go_cache
         uses: actions/cache/restore@v6
         with:
@@ -46,6 +125,7 @@ jobs:
             ars2-go-
 
       - name: Restore host build tools
+        if: steps.build_required.outputs.required == 'true'
         id: host_cache
         uses: actions/cache/restore@v6
         with:
@@ -57,6 +137,7 @@ jobs:
           key: ars2-host-v1-ubuntu24-${{ hashFiles('upstream.lock', 'istoreos-tree/config.fragment', 'scripts/apply_ars2.sh', 'scripts/prepare_upstream.py', 'istoreos-tree/package/system/ucert/**') }}
 
       - name: Restore compiler cache
+        if: steps.build_required.outputs.required == 'true'
         uses: actions/cache/restore@v6
         with:
           path: .cache/ccache
@@ -64,23 +145,31 @@ jobs:
           restore-keys: |
             ars2-ccache-
 
-      - name: Static verification
-        run: make verify
-
       - name: Prepare ARS2 source tree
-        run: make prepare
+        if: steps.build_required.outputs.required == 'true'
+        run: /usr/bin/time -v make prepare
 
-      - name: Test QuickStart backend
+      - name: Normalize source timestamps for host cache reuse
+        if: steps.build_required.outputs.required == 'true'
+        run: python3 scripts/ci_normalize_source_times.py
+
+      - name: Test QuickStart backend from source
+        if: steps.build_required.outputs.required == 'true'
         run: lua5.1 .build/istoreos/feeds/nas_luci/luci/luci-app-quickstart/tests/security_regression.lua .build/istoreos/feeds/nas_luci/luci/luci-app-quickstart
 
+      - name: Test QuickStart backend from validated cache
+        if: steps.build_required.outputs.required == 'false'
+        run: lua5.1 output/ars2-validation-context/quickstart/tests/security_regression.lua output/ars2-validation-context/quickstart
+
       - name: Refresh exact host cache timestamps
-        if: steps.host_cache.outputs.cache-hit == 'true'
+        if: steps.build_required.outputs.required == 'true' && steps.host_cache.outputs.cache-hit == 'true'
         run: |
           find .build/istoreos/staging_dir/host .build/istoreos/staging_dir/hostpkg \
             .build/istoreos/build_dir/host .build/istoreos/build_dir/hostpkg \
             -type f -exec touch {} +
 
       - name: Prepare persistent package signing keys
+        if: steps.build_required.outputs.required == 'true'
         env:
           ARS2_SYSUPGRADE_SIGNING_KEY: ${{ secrets.ARS2_SYSUPGRADE_SIGNING_KEY }}
         run: |
@@ -88,8 +177,8 @@ jobs:
             printf '%s\n' "$ARS2_SYSUPGRADE_SIGNING_KEY" > .build/istoreos/key-build
             chmod 600 .build/istoreos/key-build
             cp ref/ars2-sysupgrade-signing-public-key.pub .build/istoreos/key-build.pub
-            make -C .build/istoreos tools/libdeflate/compile tools/ninja/compile tools/ccache/compile
-            make -C .build/istoreos package/system/ucert/host/compile V=s
+            /usr/bin/time -v make --debug=b -C .build/istoreos tools/libdeflate/compile tools/ninja/compile tools/ccache/compile
+            /usr/bin/time -v make --debug=b -C .build/istoreos package/system/ucert/host/compile V=s
             export PATH="$PWD/.build/istoreos/staging_dir/host/bin:$PATH"
             .build/istoreos/staging_dir/host/bin/ucert -I \
               -c .build/istoreos/key-build.ucert \
@@ -101,16 +190,19 @@ jobs:
           fi
 
       - name: Download all sources
-        run: time make -C .build/istoreos -j"$(nproc)" download
+        if: steps.build_required.outputs.required == 'true'
+        run: /usr/bin/time -v make -C .build/istoreos -j"$(nproc)" download
 
       - name: Reset compiler statistics
+        if: steps.build_required.outputs.required == 'true'
         run: ccache --zero-stats
 
       - name: Build ARS2
-        run: time make -C .build/istoreos -j"$(nproc)" V=s
+        if: steps.build_required.outputs.required == 'true'
+        run: /usr/bin/time -v make -C .build/istoreos -j"$(nproc)" V=s
 
       - name: Report compiler statistics
-        if: always()
+        if: always() && steps.build_required.outputs.required == 'true'
         run: |
           {
             echo '## Compiler cache statistics'
@@ -121,44 +213,24 @@ jobs:
             echo '```'
             du -sh .cache/ccache .build/istoreos/dl .cache/go
             echo '```'
+            echo '## Runner resources after build'
+            echo '```'
+            free -h
+            test ! -r /sys/fs/cgroup/memory.peak || cat /sys/fs/cgroup/memory.peak
+            test ! -r /sys/fs/cgroup/cpu.stat || cat /sys/fs/cgroup/cpu.stat
+            echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Validate generated sysupgrade
-        run: |
-          export PATH="$PWD/.build/istoreos/staging_dir/host/bin:$PATH"
-          mkdir -p output
-          .build/istoreos/staging_dir/host/bin/fwtool -q -s output/ars2-ci.ucert .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img
-          .build/istoreos/staging_dir/host/bin/fwtool -q -T -s /dev/null .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img | \
-            .build/istoreos/staging_dir/host/bin/ucert -V -m - -c output/ars2-ci.ucert -p .build/istoreos/key-build.pub
-          python3 scripts-mac/make_rescue_pack.py ci .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img ref/ars2-fwtable-base.bin 408b95169a562b41bae850650287f5844580f5ad9b4b5dcfd0f9cd7c06d07481
-          test ! -e .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-generic-initramfs-kernel.bin
-          test ! -e .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-generic-squashfs-combined-efi.img.gz
-          test ! -e .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-rootfs.cpio.gz
-          test ! -e .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-targz-rootfs.tar.gz
-          unsquashfs -ls output/ars2-p1-ci.pad.img > output/ars2-rootfs-files.txt
-          ! grep -q '/usr/bin/containerd-stress$' output/ars2-rootfs-files.txt
-          for required in /usr/bin/dockerd /usr/bin/containerd /usr/bin/ctr /usr/sbin/runc /usr/bin/containerd-shim-runc-v2; do
-            grep -q "${required}$" output/ars2-rootfs-files.txt
-          done
-          grep -Eq '/lib/modules/[^/]+/exfat.ko$' output/ars2-rootfs-files.txt || { echo 'missing exfat.ko in rootfs'; exit 1; }
-          grep -q '/usr/libexec/sftp-server$' output/ars2-rootfs-files.txt || { echo 'missing sftp-server in rootfs'; exit 1; }
-          python3 - <<'PY'
-          import json, re
-          from pathlib import Path
-          packages = Path('.build/istoreos/bin/targets/armsr/armv8/packages')
-          kernels = list(packages.glob('kernel-*.apk'))
-          assert len(kernels) == 1
-          match = re.fullmatch(r'kernel-([0-9.]+)~([0-9a-f]+)-r([0-9]+)\.apk', kernels[0].name)
-          assert match
-          Path('output/ars2-kernel-metadata.json').write_text(json.dumps({'kernel_vermagic': match[2]}) + '\n')
-          PY
+        if: steps.build_required.outputs.required == 'true'
+        run: python3 scripts/ci_validate_image.py --pack
 
       - name: Upload validated build
         uses: actions/upload-artifact@v7
         with:
           name: ars2-ci-${{ github.run_id }}
           path: |
-            .build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img
+            output/ars2-sysupgrade.img
             output/ars2-p1-ci.pad.img
             output/ars2-fwtable-ci.bin
             output/ars2-kernel-metadata.json
@@ -168,7 +240,7 @@ jobs:
           retention-days: 14
 
       - name: Save host build tools
-        if: success() && steps.host_cache.outputs.cache-hit != 'true'
+        if: success() && steps.build_required.outputs.required == 'true' && steps.host_cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
@@ -179,29 +251,36 @@ jobs:
           key: ars2-host-v1-ubuntu24-${{ hashFiles('upstream.lock', 'istoreos-tree/config.fragment', 'scripts/apply_ars2.sh', 'scripts/prepare_upstream.py', 'istoreos-tree/package/system/ucert/**') }}
 
       - name: Save source downloads
-        if: success() && steps.downloads_cache.outputs.cache-hit != 'true'
+        if: success() && steps.build_required.outputs.required == 'true' && steps.downloads_cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: .build/istoreos/dl
           key: ars2-dl-${{ hashFiles('upstream.lock') }}
 
       - name: Save Go bootstrap
-        if: success() && steps.go_cache.outputs.cache-hit != 'true'
+        if: success() && steps.build_required.outputs.required == 'true' && steps.go_cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: .cache/go
           key: ars2-go-${{ hashFiles('scripts/prepare_go.py') }}
 
       - name: Save compiler cache
-        if: success()
+        if: success() && steps.build_required.outputs.required == 'true'
         uses: actions/cache/save@v6
         with:
           path: .cache/ccache
           key: ars2-ccache-${{ github.run_id }}
 
+      - name: Save validated firmware
+        if: success() && steps.build_required.outputs.required == 'true' && steps.firmware_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: output
+          key: ars2-firmware-v1-${{ steps.firmware_inputs.outputs.sha256 }}
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [static, cli, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -222,7 +301,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p dist
-          cp release/.build/istoreos/bin/targets/armsr/armv8/istoreos-armsr-armv8-ars2-squashfs-sysupgrade.img dist/ars2-sysupgrade.img
+          cp release/output/ars2-sysupgrade.img dist/ars2-sysupgrade.img
           cp release/ref/ars2-sysupgrade-signing-public-key.pub dist/
           python3 - <<'PY'
           import hashlib, json

@@ -5,7 +5,7 @@
 ## 功能状态
 
 - 四核 Cortex-A53、约 4 GiB 可用内存，Linux 6.12.94，正常重启与看门狗复位。
-- 真实 CPU 温度、QuickStart 温度显示和 85°C 自动风扇控制。
+- 真实 CPU 温度、QuickStart 温度显示和 85°C 风扇 GPIO 控制；当前设备没有主动散热风扇，散热验收以实测温度为准。
 - 板载 `eth0` WAN 和 `eth1` LAN，支持 IPv4/IPv6、软件 NAT 和公共/运营商 DNS。
 - LuCI、iStore、QuickStart、ttyd、DiskMan 和 Docker/Compose。
 - SATA 原分区挂载、eMMC overlay 持久化、USB RTL8153B 维护网络。
@@ -61,7 +61,7 @@ make -C .build/istoreos ... # 已准备构建树中的 OpenWrt 目标
 
 ## CI 与签名
 
-构建只在 **Actions → Build ARS2 → Run workflow** 手动启动，不因 push、PR 或创建 tag 自动运行。可手动选择 main 或已有 tag；选择 `v*` tag 运行时会生成 prerelease。CI 先下载全部源码，再编译、校验和上传必要产物。
+构建可在 **Actions → Build ARS2 → Run workflow** 手动启动；仅当 PR 修改 `upstream.lock` 时自动运行同一套构建验证，避免未经编译的上游更新被合入。可手动选择 main 或已有 tag；选择 `v*` tag 运行时会生成 prerelease。静态检查、Rust CLI 和固件构建并行执行，Release 等待全部检查通过。固件产物按输入内容、runner ABI 和签名模式缓存；命中后仍重新执行签名、payload、rootfs、QuickStart 和主机端测试，缓存验证失败会自动完整重建。
 
 仓库使用持久 secret `ARS2_SYSUPGRADE_SIGNING_KEY` 对 sysupgrade 进行 OpenWrt usign/ucert 签名。固定公钥位于 `ref/ars2-sysupgrade-signing-public-key.pub`，CI 会校验签名身份。
 
@@ -85,6 +85,7 @@ sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查�
 | [ROADMAP.md](ROADMAP.md) | 按优先级排列的修复任务、依赖和验收标准 |
 | [OPTIMIZATION.md](OPTIMIZATION.md) | 构建、镜像、运行时和维护成本的优化边界 |
 | [scripts/README.md](scripts/README.md) | 构建、打包和上游同步工具 |
+| [tools/ars2-cli/README.md](tools/ars2-cli/README.md) | Windows、Linux、macOS 主机端验收工具，以及新会话直接调用说明 |
 
 ## 源码组织
 
@@ -95,5 +96,5 @@ sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查�
 - `ref/`：参考文件、构建注入文件和公开签名公钥。
 - `scripts/`、`scripts-mac/`：当前构建与恢复工具。
 - `scripts-windows/`：Windows/Python 跨平台只读监测工具。
-- `tools/ars2-cli/`：Rust 编写的 Windows 只读验收、报告与发布资产核验工具。
+- `tools/ars2-cli/`：Rust 编写的跨平台只读验收、报告与发布资产核验工具；新会话先读其 README。
 - `output/`、`backup/`：本地构建和恢复材料，不进入 Git。
