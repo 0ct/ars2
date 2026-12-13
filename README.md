@@ -61,7 +61,7 @@ make -C .build/istoreos ... # 已准备构建树中的 OpenWrt 目标
 
 ## CI 与签名
 
-构建可在 **Actions → Build ARS2 → Run workflow** 手动启动；仅当 PR 修改 `upstream.lock` 时自动运行同一套构建验证，避免未经编译的上游更新被合入。可手动选择 main 或已有 tag；选择 `v*` tag 运行时会生成 prerelease。CI 先执行 Rust 验收 CLI 的格式、Clippy、测试和 release 构建，再下载全部源码，编译、校验和上传必要固件产物。
+构建可在 **Actions → Build ARS2 → Run workflow** 手动启动；仅当 PR 修改 `upstream.lock` 时自动运行同一套构建验证，避免未经编译的上游更新被合入。可手动选择 main 或已有 tag；选择 `v*` tag 运行时会生成 prerelease。静态检查、Rust CLI 和固件构建并行执行，Release 等待全部检查通过。固件产物按输入内容、runner ABI 和签名模式缓存；命中后仍重新执行签名、payload、rootfs、QuickStart 和主机端测试，缓存验证失败会自动完整重建。
 
 仓库使用持久 secret `ARS2_SYSUPGRADE_SIGNING_KEY` 对 sysupgrade 进行 OpenWrt usign/ucert 签名。固定公钥位于 `ref/ars2-sysupgrade-signing-public-key.pub`，CI 会校验签名身份。
 

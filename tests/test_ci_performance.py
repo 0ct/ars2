@@ -1,0 +1,122 @@
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILD_WORKFLOW = ROOT / ".github/workflows/build.yml"
+
+
+def load_module(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+FINGERPRINT = load_module("ci_firmware_fingerprint")
+VALIDATE = load_module("ci_validate_image")
+
+
+class FirmwareFingerprintTest(unittest.TestCase):
+    def test_content_mode_and_signing_identity_change_digest(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "port/driver.c"
+            source.parent.mkdir()
+            source.write_text("int main(void) { return 0; }\n", encoding="utf-8")
+            entries = [("port/driver.c", "100644")]
+            baseline = FINGERPRINT.fingerprint_files(root, entries, "persistent")
+            self.assertEqual(baseline, FINGERPRINT.fingerprint_files(root, entries, "persistent"))
+            self.assertNotEqual(
+                baseline, FINGERPRINT.fingerprint_files(root, entries, "ephemeral")
+            )
+            self.assertNotEqual(
+                baseline,
+                FINGERPRINT.fingerprint_files(root, entries, "persistent", "Linux|X64|new-image"),
+            )
+            self.assertNotEqual(
+                baseline,
+                FINGERPRINT.fingerprint_files(root, [("port/driver.c", "100755")], "persistent"),
+            )
+            source.write_text("int main(void) { return 1; }\n", encoding="utf-8")
+            self.assertNotEqual(baseline, FINGERPRINT.fingerprint_files(root, entries, "persistent"))
+
+    def test_non_firmware_files_are_excluded(self):
+        for path in (
+            "README.md",
+            "scripts/README.md",
+            "tests/test_ci_performance.py",
+            "tools/ars2-cli/src/main.rs",
+            "scripts-windows/ars2_stability.py",
+            ".github/workflows/upstream.yml",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(FINGERPRINT.is_firmware_input(path))
+        for path in (
+            "upstream.lock",
+            "rtd1296-ars2.dts",
+            "port/clk-ars2-scpu.c",
+            "scripts/apply_ars2.sh",
+            ".github/workflows/build.yml",
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(FINGERPRINT.is_firmware_input(path))
+
+
+class ValidationContextTest(unittest.TestCase):
+    def test_context_detects_corruption_and_extra_files(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            context = Path(temporary) / "context"
+            context.mkdir()
+            (context / "tool").write_bytes(b"verified tool")
+            VALIDATE.write_context_manifest(context)
+            VALIDATE.verify_context(context)
+            (context / "tool").write_bytes(b"corrupted")
+            with self.assertRaises(SystemExit):
+                VALIDATE.verify_context(context)
+
+    def test_context_manifest_includes_nested_manifests(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            context = Path(temporary) / "context"
+            nested = context / "quickstart"
+            nested.mkdir(parents=True)
+            (nested / "manifest.json").write_text("{}", encoding="utf-8")
+            VALIDATE.write_context_manifest(context)
+            manifest = json.loads((context / "manifest.json").read_text(encoding="utf-8"))
+            self.assertIn("quickstart/manifest.json", manifest["files"])
+            VALIDATE.verify_context(context)
+            (context / "unexpected").write_bytes(b"extra")
+            with self.assertRaises(SystemExit):
+                VALIDATE.verify_context(context)
+
+
+class PerformanceWorkflowTest(unittest.TestCase):
+    def test_cached_firmware_is_revalidated_and_release_waits_for_all_checks(self):
+        text = BUILD_WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("ars2-firmware-v1-${{ steps.firmware_inputs.outputs.sha256 }}", text)
+        self.assertIn("python3 scripts/ci_validate_image.py --pack", text)
+        self.assertIn("id: cached_validation", text)
+        self.assertIn("continue-on-error: true", text)
+        self.assertIn("Cached firmware failed validation; rebuilding all firmware inputs.", text)
+        self.assertIn("Test QuickStart backend from validated cache", text)
+        self.assertIn("needs: [static, cli, build]", text)
+
+    def test_full_build_steps_have_an_explicit_cache_miss_guard(self):
+        text = BUILD_WORKFLOW.read_text(encoding="utf-8")
+        for step in (
+            "Prepare ARS2 source tree",
+            "Prepare persistent package signing keys",
+            "Download all sources",
+            "Build ARS2",
+            "Validate generated sysupgrade",
+        ):
+            with self.subTest(step=step):
+                block = text.split(f"- name: {step}\n", 1)[1].split("\n      - name:", 1)[0]
+                self.assertIn("steps.build_required.outputs.required == 'true'", block)
+
+
+if __name__ == "__main__":
+    unittest.main()
