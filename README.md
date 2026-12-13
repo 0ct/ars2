@@ -93,4 +93,5 @@ sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查�
 - `ref/`：参考文件、构建注入文件和公开签名公钥。
 - `scripts/`、`scripts-mac/`：当前构建与恢复工具。
 - `scripts-windows/`：Windows/Python 跨平台只读监测工具。
+- `tools/ars2-cli/`：Rust 编写的 Windows 只读验收、报告与发布资产核验工具。
 - `output/`、`backup/`：本地构建和恢复材料，不进入 Git。
