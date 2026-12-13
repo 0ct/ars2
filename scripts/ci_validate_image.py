@@ -116,7 +116,7 @@ def pack_context(root, output):
         binary = build / "staging_dir/host/bin" / name
         destination = binary_directory / name
         shutil.copy2(binary, destination)
-        collect_dependencies(destination, library_directory)
+        collect_dependencies(binary, library_directory)
     quickstart = build / "feeds/nas_luci/luci/luci-app-quickstart"
     if not (quickstart / "tests/security_regression.lua").is_file():
         raise SystemExit("QuickStart validation source is missing")
