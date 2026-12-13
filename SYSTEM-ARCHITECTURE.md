@@ -27,7 +27,7 @@ flowchart TB
             L2["Realtek HWNAT<br/>已知为 L2 数据面"]
             ROUTE["Linux 路由与软件 NAT"]
             FW["firewall4 · nftables"]
-            DNS["dnsmasq<br/>当前精简版，未含 nftset"]
+            DNS["dnsmasq<br/>当前真机精简版；候选 full/nftset"]
         end
 
         subgraph SERVICES["系统服务"]
