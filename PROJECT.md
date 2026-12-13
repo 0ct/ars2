@@ -35,7 +35,7 @@
 | 看门狗 | RTD119X restart | 正常重启多次验证 |
 | 升级 | 强制 usign/ucert 验签的 ARS2 sysupgrade | 本地签名镜像的命令行校验与升级、配置保留和断电恢复通过；页面与命令行共用相同校验实现 |
 | I2C / PMIC | ARS2 专用 DesignWare 轮询 + G2227 客户端 | VERSION=0xdb，DC2 selector 和实际 `cpudvs` 可重复读回 |
-| 受限 DVFS | cpufreq-dt、userspace governor、800/900 MHz | 900 MHz/900 mV 与 800 MHz/875 mV 已验证；20 次往返和并发 ping 通过，仅限本地候选 |
+| 受限 DVFS | cpufreq-dt、userspace governor、800/900 MHz | 900 MHz/900 mV 与 800 MHz/875 mV 已验证；20 次往返和并发 ping 通过；合并候选已包含，正式 stable 不包含 |
 
 QuickStart 首页“固件更新”指向 `/admin/system/flash`。当前用户配置的 WAN zone `input=ACCEPT` 必须保留，LAN 管理可用。
 
