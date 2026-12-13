@@ -2,6 +2,9 @@ name: Build ARS2
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - upstream.lock
 
 permissions:
   contents: read

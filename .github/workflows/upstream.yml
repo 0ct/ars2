@@ -19,12 +19,19 @@ jobs:
           fetch-depth: 1
 
       - name: Check locked upstreams
-        run: python3 scripts/check_upstream.py
+        run: |
+          python3 scripts/check_upstream.py
+          git diff --stat -- upstream.lock >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create reviewed update PR
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          existing=$(gh pr list --state open --json number,headRefName --jq '.[] | select(.headRefName | startswith("upstream-sync/")) | .number' | head -n 1)
+          if [ -n "$existing" ]; then
+            echo "Review existing upstream PR #$existing before creating another." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if git diff --quiet -- upstream.lock; then
             exit 0
           fi
