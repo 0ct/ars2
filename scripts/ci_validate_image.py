@@ -112,7 +112,7 @@ def pack_context(root, output):
     library_directory = context / "lib"
     binary_directory.mkdir(parents=True)
     library_directory.mkdir()
-    for name in ("fwtool", "ucert"):
+    for name in ("fwtool", "ucert", "usign"):
         binary = build / "staging_dir/host/bin" / name
         destination = binary_directory / name
         shutil.copy2(binary, destination)

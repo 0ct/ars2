@@ -94,6 +94,10 @@ class ValidationContextTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 VALIDATE.verify_context(context)
 
+    def test_context_includes_usign_required_by_fwtool(self):
+        text = (ROOT / "scripts/ci_validate_image.py").read_text(encoding="utf-8")
+        self.assertIn('for name in ("fwtool", "ucert", "usign"):', text)
+
 
 class SourceTimestampTest(unittest.TestCase):
     def test_source_times_are_stable_without_touching_build_outputs(self):
