@@ -9,10 +9,10 @@
 ### KI-08：CPU 调频、调压和厂商电源管理未完整适配
 
 - 官方 21.02.3 提供 `cpufreq-dt`、300–1400 MHz OPP 和 G2227 `cpudvs` 调压路径；当前 25.12 已用只读寄存器探针实测为 **800 MHz**（SCPU PLL 1.6 GHz、分频 2），空闲和约 936 Mbit/s 吞吐负载下均为 800 MHz。
-- 当前缺少覆盖官方全部档位的 RTD129x DVFS，但 800/900 MHz 已完成真实调频调压验收。G2227 VERSION=0xdb，首次启动读回 1000000 µV；专用候选在 900 MHz 时为 900000 µV，回到 800 MHz 时为 875000 µV。20 次往返、25/25 并发网关 ping、SATA CRC=0、Jellyfin healthy 均通过。默认 DTS 仍不挂 cpu-supply，实验开关默认关闭；不得据此直接开放其他频率。
+- 当前缺少覆盖官方全部档位的 RTD129x DVFS，但 800/900 MHz 已完成真实调频调压验收。G2227 VERSION=0xdb，首次启动读回 1000000 µV；专用候选在 900 MHz 时为 900000 µV，回到 800 MHz 时为 875000 µV。20 次往返、25/25 并发网关 ping、SATA CRC=0、Jellyfin healthy 均通过。主线合并候选已补齐通用 CPUFreq、OPP、userspace 和 olddefconfig；默认 DTS 仍不挂 cpu-supply，不得据此直接开放其他频率。
 - 官方采集证明最高档为 1400 MHz、1.1 V，但官方空闲时的实际 governor 和降频分布尚未采集，因此不能直接宣称当前性能或功耗一定更差。
 - G2227 SOFTOFF 未实现。官方路径要求关机后重新拔插电源，不适合作为默认关机行为。
-- 真实温度、85°C 风扇启动和 82°C 停止已完成，不属于本项缺陷。
+- 真实温度和 85°C/82°C 风扇控制路径已完成验证；当前设备没有主动散热风扇，不能将 GPIO 控制状态当作实际风扇转动证据，散热优化以 DVFS 实测为准。
 
 ### KI-09：部分指示灯和按键行为未完整复刻
 
@@ -23,7 +23,7 @@
 
 ### KI-10：USB 与存储兼容性覆盖有限
 
-已验证当前 RTL8153B 和当前 SATA 磁盘。新增 RTL8153 在另一 USB 口完成 SuperSpeed、千兆 Full、DHCP 和 TCP 吞吐，Fanxiang FF958 U盘完成 USB 2.0 枚举及原始读取；但当前 stable 没有 exFAT 内核驱动，只读挂载 exFAT 会返回未知文件系统。当前 stable `v25.12.5-ars2.8` 没有 exFAT 内核驱动；维护候选 run `47875528868` 已完成真机只读挂载、受控写入/读回/卸载及 SFTP 上传下载，原始证据为 `backup/followup-20261207/usb/` 和 `storage-device-validation.json`。以下组合尚未逐一证明：
+已验证当前 RTL8153B 和当前 SATA 磁盘。新增 RTL8153 在另一 USB 口完成 SuperSpeed、千兆 Full、DHCP 和 TCP 吞吐，Fanxiang FF958 U盘完成 USB 2.0 枚举及原始读取。当前 stable `v25.12.5-ars2.8` 没有 exFAT 内核驱动；维护候选 run `47875528868` 已完成真机只读挂载、受控写入/读回/卸载及 SFTP 上传下载，原始证据为 `backup/followup-20261207/usb/` 和 `storage-device-validation.json`。以下组合尚未逐一证明：
 
 - 双 USB 口的 SuperSpeed 和不同供电负载；
 - 不同 USB/UAS 桥接芯片；
@@ -51,7 +51,7 @@ USB VBUS 映射沿用当前可用的 rescue 配置，与官方主系统描述不
 系统只有一套主 kernel 和 p1。升级只写主 fw table、kernel、DTB 和 p1，不写 bootloader、rescue、gold、MBR、p2、p3 或 SATA。
 
 - 已验证 p1 写入阶段断电后可通过 rescue 恢复，但这不证明所有写入时点都能无人值守恢复。
-- Release 的 `ars2-rescue-flash.sh` 已做语法和哈希绑定检查，最新版本仍需实际 rescue 执行验收。
+- Release 和当前合并候选的 `ars2-rescue-flash.sh` 均已完成真实救援系统执行与恢复后验收；这仍不证明所有写入时点都能无人值守恢复。
 - 恢复守卫只接受绑定基线和已知失效表；未知主表会拒绝写入。跨版本、跨布局和长期恢复材料兼容性需单独验证。
 - 离线设备时间早于证书 `validfrom` 时，验签会正确失败。应先同步时间，禁止使用 `sysupgrade -F` 绕过。
 

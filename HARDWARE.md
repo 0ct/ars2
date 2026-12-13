@@ -24,7 +24,7 @@ ARS2 的板载 WAN/LAN L2 数据面已移植并通过真机验证，软件路由
 
 ## 真机验证
 
-- WAN DHCP、默认网关、公网 IPv4/IPv6 正常；Mac 有线客户端经 ARS2 的真实 IPv4/IPv6 HTTPS 均为 HTTP 200。当前上联协商 100 Mb/s Full，千兆能力需更换已知千兆上联后复测。
+- WAN DHCP、默认网关、公网 IPv4/IPv6 正常；当前为 1000 Mb/s Full，并已完成真实 WAN 单/四流双向吞吐验收。Mac 有线客户端经 ARS2 的真实 IPv4/IPv6 HTTPS 均为 HTTP 200。
 - LAN 客户端获得 `192.168.100.0/24` 地址，TCP 和 HTTP 正常。
 - 独立 netns 验证 LAN→WAN ping、HTTPS 和软件 NAT。
 - 未观察到持续增长的接口错误、RTNL WARN 或 kernel panic。
@@ -43,7 +43,7 @@ ARS2 的板载 WAN/LAN L2 数据面已移植并通过真机验证，软件路由
 | 温控 | RTD129x 传感器，真实 CPU thermal zone 和 hwmon；连续读数及首页显示正常 |
 | I2C / PMIC | DesignWare 轮询与 G2227；VERSION=0xdb，实际 DC2 电压可读回 |
 | 受限 DVFS | 本地候选的 cpufreq-dt + userspace 支持 800/900 MHz；真实调频调压和 20 次往返通过 |
-| 风扇 | MISC GPIO 15，标准 `gpio-fan`；85°C 启动，82°C 停止 |
+| 风扇/温控 | 标准 `gpio-fan` 85°C 启动、82°C 停止的控制路径已验证；当前设备未安装主动散热风扇，实际降温依赖受限 DVFS，不把 GPIO 状态当作物理风扇运行证据 |
 | reset | MISC GPIO 100，低有效，`KEY_RESTART`；只记录事件 |
 | power | ISO GPIO 5，低有效，`KEY_POWER`；只记录事件 |
 | 内存 | 约 4 GiB；两段 RAM 排除 32 MiB MMIO 窗口，3 GiB 逐页读写通过 |
