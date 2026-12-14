@@ -33,6 +33,8 @@ sysupgrade-ars2/
 
 ## 固定 eMMC 布局
 
+以下是长期不可变边界，不因容量、挂载点或性能优化而改变：**不写 bootloader，不改 rescue/gold rescue，始终保留救援入口，sysupgrade 不得破坏 rescue。** 正常升级和定向恢复只允许操作本节明确列出的主 fw table、主 kernel、主 DTB 和 p1；不得借合并分区、清理空间或简化挂载为由改写 MBR、bootloader、rescue/gold、p2、p3 或其他区域。
+
 | 对象 | 目标 | 长度与计算规则 |
 | --- | --- | ---: |
 | 主 fw table | sector 12544，字节 `0x620000` | 512 B |

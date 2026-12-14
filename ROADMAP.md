@@ -47,9 +47,11 @@
 
 **范围**：同步锁定主树和 feeds，保留 ARS2 固定网络、签名升级、存储、看门狗和受限 DVFS；加入 OpenClash 的 fw4/nftables、dnsmasq-full/nftset 和完整依赖，以及 xfrpc/LuCI 的 TCP/UDP 支持。
 
-**当前进展**：static 和 CLI 已通过。lzo、tini、tar、libwebsockets、ttyd、gnutls 已在 run `49257136491` 中真实编译成功；该轮后续因 lucihttp 的 CMake 旧策略失败，未生成 artifact。现已完成 lucihttp 真实源码配置/编译对照，等待新 CI。官方 OpenClash `v0.48.002`、Mihomo `v1.19.35` 的尺寸和散列已锁定，核心 ARM64 可执行性及有效/无效 YAML 预检通过；20 个依赖的真实 defconfig 闭包通过。xfrpc 的真实 UCI TCP/UDP 配置生成和本地 frps 工具预检通过。上述均不等于真机部署或服务验收。
+**当前进展**：旧 run `49295328623` 已因 rpcd-mod-rrdns 的 CMake 旧策略失败，未生成 artifact。lucihttp、rpcd-mod-luci 和 rpcd-mod-rrdns 已纳入严格适配器，后两者的生产 APK 均在 Kiri 真实生成。官方 OpenClash `v0.48.002`、Mihomo `v1.19.35` 的尺寸和散列已锁定，核心 ARM64 可执行性及有效/无效 YAML 预检通过；20 个依赖的真实 defconfig 闭包通过。xfrpc 的真实 UCI TCP/UDP 配置生成和本地 frps 工具预检通过。上述均不等于真机部署或服务验收。
 
-**下一步**：只验收同一 run 的 artifact，生成匹配当前合并候选的定向恢复材料，执行保留配置升级；验证 OpenClash 页面、核心、DNS、IPv4/IPv6、TCP/UDP、故障停止恢复，以及 xfrpc 局域网 frps TCP/UDP。随后回归 Docker、Jellyfin、LinkEase、SATA、overlay 和管理入口，再开始代码冻结候选的最终 24 小时采样。
+Kiri Ubuntu 24.04 的 `ars2-build` 已完成完整固件构建，最后一次恢复构建 5:15.51、退出 0；本地独立测试密钥签名后，验签、payload、布局、rootfs 和既有镜像检查通过，OpenClash/xfrpc 所需文件和 kmod 均存在。`make verify` 的 74 项测试及 ShellCheck 通过。临时测试签名镜像不用于真机，正式 artifact 仍须来自绑定新提交的 CI。第二台独立 `ars2-verify` 用于后续定向验证，不与全量构建共享可写树。
+
+**下一步**：提交并普通 push 已验证修复，绑定新提交启动正式 CI；只验收该 run 的 artifact，生成匹配当前合并候选的定向恢复材料，执行保留配置升级；验证 OpenClash 页面、核心、DNS、IPv4/IPv6、TCP/UDP、故障停止恢复，以及 xfrpc 局域网 frps TCP/UDP。随后回归 Docker、Jellyfin、LinkEase、SATA、overlay 和管理入口，再开始代码冻结候选的最终 24 小时采样。
 
 **边界**：没有真实订阅，使用 DIRECT 配置验证本地闭环；真实节点、订阅更新和 chnroute 标为未测/WIP。PPPoE 继续受真实账号条件限制。没有功率计时不推导功耗，未经多轮复现不修改 RPS/XPS。
 

@@ -41,6 +41,18 @@ PKG_RELEASE:=1
 CMAKE_OPTIONS += \\
 \t-DBUILD_TESTS=OFF
 """,
+    "rpcd-mod-luci": """PKG_NAME:=rpcd-mod-luci
+PKG_VERSION:=20240305
+PKG_RELEASE:=1
+
+CMAKE_OPTIONS += \\
+        -DLIBNL_LIBS=-lnl-tiny \\
+""",
+    "rpcd-mod-rrdns": """PKG_NAME:=rpcd-mod-rrdns
+PKG_VERSION:=20170710
+
+include $(INCLUDE_DIR)/cmake.mk
+""",
 }
 
 
@@ -57,7 +69,7 @@ class Cmake4PatchTest(unittest.TestCase):
             return first.decode("utf-8")
 
     def test_known_packages_are_patched_once(self):
-        for package, release in (("lzo", 5), ("tini", 3), ("libwebsockets", 2), ("ttyd", 2), ("lucihttp", 2)):
+        for package, release in (("lzo", 5), ("tini", 3), ("libwebsockets", 2), ("ttyd", 2), ("lucihttp", 2), ("rpcd-mod-luci", 2), ("rpcd-mod-rrdns", 2)):
             with self.subTest(package=package):
                 patched = self.patch(package, FIXTURES[package])
                 self.assertIn(f"PKG_RELEASE:={release}\n", patched)

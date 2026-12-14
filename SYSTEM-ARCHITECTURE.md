@@ -90,6 +90,16 @@ flowchart TB
     STEERING -. "只作为待测参考" .-> NET
     OPP -. "不能直接移植旧内核档位" .-> THERM
 ```
+
+## 挂载点与介质边界
+
+当前挂载布局不是 eMMC 故障，也不应合并成只保留 `/rom`：
+
+- `/rom` 是 p1 上只读 SquashFS，显示 100% 已用是正常设计；可写配置由 p3 的 `/overlay` 提供，`overlayfs:/overlay` 挂载到 `/` 是同一 overlay 的组合视图，不是另一份重复数据。
+- `/tmp`、`/mnt` 和 `/dev` 是 RAM 中的 tmpfs，不是额外 eMMC 分区。`/mnt` 的 4 MiB 仅用于挂载点隔离，`/dev` 的 512 KiB 用于设备节点；`/tmp` 必须保留，签名 sysupgrade 解包校验、OpenClash/Mihomo 下载和临时测试都依赖它。
+- `/mnt/sda2` 当前来自 SATA 磁盘，与 eMMC p3 是不同物理介质。Docker/Jellyfin 数据继续留在 SATA，避免把容器数据写入 eMMC 或在磁盘未挂载时静默落到错误位置。容器条目的 overlay 也只是同一 SATA 数据面的视图。
+- 不为了消除挂载条目而合并分区，不改变 eMMC 布局，不把 overlay 移到依赖额外硬件的 SATA。永久保持 bootloader、rescue/gold rescue 不变，sysupgrade 不得破坏 rescue。
+
 ## 21.02.3 SDK 针对性对照
 
 旧 SDK 仅用于理解 ARS2 原始设计。当前实现以 25.12.5 源码、当前内核 ABI 和真机读数为准。
