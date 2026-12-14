@@ -11,7 +11,16 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 
-INIT = """handle_http() {
+INIT = """handle_xfrpc() {
+    case "$section" in
+        common)
+            uci_validate_section xfrpc xfrpc common
+            ;;
+    esac
+
+    # Write the validated settings to the config file
+}
+handle_http() {
 	return 0
 }
 start_service() {
@@ -32,73 +41,54 @@ service_triggers() {
 }
 """
 
-VIEW = """return view.extend({
-	render: function() {
-		let m, s, o;
-		m = new form.Map('xfrpc', _('xfrpc'));
-		s = m.section(form.NamedSection, 'common', 'xfrpc');
-		s.tab('common', _('Common Settings'));
-		s.tab('init', _('Startup Settings'));
-		o = s.taboption('init', form.SectionValue, 'init', form.TypedSection, 
-			'xfrp', _('Startup Settings'));
-		s = o.subsection;
-		s.anonymous = true;
-		s.dynamic = true;
-
-		o = s.option(form.Flag, 'disabled', _('Disabled xfrpc service'));
-		o.datatype = 'bool';
-		o.optional = true;
-
-		o = s.option(form.ListValue, 'loglevel', _('Log level'), 
-			_('LogLevel'));
-		o.value(7, _('Info'));
-
-		s = m.section(form.GridSection, 'xfrpc', _('Proxy Settings'));
-		s.option(form.Value, 'type', _('Proxy type'));
-		o = s.taboption('general', form.ListValue, 'type', _('Proxy type'),
-			_('Valid values include "tcp", "http", "https".'));
-		o.value('tcp');
-		o.depends.apply(o, [{type: 'tcp'}]);
-		return m.render();
-	}
-});
-"""
-
 
 class XfrpcPatchTest(unittest.TestCase):
     def apply_patch(self, root):
         init = root / "xfrpc.init"
-        view = root / "xfrpc.js"
         init.write_text(INIT, encoding="utf-8")
-        view.write_text(VIEW, encoding="utf-8")
+        makefile = root / "Makefile"
+        makefile.write_text(
+            "PKG_VERSION:=5.06.909\n"
+            "PKG_HASH:=7742bedbe929f5bfb386af2025de744aa38bc6f531e1f86a1fbb7318e3ec8f72\n",
+            encoding="utf-8",
+        )
         previous = sys.argv
         try:
-            sys.argv = ["patch_xfrpc.py", str(init), str(view)]
+            sys.argv = ["patch_xfrpc.py", str(init), str(makefile)]
             MODULE.main()
             MODULE.main()
         finally:
             sys.argv = previous
-        return init.read_text(encoding="utf-8"), view.read_text(encoding="utf-8")
+        return init.read_text(encoding="utf-8"), makefile.read_text(encoding="utf-8")
 
     def test_luci_and_legacy_configs_are_supported(self):
         with tempfile.TemporaryDirectory() as temporary:
-            init, view = self.apply_patch(Path(temporary))
+            init, makefile = self.apply_patch(Path(temporary))
             self.assertEqual(init.count('config_foreach handle_luci_proxy xfrpc "$conf_file"'), 1)
             self.assertEqual(init.count("handle_luci_proxy() {"), 1)
             self.assertNotIn("\r", init)
-            self.assertNotIn("\r", view)
             self.assertIn('config_get proxy_type "$section" type', init)
+            self.assertIn('section_type=$(uci -q get "$NAME.$section")', init)
+            self.assertIn('[ "$section_type" = xfrpc ] || return 0', init)
+            self.assertIn('esac\n\n    # Write the validated settings', init.split('handle_xfrpc() {', 1)[1])
+            self.assertIn('*)\n            return 0', init.split('handle_xfrpc() {', 1)[1].split('handle_http() {', 1)[0])
             for proxy_type in ("tcp", "udp", "http", "https", "socks5", "iod"):
                 self.assertIn(f'{proxy_type}) handle_{proxy_type} "$section" "$config"', init)
             self.assertIn('config_foreach handle_tcp tcp "$conf_file"', init)
-            self.assertIn("s.taboption('init', form.Flag, 'enabled'", view)
-            self.assertNotIn("form.Flag, 'disabled'", view)
-            self.assertEqual(view.count("form.ListValue, 'type'"), 1)
-            self.assertIn("o.value('udp');", view)
-            self.assertIn("[{type: 'tcp'}, {type: 'udp'}]", view)
             self.assertIn('config_foreach handle_udp udp "$conf_file"', init)
             self.assertEqual(init.count("handle_udp() {"), 1)
-            self.assertNotIn("form.Value, 'type'", view)
+            self.assertIn("PKG_VERSION:=5.11.1004", makefile)
+            self.assertIn("PKG_HASH:=78d7cedce42b0101c330de594e94f9851f04db21bc482eee14d30432de4dfadf", makefile)
+
+    def test_legacy_cbi_replaces_the_broken_javascript_view(self):
+        controller = ROOT / "istoreos-tree/target/linux/armsr/base-files/usr/lib/lua/luci/controller/admin/xfrpc.lua"
+        model = ROOT / "istoreos-tree/target/linux/armsr/base-files/usr/lib/lua/luci/model/cbi/xfrpc.lua"
+        self.assertIn('entry({"admin", "services", "xfrpc"}', controller.read_text(encoding="utf-8"))
+        text = model.read_text(encoding="utf-8")
+        for expected in ('DummyValue, "_status"', 'Flag, "enabled"', 'proxy_type:value("udp")', 'return section ~= "common"'):
+            self.assertIn(expected, text)
+        apply_script = (ROOT / "scripts/apply_ars2.sh").read_text(encoding="utf-8")
+        self.assertIn("rm -f feeds/luci/applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js", apply_script)
 
     def test_unknown_upstream_content_is_rejected(self):
         with self.assertRaises(SystemExit):

@@ -186,6 +186,14 @@ class PerformanceWorkflowTest(unittest.TestCase):
         self.assertIn("uses: actions/cache/save@v6", block)
         self.assertIn(".cache/ccache", block)
 
+    def test_host_cache_refresh_preserves_autotools_dependencies(self):
+        text = BUILD_WORKFLOW.read_text(encoding="utf-8")
+        block = text.split("- name: Refresh exact host cache timestamps\n", 1)[1].split("\n      - name:", 1)[0]
+        self.assertIn('epoch=$(git -C .build/istoreos show -s --format=%ct HEAD)', block)
+        self.assertIn('-exec touch -d "@$epoch" {} +', block)
+        self.assertIn('.build/istoreos/dl', block)
+        self.assertNotIn('-exec touch {} +', block)
+
     def test_full_build_steps_have_an_explicit_cache_miss_guard(self):
         text = BUILD_WORKFLOW.read_text(encoding="utf-8")
         for step in (

@@ -169,9 +169,11 @@ jobs:
       - name: Refresh exact host cache timestamps
         if: steps.build_required.outputs.required == 'true' && steps.host_cache.outputs.cache-hit == 'true'
         run: |
+          epoch=$(git -C .build/istoreos show -s --format=%ct HEAD)
           find .build/istoreos/staging_dir/host .build/istoreos/staging_dir/hostpkg \
             .build/istoreos/build_dir/host .build/istoreos/build_dir/hostpkg \
-            -type f -exec touch {} +
+            .build/istoreos/dl \
+            -type f -exec touch -d "@$epoch" {} +
 
       - name: Prepare persistent package signing keys
         if: steps.build_required.outputs.required == 'true'

@@ -15,8 +15,9 @@ def replace_once(path, text, old, new):
 
 
 def main():
+    if len(sys.argv) != 3:
+        raise SystemExit("usage: patch_xfrpc.py XFRPC_INIT XFRPC_MAKEFILE")
     init_path = Path(sys.argv[1])
-    view_path = Path(sys.argv[2])
     text = init_path.read_text(encoding="utf-8")
     if "handle_luci_proxy() {" not in text:
         text = replace_once(
@@ -46,6 +47,33 @@ def main():
 service_triggers() {
 """,
         )
+    text = replace_once(
+        init_path,
+        text,
+        """            ;;
+    esac
+
+    # Write the validated settings to the config file
+""",
+        """            ;;
+        *)
+            return 0
+            ;;
+    esac
+
+    # Write the validated settings to the config file
+""",
+    )
+    text = replace_once(
+        init_path,
+        text,
+        '\t[ "$section" = common ] && return 0\n\tconfig_get proxy_type "$section" type\n',
+        '\t[ "$section" = common ] && return 0\n'
+        '\tlocal section_type\n'
+        '\tsection_type=$(uci -q get "$NAME.$section")\n'
+        '\t[ "$section_type" = xfrpc ] || return 0\n'
+        '\tconfig_get proxy_type "$section" type\n',
+    )
     text = replace_once(
         init_path,
         text,
@@ -96,53 +124,18 @@ handle_http() {
         '\tconfig_foreach handle_tcp tcp "$conf_file"\n'
         '\tconfig_foreach handle_udp udp "$conf_file"\n',
     )
-    init_text = text
-    text = view_path.read_text(encoding="utf-8")
-    text = replace_once(
-        view_path,
-        text,
-        "\t\ts.option(form.Value, 'type', _('Proxy type'));\n",
-        "",
-    )
-    old_startup = """\t\to = s.taboption('init', form.SectionValue, 'init', form.TypedSection, 
-\t\t\t'xfrp', _('Startup Settings'));
-\t\ts = o.subsection;
-\t\ts.anonymous = true;
-\t\ts.dynamic = true;
+    init_path.write_text(text, encoding="utf-8", newline="\n")
 
-\t\to = s.option(form.Flag, 'disabled', _('Disabled xfrpc service'));
-\t\to.datatype = 'bool';
-\t\to.optional = true;
-
-\t\to = s.option(form.ListValue, 'loglevel', _('Log level'), 
-"""
-    new_startup = """\t\to = s.taboption('init', form.Flag, 'enabled', _('Enable xfrpc service'));
-\t\to.default = 0;
-\t\to.rmempty = false;
-
-\t\to = s.taboption('init', form.ListValue, 'loglevel', _('Log level'), 
-"""
-    text = replace_once(
-        view_path,
-        text,
-        "Valid values include \"tcp\", \"http\", \"https\".",
-        "Valid values include \"tcp\", \"udp\", \"http\", \"https\".",
+    makefile_path = Path(sys.argv[2])
+    makefile = makefile_path.read_text(encoding="utf-8")
+    makefile = replace_once(makefile_path, makefile, "PKG_VERSION:=5.06.909", "PKG_VERSION:=5.11.1004")
+    makefile = replace_once(
+        makefile_path,
+        makefile,
+        "PKG_HASH:=7742bedbe929f5bfb386af2025de744aa38bc6f531e1f86a1fbb7318e3ec8f72",
+        "PKG_HASH:=78d7cedce42b0101c330de594e94f9851f04db21bc482eee14d30432de4dfadf",
     )
-    text = replace_once(
-        view_path,
-        text,
-        "\t\to.value('tcp');\n",
-        "\t\to.value('tcp');\n\t\to.value('udp');\n",
-    )
-    text = replace_once(
-        view_path,
-        text,
-        "\t\to.depends.apply(o, [{type: 'tcp'}]);\n",
-        "\t\to.depends.apply(o, [{type: 'tcp'}, {type: 'udp'}]);\n",
-    )
-    text = replace_once(view_path, text, old_startup, new_startup)
-    init_path.write_text(init_text, encoding="utf-8", newline="\n")
-    view_path.write_text(text, encoding="utf-8", newline="\n")
+    makefile_path.write_text(makefile, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

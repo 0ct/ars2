@@ -57,9 +57,9 @@ Kiri Ubuntu 24.04 的 `ars2-build` 已完成完整固件构建，最后一次恢
 
 run `49347334721`、提交 `2209c2a…` 的正式 CI、artifact、定向恢复材料、设备验签、保留配置升级和四段回读均已通过。真机发现 Linux 6.12.112 下 SATA 双口持续 link down，Docker 遵守保护未写 tmpfs；该候选因此失败，不启动其最终 24 小时采样。当前内核 A/B 锁回旧候选已验收的 6.12.94，并匹配旧提交 `d3e9c963…` 的 generic/armsr 内核基线，保留上游用户态 `d981564d…`、OpenClash/xfrpc 和全部检查；80 项测试通过，Kiri 完整构建已在 7:27.12 内成功，独立测试签名、payload、布局、rootfs 和所需 kmod 检查均通过。
 
-修复提交 `d90feaf5615b9a5e7b9e37d1b5c3148c55f6b84f` 已普通 push，替代 CI run `49369233325` 正在执行。
+run `49369233325` 已升级真机并恢复 SATA。随后实测修复 Docker 27 的 containerd snapshotter 兼容、OpenClash 安装器可执行位、xfrpc 5.11.1004 协议数据及 Lua CBI 页面；OpenClash 的 DIRECT 功能、故障停止和共存回归通过。CI run `49392072351` 另暴露 host 缓存逐文件 touch 破坏 Autotools 依赖，现改为 host/dl 同 epoch，并已在 Kiri 真实通过签名前置。
 
-**下一步**：只使用该 run/SHA 的新 artifact 再刷一次，先确认 SATA、Docker/Jellyfin 和 DVFS，再一次性验证 OpenClash 页面、核心、DNS、IPv4/IPv6、TCP/UDP、故障停止恢复及 xfrpc 局域网 frps TCP/UDP。全部功能冻结后才启动最终 24 小时采样。
+**下一步**：完成包含全部修复的最终本地构建和独立镜像验收，再绑定新提交运行正式 CI 和最后一次升级。Windows 防火墙未获管理员权限，因此 xfrpc 已使用同设备官方 ARM64 frps 0.72.0 验证真实 TCP/UDP；跨设备 LAN 拓扑仍标未测。全部功能冻结后才启动最终 24 小时采样。
 
 **边界**：没有真实订阅，使用 DIRECT 配置验证本地闭环；真实节点、订阅更新和 chnroute 标为未测/WIP。PPPoE 继续受真实账号条件限制。没有功率计时不推导功耗，未经多轮复现不修改 RPS/XPS。
 
