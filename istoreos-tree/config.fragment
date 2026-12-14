@@ -31,6 +31,8 @@ CONFIG_PACKAGE_dnsmasq_full_nftset=y
 CONFIG_PACKAGE_dnsmasq_full_conntrack=y
 CONFIG_PACKAGE_ruby=y
 CONFIG_PACKAGE_ruby-yaml=y
+# OpenClash 只需要 Ruby/YAML 解释能力；YJIT 会额外引入完整 rust/host 构建。
+# CONFIG_RUBY_ENABLE_YJIT is not set
 CONFIG_PACKAGE_kmod-tun=y
 CONFIG_PACKAGE_kmod-nft-tproxy=y
 CONFIG_PACKAGE_kmod-nf-conntrack-netlink=y
