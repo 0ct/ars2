@@ -73,6 +73,12 @@
       "upstream": "feeds/packages/utils/tini"
     },
     {
+      "id": "tar-apk-dependency",
+      "strategy": "strict-patch",
+      "local": "scripts-mac/patch_tar_apk.py",
+      "upstream": "feeds/packages/utils/tar"
+    },
+    {
       "id": "runtime-packages",
       "strategy": "overlay",
       "local": "istoreos-tree/config.fragment",

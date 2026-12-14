@@ -43,6 +43,7 @@ make verify    # Python 单元测试、Shell、ShellCheck 和 diff 静态检查
 - Docker 启动修改通过 `patch_ars2_docker.py` 注入；containerd 只排除生产镜像不需要的 `containerd-stress`。
 - xfrpc 通过 `patch_xfrpc.py` 兼容旧式 typed sections 与当前 LuCI 通用代理配置，并将页面启动开关写入 `common.enabled`。
 - `patch_cmake4.py` 仅为严格匹配的 lzo 2.10 和 tini 0.19.0 增加 CMake 3.5 最低策略兼容参数，适配 CMake 4.x；按包名、版本、release 和原始选项校验，不改变其他包的 CMake 策略。
+- `patch_tar_apk.py` 按当前上游做法把 tar 的条件 xz 依赖从 `EXTRA_DEPENDS` 移入普通 `DEPENDS`，避免 APK 拒绝无版本约束的额外依赖；不伪造版本号或删除压缩支持。
 - 构建产物、备份、私钥和本地配置不进入 Git。
 
 ## 恢复边界

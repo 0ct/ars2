@@ -20,6 +20,7 @@ python3 "$ROOT/scripts-mac/patch_ars2_docker.py" feeds/packages/utils/dockerd/fi
 python3 "$ROOT/scripts-mac/patch_xfrpc.py" feeds/packages/net/xfrpc/files/xfrpc.init feeds/luci/applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
 python3 "$ROOT/scripts-mac/patch_cmake4.py" feeds/packages/libs/lzo/Makefile
 python3 "$ROOT/scripts-mac/patch_cmake4.py" feeds/packages/utils/tini/Makefile
+python3 "$ROOT/scripts-mac/patch_tar_apk.py" feeds/packages/utils/tar/Makefile
 CONTAINERD_MAKEFILE=feeds/packages/utils/containerd/Makefile
 "$SED" -i 's/,containerd-stress//' "$CONTAINERD_MAKEFILE"
 if grep -q 'PKG_INSTALL_DIR.*containerd-stress' "$CONTAINERD_MAKEFILE"; then
