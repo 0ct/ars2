@@ -266,7 +266,7 @@ jobs:
           key: ars2-go-${{ hashFiles('scripts/prepare_go.py') }}
 
       - name: Save compiler cache
-        if: success() && steps.build_required.outputs.required == 'true'
+        if: ${{ !cancelled() && steps.build_required.outputs.required == 'true' }}
         uses: actions/cache/save@v6
         with:
           path: .cache/ccache

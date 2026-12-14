@@ -159,6 +159,14 @@ class PerformanceWorkflowTest(unittest.TestCase):
         ):
             self.assertIn(target, block)
 
+    def test_ccache_survives_failure_but_not_cancellation(self):
+        text = BUILD_WORKFLOW.read_text(encoding="utf-8")
+        block = text.split("- name: Save compiler cache\n", 1)[1].split("\n      - name:", 1)[0]
+        self.assertIn("!cancelled()", block)
+        self.assertIn("steps.build_required.outputs.required == 'true'", block)
+        self.assertIn("uses: actions/cache/save@v6", block)
+        self.assertIn(".cache/ccache", block)
+
     def test_full_build_steps_have_an_explicit_cache_miss_guard(self):
         text = BUILD_WORKFLOW.read_text(encoding="utf-8")
         for step in (
