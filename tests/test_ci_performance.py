@@ -20,6 +20,7 @@ def load_module(name):
 FINGERPRINT = load_module("ci_firmware_fingerprint")
 VALIDATE = load_module("ci_validate_image")
 NORMALIZE = load_module("ci_normalize_source_times")
+PREPARE_GO = load_module("prepare_go")
 
 
 class FirmwareFingerprintTest(unittest.TestCase):
@@ -145,6 +146,45 @@ class PerformanceWorkflowTest(unittest.TestCase):
         self.assertIn("Cached firmware failed validation; rebuilding all firmware inputs.", text)
         self.assertIn("Test QuickStart backend from validated cache", text)
         self.assertIn("needs: [static, cli, build]", text)
+
+    def test_signing_tools_share_one_parallel_make(self):
+        text = BUILD_WORKFLOW.read_text(encoding="utf-8")
+        block = text.split("- name: Prepare persistent package signing keys\n", 1)[1].split("\n      - name:", 1)[0]
+        self.assertEqual(block.count("/usr/bin/time -v make"), 1)
+        self.assertIn('-j"$(nproc)"', block)
+        for target in (
+            "tools/libdeflate/compile",
+            "tools/ninja/compile",
+            "tools/ccache/compile",
+            "package/system/ucert/host/compile",
+        ):
+            self.assertIn(target, block)
+
+    def test_go_cache_key_covers_toolchain_script_and_runner(self):
+        toolchain = {
+            "version": "1.0",
+            "url": "https://go.dev/dl/go{version}.linux-{arch}.tar.gz",
+            "sha256": {"amd64": "a" * 64},
+            "size": {"amd64": 1},
+        }
+        baseline = PREPARE_GO.cache_key(toolchain, "x86_64", "Linux", b"script")
+        self.assertEqual(baseline, PREPARE_GO.cache_key(toolchain, "x86_64", "Linux", b"script"))
+        self.assertEqual(baseline, PREPARE_GO.cache_key(toolchain, "AMD64", "Linux", b"script"))
+        for field, value in (("version", "2.0"), ("url", "https://example.com/{version}-{arch}")):
+            changed = dict(toolchain)
+            changed[field] = value
+            self.assertNotEqual(baseline, PREPARE_GO.cache_key(changed, "x86_64", "Linux", b"script"))
+        for machine, system, script in (("aarch64", "Linux", b"script"), ("x86_64", "Darwin", b"script"), ("x86_64", "Linux", b"changed")):
+            self.assertNotEqual(baseline, PREPARE_GO.cache_key(toolchain, machine, system, script))
+        self.assertIn("ars2-go-v2-${{ steps.go_inputs.outputs.cache_key }}", BUILD_WORKFLOW.read_text(encoding="utf-8"))
+
+    def test_ccache_survives_failure_but_not_cancellation(self):
+        text = BUILD_WORKFLOW.read_text(encoding="utf-8")
+        block = text.split("- name: Save compiler cache\n", 1)[1].split("\n      - name:", 1)[0]
+        self.assertIn("!cancelled()", block)
+        self.assertIn("steps.build_required.outputs.required == 'true'", block)
+        self.assertIn("uses: actions/cache/save@v6", block)
+        self.assertIn(".cache/ccache", block)
 
     def test_full_build_steps_have_an_explicit_cache_miss_guard(self):
         text = BUILD_WORKFLOW.read_text(encoding="utf-8")

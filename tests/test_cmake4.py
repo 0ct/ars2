@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 import tempfile
@@ -76,6 +77,15 @@ class Cmake4PatchTest(unittest.TestCase):
                 self.assertIn("-DCMAKE_POLICY_VERSION_MINIMUM=3.5\n", patched)
                 self.assertEqual(patched.count("CMAKE_POLICY_VERSION_MINIMUM"), 1)
                 self.assertNotIn("\r", patched)
+
+    def test_every_registered_rule_is_applied(self):
+        components = json.loads((ROOT / "components.json").read_text(encoding="utf-8"))["components"]
+        apply = (ROOT / "scripts/apply_ars2.sh").read_text(encoding="utf-8")
+        for component in components:
+            if component["local"] == "scripts-mac/patch_cmake4.py":
+                target = f'{component["upstream"]}/Makefile'
+                with self.subTest(component=component["id"]):
+                    self.assertIn(f'python3 "$ROOT/scripts-mac/patch_cmake4.py" {target}\n', apply)
 
     def test_unknown_package_or_content_is_rejected(self):
         for package, text in (("unknown", FIXTURES["lzo"]), ("lzo", "PKG_RELEASE:=4\n"), ("tini", FIXTURES["tini"].replace("0.19.0", "0.20.0"))):

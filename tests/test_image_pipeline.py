@@ -70,6 +70,7 @@ class ARS2ImagePipelineTest(unittest.TestCase):
         self.assertIn("CONFIG_PACKAGE_dnsmasq_full_nftset=y", text)
         self.assertIn("CONFIG_PACKAGE_dnsmasq_full_dhcpv6=y", text)
         self.assertIn("# CONFIG_PACKAGE_dnsmasq is not set", text)
+        self.assertIn("# CONFIG_RUBY_ENABLE_YJIT is not set", text)
 
 
 if __name__ == "__main__":

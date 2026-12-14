@@ -73,6 +73,24 @@ host 工具重复构建已定位到上游 `find_md5` 将 `%T@` 文件时间计�
 - 若热缓存仍超过目标，再评估并发或 larger runner；
 - 不用 ImageBuilder 替代包含 DTS/HWNAT 修改的内核构建。
 
+#### 后续 CI 缓存研究与本地对照（研究分支）
+
+2026-12-15 的原始日志归因显示，最新完整 CI 的主构建为 2:20:08，其中 `rust/host` 为 6338.94 秒，处于关键路径；签名前置阶段另约 19 分钟。较早日录中的完整主构建为 1:05:27 和 1:18:47。三份对照均为 host cache miss，不能据此声称时间归一化已修复热缓存，也不能把全部差异归因于内容寻址固件缓存。
+
+Ruby 的一手 Makefile 证明 `RUBY_ENABLE_YJIT` 在 aarch64 默认打开，并以条件 `PKG_BUILD_DEPENDS` 拉入 `rust/host`。OpenClash 只需要 Ruby/YAML 脚本能力，YJIT 不是当前 stable 的既有功能。研究分支显式关闭 YJIT，并先以第二 Kiri worker 做真实 defconfig 和完整固件验证；没有完整构建证据前不推送为正式优化。
+
+签名前置原先串行执行两个 make，且没有 `-j`。研究分支将四个既有目标合并为一次 `make -j$(nproc)`，证书生成和所有校验保持原样。本地 Kiri 已验证合并目标成功，但热树扫描耗时不作为提速比例；正式收益仍由 CI 记录。
+
+后续缓存工作按以下顺序，且均需独立负例：
+
+1. 若未来重新启用 YJIT，为 Rust host 单独建立内容寻址缓存，覆盖 target-specific 构建目录、安装前缀和 stamps；恢复后检查 rustc、目标 libcore 和实际 Ruby/YJIT 集成。不能只恢复 `.rust_installed`。
+2. 将工具链与基础 host 缓存分离，key 绑定目标架构、GCC/binutils/musl/kernel headers、基础 host key 和 runner ABI。语言 host 包按实际依赖闭包处理，不能任意切分共享前缀。
+3. Go bootstrap key 应包含 `prepare_go.py` 与 lock 中实际 Go 版本/散列，避免版本变化后旧目录被误认为有效。
+4. 下载缓存继续依赖上游 `PKG_HASH` 校验，可拆分不可变源码、Rust bootstrap 和 Cargo registry，减少缓存驱逐。
+5. Rust 成功而无关包失败时，独立保存已冒烟验证的 Rust 结果；失败固件不得进入已验证固件缓存。
+
+验收必须包含同输入热构建、固件变更但工具链不变的强制 full build、Rust 恢复后目标 staticlib 集成、无关失败后续跑，以及 recipe/ABI 变化和文件篡改后的 miss/完整重建。记录分支、key、cache-hit、文件散列、阶段耗时和镜像校验，不用条件文本替代真实复用证据。
+
 ### 2. 保留通用定义，但不构建通用目标
 
 armsr image Makefile 中保留上游 generic/EFI 定义，只取消目标选择。这比整段删除上游代码节省的源码很有限，却能降低后续同步冲突。

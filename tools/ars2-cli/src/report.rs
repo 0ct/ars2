@@ -9,7 +9,7 @@ use crate::{
     monitor::read_records,
 };
 
-const BASELINE_FIELDS: [&str; 4] = ["boot_id", "scpu_hz", "cpudvs_uv", "cpufreq_governor"];
+const BASELINE_FIELDS: [&str; 3] = ["boot_id", "scpu_hz", "cpudvs_uv"];
 const INTERFACE_ERROR_FIELDS: [&str; 4] = [
     "eth0_rx_errors",
     "eth0_tx_errors",
@@ -136,6 +136,12 @@ pub fn analyze(
     if records.is_empty() {
         incomplete(&mut issues, "no_samples", "log contains no samples");
     }
+    if !once && (requested_duration_seconds <= 0.0 || !requested_duration_seconds.is_finite()) {
+        issues.push(Issue::new(
+            "invalid_duration",
+            "sampling duration must be finite and positive",
+        ));
+    }
     if requested_interval_seconds <= 0.0 || !requested_interval_seconds.is_finite() {
         issues.push(Issue::new(
             "invalid_interval",
@@ -193,11 +199,29 @@ pub fn analyze(
             }
         }
 
-        if record.metric("cpufreq_governor").as_deref() != Some("userspace") {
-            issues.push(
-                Issue::new("unexpected_governor", "expected userspace governor")
+        if let Some(governor) = record
+            .metric("cpufreq_governor")
+            .filter(|value| !value.is_empty())
+        {
+            if governor != "userspace" {
+                issues.push(
+                    Issue::new("unexpected_governor", "expected userspace governor")
+                        .at_sample(record.sample),
+                );
+            }
+            if let Some(expected) = baseline.get("cpufreq_governor")
+                && expected != &governor
+            {
+                issues.push(
+                    Issue::new(
+                        "baseline_drift",
+                        format!("cpufreq_governor changed from {expected} to {governor}"),
+                    )
                     .at_sample(record.sample),
-            );
+                );
+            } else {
+                baseline.insert("cpufreq_governor".to_string(), governor);
+            }
         }
         for (name, code, message) in [
             ("sata_crc", "sata_crc", "SATA CRC is nonzero"),
@@ -401,6 +425,20 @@ mod tests {
     }
 
     #[test]
+    fn accepts_stable_log_without_optional_governor() {
+        let records = complete()
+            .into_iter()
+            .map(|mut record| {
+                record.fields.remove("cpufreq_governor");
+                record
+            })
+            .collect::<Vec<_>>();
+        let report = analyze(&records, None, None);
+        assert_eq!(report.outcome(), Outcome::Pass);
+        assert!(!report.baseline.contains_key("cpufreq_governor"));
+    }
+
+    #[test]
     fn reports_short_log_as_incomplete() {
         let records = vec![healthy(1, 0.0), healthy(2, 5.0)];
         let report = analyze(&records, Some(Duration::from_secs(30)), None);
@@ -493,6 +531,28 @@ mod tests {
                 .iter()
                 .any(|issue| issue.code == "sampling_gap")
         );
+    }
+
+    #[test]
+    fn rejects_invalid_duration_values() {
+        for duration in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let records = complete()
+                .into_iter()
+                .map(|mut record| {
+                    record.requested_duration_seconds = Some(duration);
+                    record
+                })
+                .collect::<Vec<_>>();
+            let report = analyze(&records, None, None);
+            assert_eq!(report.outcome(), Outcome::Fail, "duration={duration}");
+            assert!(
+                report
+                    .issues
+                    .iter()
+                    .any(|issue| issue.code == "invalid_duration"),
+                "duration={duration}"
+            );
+        }
     }
 
     #[test]

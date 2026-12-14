@@ -114,13 +114,18 @@ jobs:
           restore-keys: |
             ars2-dl-
 
+      - name: Fingerprint Go bootstrap
+        if: steps.build_required.outputs.required == 'true'
+        id: go_inputs
+        run: python3 scripts/prepare_go.py --cache-key >> "$GITHUB_OUTPUT"
+
       - name: Restore Go bootstrap
         if: steps.build_required.outputs.required == 'true'
         id: go_cache
         uses: actions/cache/restore@v6
         with:
           path: .cache/go
-          key: ars2-go-${{ hashFiles('scripts/prepare_go.py') }}
+          key: ars2-go-v2-${{ steps.go_inputs.outputs.cache_key }}
           restore-keys: |
             ars2-go-
 
@@ -177,8 +182,9 @@ jobs:
             printf '%s\n' "$ARS2_SYSUPGRADE_SIGNING_KEY" > .build/istoreos/key-build
             chmod 600 .build/istoreos/key-build
             cp ref/ars2-sysupgrade-signing-public-key.pub .build/istoreos/key-build.pub
-            /usr/bin/time -v make --debug=b -C .build/istoreos tools/libdeflate/compile tools/ninja/compile tools/ccache/compile
-            /usr/bin/time -v make --debug=b -C .build/istoreos package/system/ucert/host/compile V=s
+            /usr/bin/time -v make --debug=b -C .build/istoreos -j"$(nproc)" \
+              tools/libdeflate/compile tools/ninja/compile tools/ccache/compile \
+              package/system/ucert/host/compile V=s
             export PATH="$PWD/.build/istoreos/staging_dir/host/bin:$PATH"
             .build/istoreos/staging_dir/host/bin/ucert -I \
               -c .build/istoreos/key-build.ucert \
@@ -262,10 +268,10 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: .cache/go
-          key: ars2-go-${{ hashFiles('scripts/prepare_go.py') }}
+          key: ars2-go-v2-${{ steps.go_inputs.outputs.cache_key }}
 
       - name: Save compiler cache
-        if: success() && steps.build_required.outputs.required == 'true'
+        if: ${{ !cancelled() && steps.build_required.outputs.required == 'true' }}
         uses: actions/cache/save@v6
         with:
           path: .cache/ccache
