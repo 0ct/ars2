@@ -61,7 +61,9 @@ stable 验收时设备运行 CI run `47636718874`、提交 `9830eace667999a73da5
 
 旧本地候选 `bdce2580f7e4a3c018caec5d2deaf75ef3ef65891b08c23573565d25fd2329e3` 保留为独立 DVFS 回退基线，支持 I2C 轮询、G2227 读回和 800/900 MHz userspace DVFS；其真实调频调压、20 次往返和并发 ping 已验收，但不属于当前 CI 镜像。
 
-当前真机运行合并候选 run `48905728102`、提交 `052bdede1bbf9eaa6e669b2fed2a671ca406c810`，boot ID 为 `7fc98483-3348-4987-834b-b1966db1c711`。原 24 小时记录有 574 秒采样空洞，独立重采 `combined-final-24h-restart-20261214.jsonl` 已 PASS：288 条、86400 秒、0 次不可达，boot、800 MHz/875000 µV 和 userspace 基线不变，接口 error 与 SATA CRC 无增长，Jellyfin healthy；温度为 71.321–75.419°C。新的上游/OpenClash/xfrpc 集成候选使用主树 `d981564d7e2fd77612a948f983dc4815c374f888`，当前正式 CI 为 run `49347334721`、提交 `2209c2afa21865acc5dae81705fa8b6c79b600bf`，仍在构建。本地或 CI 状态不等于真机已部署状态。
+旧合并候选 run `48905728102`、提交 `052bdede1bbf9eaa6e669b2fed2a671ca406c810` 的独立重采 `combined-final-24h-restart-20261214.jsonl` 已 PASS：288 条、86400 秒、0 次不可达，boot、800 MHz/875000 µV 和 userspace 基线不变，接口 error 与 SATA CRC 无增长，Jellyfin healthy；温度为 71.321–75.419°C。
+
+当前真机已升级到上游/OpenClash/xfrpc 集成 run `49347334721`、提交 `2209c2afa21865acc5dae81705fa8b6c79b600bf`，boot ID 为 `34ebfdff-f530-449d-aa52-c2b39ba1d895`，运行 25.12.6 / Linux 6.12.112。正式 CI、镜像散列、设备 `sysupgrade -T`、保留配置升级及四段回读均通过，但 SATA 双口持续 link down，Docker 按保护设计未启动，故该候选未通过验收。受控 DVFS 往返已恢复 800 MHz/875000 µV；正在以回退到已知良好 6.12.94 内核及匹配 generic/armsr 基线的候选验证，其余上游用户态和组件保持同步。
 
 ### 历史回滚基线
 

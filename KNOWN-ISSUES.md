@@ -6,6 +6,12 @@
 
 ## 硬件功能差距
 
+### KI-16：上游 6.12.112 的 SATA 启动回归正在受控回退验证
+
+- run `49347334721` 的 6.12.112 真机在 sysupgrade 后持续报告两个 SATA 口 `link down`，2 TB 数据盘未枚举，Docker/Jellyfin 因而不可用；USB exFAT 和 eMMC overlay 正常。DTB 与旧候选逐字节一致，厂商 SATA 源码和 SATA 配置没有针对性删减。
+- Docker 存储保护按预期拒绝在 `/mnt` tmpfs 创建数据目录，没有通过改路径或关闭检查掩盖故障。
+- 当前 A/B 把 `LINUX_VERSION-6.12` 锁回旧候选已通过 24 小时的 6.12.94，并同步恢复该旧提交 `d3e9c963…` 的 `target/linux/generic` 与 `target/linux/armsr` 基线，再叠加当前 ARS2 私有文件；新版通用或看门狗补丁都不能直接套到旧 tar。其余上游用户态和 ARS2 组件不变。该修复尚待本地完整构建、正式 CI 和真机验证，不能提前记为已关闭。
+
 ### KI-08：CPU 调频、调压和厂商电源管理未完整适配
 
 - 官方 21.02.3 提供 `cpufreq-dt`、300–1400 MHz OPP 和 G2227 `cpudvs` 调压路径；当前 25.12 已用只读寄存器探针实测为 **800 MHz**（SCPU PLL 1.6 GHz、分频 2），空闲和约 936 Mbit/s 吞吐负载下均为 800 MHz。
