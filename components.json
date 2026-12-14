@@ -63,8 +63,14 @@
     {
       "id": "lzo-cmake4",
       "strategy": "strict-patch",
-      "local": "scripts-mac/patch_lzo_cmake.py",
+      "local": "scripts-mac/patch_cmake4.py",
       "upstream": "feeds/packages/libs/lzo"
+    },
+    {
+      "id": "tini-cmake4",
+      "strategy": "strict-patch",
+      "local": "scripts-mac/patch_cmake4.py",
+      "upstream": "feeds/packages/utils/tini"
     },
     {
       "id": "runtime-packages",

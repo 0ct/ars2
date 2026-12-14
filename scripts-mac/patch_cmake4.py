@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+import sys
+from pathlib import Path
+
+
+RULES = {
+    "lzo": {
+        "version": "2.10",
+        "release": "4",
+        "old_options": """CMAKE_OPTIONS += \\
+\t-DENABLE_SHARED=ON \\
+\t-DENABLE_STATIC=ON \\
+\t-DBUILD_TESTING=OFF
+""",
+        "new_options": """CMAKE_OPTIONS += \\
+\t-DENABLE_SHARED=ON \\
+\t-DENABLE_STATIC=ON \\
+\t-DBUILD_TESTING=OFF \\
+\t-DCMAKE_POLICY_VERSION_MINIMUM=3.5
+""",
+    },
+    "tini": {
+        "version": "0.19.0",
+        "release": "2",
+        "old_options": "CMAKE_OPTIONS += -DTINI_VERSION_GIT='$(TINI_COMMIT)'\n",
+        "new_options": """CMAKE_OPTIONS += -DTINI_VERSION_GIT='$(TINI_COMMIT)' \\
+\t-DCMAKE_POLICY_VERSION_MINIMUM=3.5
+""",
+    },
+}
+OPTION = "\t-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+
+
+def main():
+    path = Path(sys.argv[1])
+    package = path.parent.name
+    if package not in RULES:
+        raise SystemExit(f"no CMake 4 compatibility rule for {package}")
+    rule = RULES[package]
+    text = path.read_text(encoding="utf-8")
+    new_release = f"PKG_RELEASE:={int(rule['release']) + 1}\n"
+    if OPTION in text:
+        if text.count(OPTION) != 1 or text.count(new_release) != 1 or rule["new_options"] not in text:
+            raise SystemExit(f"unexpected partially patched {package} Makefile in {path}")
+        return
+    old_release = f"PKG_RELEASE:={rule['release']}\n"
+    version = f"PKG_VERSION:={rule['version']}\n"
+    if text.count(version) != 1 or text.count(old_release) != 1 or text.count(rule["old_options"]) != 1:
+        raise SystemExit(f"CMake 4 compatibility patch did not apply to {package} at {path}")
+    text = text.replace(old_release, new_release, 1).replace(rule["old_options"], rule["new_options"], 1)
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+if __name__ == "__main__":
+    main()
