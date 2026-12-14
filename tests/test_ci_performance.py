@@ -146,6 +146,19 @@ class PerformanceWorkflowTest(unittest.TestCase):
         self.assertIn("Test QuickStart backend from validated cache", text)
         self.assertIn("needs: [static, cli, build]", text)
 
+    def test_signing_tools_share_one_parallel_make(self):
+        text = BUILD_WORKFLOW.read_text(encoding="utf-8")
+        block = text.split("- name: Prepare persistent package signing keys\n", 1)[1].split("\n      - name:", 1)[0]
+        self.assertEqual(block.count("/usr/bin/time -v make"), 1)
+        self.assertIn('-j"$(nproc)"', block)
+        for target in (
+            "tools/libdeflate/compile",
+            "tools/ninja/compile",
+            "tools/ccache/compile",
+            "package/system/ucert/host/compile",
+        ):
+            self.assertIn(target, block)
+
     def test_full_build_steps_have_an_explicit_cache_miss_guard(self):
         text = BUILD_WORKFLOW.read_text(encoding="utf-8")
         for step in (
