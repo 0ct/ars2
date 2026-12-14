@@ -41,6 +41,8 @@
 
 **当前进展**：rescue 后的正式采样已通过：288 次、86400 秒、0 次不可达，最大间隔 309.6 秒；boot ID、800 MHz 和 1100000 µV 基线不变，接口 error 和 SATA CRC 增量为 0，Jellyfin healthy，严重内核日志为 0。结束时配置、双千兆、LuCI/QuickStart 和 OTA 正常。原始日志与报告为 `backup/ci-47636718874/ars2-ci-final-24h-20261206.jsonl`、`ci-final-stability-result.json` 和 `final-device-health.txt`。
 
+当前合并候选的独立重采也已通过：288 条、86400 秒、0 次不可达、最大间隔 307.2 秒；boot、800 MHz/875000 µV 和 userspace 基线不变，接口 error 与 SATA CRC 增量为 0，Jellyfin healthy，温度 71.321–75.419°C。证据为 `backup/followup-20261207/combined-final-24h-restart-20261214.jsonl` 和 `combined-restart-stability-result.json`。
+
 **完成标准**：无 panic、死锁、持续错误增长或服务退出；结束时配置、网络、存储和 OTA 仍可用。
 
 ### R0.5 上游、OpenClash/Mihomo 与 xfrpc 集成候选
@@ -51,7 +53,9 @@
 
 Kiri Ubuntu 24.04 的 `ars2-build` 已完成完整固件构建，最后一次恢复构建 5:15.51、退出 0；本地独立测试密钥签名后，验签、payload、布局、rootfs 和既有镜像检查通过，OpenClash/xfrpc 所需文件和 kmod 均存在。`make verify` 的 74 项测试及 ShellCheck 通过。临时测试签名镜像不用于真机，正式 artifact 仍须来自绑定新提交的 CI。第二台独立 `ars2-verify` 用于后续定向验证，不与全量构建共享可写树。
 
-**下一步**：提交并普通 push 已验证修复，绑定新提交启动正式 CI；只验收该 run 的 artifact，生成匹配当前合并候选的定向恢复材料，执行保留配置升级；验证 OpenClash 页面、核心、DNS、IPv4/IPv6、TCP/UDP、故障停止恢复，以及 xfrpc 局域网 frps TCP/UDP。随后回归 Docker、Jellyfin、LinkEase、SATA、overlay 和管理入口，再开始代码冻结候选的最终 24 小时采样。
+研究分支的 9 项本地改进已合入集成主线，合并提交为 `2209c2afa21865acc5dae81705fa8b6c79b600bf`。其中关闭 YJIT 消除了完整 Rust host 构建，两条 rpcd 的组件登记与实际 apply 调用链均已验证；并行签名准备、失败保存 ccache 和 Go 内容寻址 key 进入正式 CI 对照。
+
+**下一步**：只验收 run `49347334721` 且提交为 `2209c2a…` 的 artifact，生成匹配当前合并候选的定向恢复材料，执行保留配置升级；验证 OpenClash 页面、核心、DNS、IPv4/IPv6、TCP/UDP、故障停止恢复，以及 xfrpc 局域网 frps TCP/UDP。随后回归 Docker、Jellyfin、LinkEase、SATA、overlay 和管理入口，再开始代码冻结候选的最终 24 小时采样。
 
 **边界**：没有真实订阅，使用 DIRECT 配置验证本地闭环；真实节点、订阅更新和 chnroute 标为未测/WIP。PPPoE 继续受真实账号条件限制。没有功率计时不推导功耗，未经多轮复现不修改 RPS/XPS。
 
