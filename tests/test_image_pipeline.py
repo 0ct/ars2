@@ -1,4 +1,5 @@
 import importlib.util
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -71,6 +72,11 @@ class ARS2ImagePipelineTest(unittest.TestCase):
         self.assertIn("CONFIG_PACKAGE_dnsmasq_full_dhcpv6=y", text)
         self.assertIn("# CONFIG_PACKAGE_dnsmasq is not set", text)
         self.assertIn("# CONFIG_RUBY_ENABLE_YJIT is not set", text)
+
+    def test_openclash_installer_is_executable_in_git(self):
+        path = "istoreos-tree/target/linux/armsr/base-files/usr/sbin/ars2-openclash-install"
+        entry = subprocess.check_output(["git", "ls-files", "-s", "--", path], cwd=ROOT, text=True)
+        self.assertTrue(entry.startswith("100755 "), entry.strip())
 
 
 if __name__ == "__main__":

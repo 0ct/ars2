@@ -42,9 +42,30 @@ start_service() {
 if old in text:
     if text.count(old) != 1:
         raise SystemExit(f"unexpected dockerd.init content in {path}")
-    path.write_text(text.replace(old, new, 1))
+    text = text.replace(old, new, 1)
+    path.write_text(text)
 elif new not in text:
     raise SystemExit(f"dockerd.init patch did not apply to {path}")
+
+old = '''\tjson_close_object
+
+\tjson_dump > "${DOCKERD_CONF}"'''
+new = '''\tjson_close_object
+
+\tif [ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = "linkease,ars2" ]; then
+\t\tjson_add_object "features"
+\t\tjson_add_boolean "containerd-snapshotter" 1
+\t\tjson_close_object
+\tfi
+
+\tjson_dump > "${DOCKERD_CONF}"'''
+if old in text:
+    if text.count(old) != 1:
+        raise SystemExit(f"unexpected dockerd JSON output in {path}")
+    text = text.replace(old, new, 1)
+    path.write_text(text)
+elif new not in text:
+    raise SystemExit(f"dockerd JSON patch did not apply to {path}")
 
 if len(sys.argv) > 2:
     fstab_path = Path(sys.argv[2])
