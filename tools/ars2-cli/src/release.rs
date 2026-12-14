@@ -342,7 +342,7 @@ mod tests {
     use serde_json::{Value, json};
     use tempfile::tempdir;
 
-    use super::{PUBLIC_KEY, RESCUE_SCRIPT, hash_file, verify};
+    use super::{PUBLIC_KEY, RESCUE_SCRIPT, hash_file, parse_sums, safe_file_name, verify};
     use crate::Outcome;
 
     fn make_release(directory: &Path) {
@@ -448,6 +448,26 @@ mod tests {
                 .iter()
                 .any(|issue| issue.code == "unsafe_file_name")
         );
+    }
+
+    #[test]
+    fn checksum_names_must_be_plain_relative_files() {
+        for name in [
+            "",
+            ".",
+            "..",
+            "../escape",
+            "..\\escape",
+            "/absolute",
+            "dir/file",
+            "dir\\file",
+            "C:\\image",
+        ] {
+            assert!(!safe_file_name(name), "name={name:?}");
+        }
+        let (entries, issues) = parse_sums(&format!("{}  image.bin\n", "0".repeat(64)));
+        assert!(issues.is_empty());
+        assert!(entries.contains_key("image.bin"));
     }
 
     #[test]
