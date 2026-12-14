@@ -87,7 +87,10 @@ pub fn validate(fields: &BTreeMap<String, Value>) -> Vec<Issue> {
     number::<u64>(fields, "scpu_hz", &mut issues);
     number::<u64>(fields, "cpudvs_uv", &mut issues);
 
-    if let Some(governor) = required(fields, "cpufreq_governor", &mut issues)
+    if let Some(governor) = fields
+        .get("cpufreq_governor")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
         && governor != "userspace"
     {
         issues.push(Issue::new(
@@ -248,6 +251,13 @@ mod tests {
                 .iter()
                 .any(|issue| issue.code == "interface_errors")
         );
+    }
+
+    #[test]
+    fn accepts_stable_without_optional_governor() {
+        let mut fields = healthy_fields();
+        fields.remove("cpufreq_governor");
+        assert!(validate(&fields).is_empty());
     }
 
     #[test]
