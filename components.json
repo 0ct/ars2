@@ -85,6 +85,12 @@
       "upstream": "feeds/packages/utils/ttyd"
     },
     {
+      "id": "lucihttp-cmake4",
+      "strategy": "strict-patch",
+      "local": "scripts-mac/patch_cmake4.py",
+      "upstream": "feeds/luci/contrib/package/lucihttp"
+    },
+    {
       "id": "tar-apk-dependency",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_tar_apk.py",

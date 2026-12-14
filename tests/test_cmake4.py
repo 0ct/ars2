@@ -35,6 +35,12 @@ PKG_RELEASE:=1
 
 include $(INCLUDE_DIR)/cmake.mk
 """,
+    "lucihttp": """PKG_NAME:=lucihttp
+PKG_RELEASE:=1
+
+CMAKE_OPTIONS += \\
+\t-DBUILD_TESTS=OFF
+""",
 }
 
 
@@ -51,7 +57,7 @@ class Cmake4PatchTest(unittest.TestCase):
             return first.decode("utf-8")
 
     def test_known_packages_are_patched_once(self):
-        for package, release in (("lzo", 5), ("tini", 3), ("libwebsockets", 2), ("ttyd", 2)):
+        for package, release in (("lzo", 5), ("tini", 3), ("libwebsockets", 2), ("ttyd", 2), ("lucihttp", 2)):
             with self.subTest(package=package):
                 patched = self.patch(package, FIXTURES[package])
                 self.assertIn(f"PKG_RELEASE:={release}\n", patched)

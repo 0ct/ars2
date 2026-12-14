@@ -44,6 +44,14 @@ RULES = {
 CMAKE_OPTIONS += -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 """,
     },
+    "lucihttp": {
+        "version": None,
+        "release": "1",
+        "old_options": "\t-DBUILD_TESTS=OFF\n",
+        "new_options": """\t-DBUILD_TESTS=OFF \\
+\t-DCMAKE_POLICY_VERSION_MINIMUM=3.5
+""",
+    },
 }
 OPTION = "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
 
@@ -61,8 +69,8 @@ def main():
             raise SystemExit(f"unexpected partially patched {package} Makefile in {path}")
         return
     old_release = f"PKG_RELEASE:={rule['release']}\n"
-    version = f"PKG_VERSION:={rule['version']}\n"
-    if text.count(version) != 1 or text.count(old_release) != 1 or text.count(rule["old_options"]) != 1:
+    version = f"PKG_VERSION:={rule['version']}\n" if rule["version"] else ""
+    if (version and text.count(version) != 1) or text.count(old_release) != 1 or text.count(rule["old_options"]) != 1:
         raise SystemExit(f"CMake 4 compatibility patch did not apply to {package} at {path}")
     text = text.replace(old_release, new_release, 1).replace(rule["old_options"], rule["new_options"], 1)
     path.write_text(text, encoding="utf-8", newline="\n")
