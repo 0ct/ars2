@@ -63,7 +63,7 @@ stable 验收时设备运行 CI run `47636718874`、提交 `9830eace667999a73da5
 
 旧合并候选 run `48905728102`、提交 `052bdede1bbf9eaa6e669b2fed2a671ca406c810` 的独立重采 `combined-final-24h-restart-20261214.jsonl` 已 PASS：288 条、86400 秒、0 次不可达，boot、800 MHz/875000 µV 和 userspace 基线不变，接口 error 与 SATA CRC 无增长，Jellyfin healthy；温度为 71.321–75.419°C。
 
-当前真机已升级到上游/OpenClash/xfrpc 集成 run `49347334721`、提交 `2209c2afa21865acc5dae81705fa8b6c79b600bf`，boot ID 为 `34ebfdff-f530-449d-aa52-c2b39ba1d895`，运行 25.12.6 / Linux 6.12.112。正式 CI、镜像散列、设备 `sysupgrade -T`、保留配置升级及四段回读均通过，但 SATA 双口持续 link down，Docker 按保护设计未启动，故该候选未通过验收。受控 DVFS 往返已恢复 800 MHz/875000 µV；正在以回退到已知良好 6.12.94 内核及匹配 generic/armsr 基线的候选验证，其余上游用户态和组件保持同步。
+当前真机已升级到上游/OpenClash/xfrpc 集成 run `49347334721`、提交 `2209c2afa21865acc5dae81705fa8b6c79b600bf`，boot ID 为 `34ebfdff-f530-449d-aa52-c2b39ba1d895`，运行 25.12.6 / Linux 6.12.112。正式 CI、镜像散列、设备 `sysupgrade -T`、保留配置升级及四段回读均通过，但 SATA 双口持续 link down，Docker 按保护设计未启动，故该候选未通过验收。受控 DVFS 往返已恢复 800 MHz/875000 µV；回退修复已提交为 `d90feaf5615b9a5e7b9e37d1b5c3148c55f6b84f`，正式替代 CI 为 run `49369233325`；其余上游用户态和组件保持同步。
 
 ### 历史回滚基线
 

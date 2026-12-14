@@ -57,7 +57,9 @@ Kiri Ubuntu 24.04 的 `ars2-build` 已完成完整固件构建，最后一次恢
 
 run `49347334721`、提交 `2209c2a…` 的正式 CI、artifact、定向恢复材料、设备验签、保留配置升级和四段回读均已通过。真机发现 Linux 6.12.112 下 SATA 双口持续 link down，Docker 遵守保护未写 tmpfs；该候选因此失败，不启动其最终 24 小时采样。当前内核 A/B 锁回旧候选已验收的 6.12.94，并匹配旧提交 `d3e9c963…` 的 generic/armsr 内核基线，保留上游用户态 `d981564d…`、OpenClash/xfrpc 和全部检查；80 项测试通过，Kiri 完整构建已在 7:27.12 内成功，独立测试签名、payload、布局、rootfs 和所需 kmod 检查均通过。
 
-**下一步**：本地完整构建和独立镜像验证成功后，提交并运行替代 CI；只使用其新 artifact 再刷一次，先确认 SATA、Docker/Jellyfin 和 DVFS，再一次性验证 OpenClash 页面、核心、DNS、IPv4/IPv6、TCP/UDP、故障停止恢复及 xfrpc 局域网 frps TCP/UDP。全部功能冻结后才启动最终 24 小时采样。
+修复提交 `d90feaf5615b9a5e7b9e37d1b5c3148c55f6b84f` 已普通 push，替代 CI run `49369233325` 正在执行。
+
+**下一步**：只使用该 run/SHA 的新 artifact 再刷一次，先确认 SATA、Docker/Jellyfin 和 DVFS，再一次性验证 OpenClash 页面、核心、DNS、IPv4/IPv6、TCP/UDP、故障停止恢复及 xfrpc 局域网 frps TCP/UDP。全部功能冻结后才启动最终 24 小时采样。
 
 **边界**：没有真实订阅，使用 DIRECT 配置验证本地闭环；真实节点、订阅更新和 chnroute 标为未测/WIP。PPPoE 继续受真实账号条件限制。没有功率计时不推导功耗，未经多轮复现不修改 RPS/XPS。
 
