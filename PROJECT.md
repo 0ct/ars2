@@ -63,7 +63,7 @@ stable 验收时设备运行 CI run `47636718874`、提交 `9830eace667999a73da5
 
 旧合并候选 run `48905728102`、提交 `052bdede1bbf9eaa6e669b2fed2a671ca406c810` 的独立重采 `combined-final-24h-restart-20261214.jsonl` 已 PASS：288 条、86400 秒、0 次不可达，boot、800 MHz/875000 µV 和 userspace 基线不变，接口 error 与 SATA CRC 无增长，Jellyfin healthy；温度为 71.321–75.419°C。
 
-当前真机运行 25.12.6 / Linux 6.12.94，来自 run `49369233325`、提交 `d90feaf…`，boot ID 为 `2e54c6c4-627d-43fe-91fb-324fda40387e`。6.12.112 的 SATA 故障已通过回退修复；当前还叠加了已实测的 Docker snapshotter 和 xfrpc 5.11.1004 修复。OpenClash/Mihomo 的安装、有效/无效配置、DIRECT TCP/UDP、DNS、真实 IPv6、页面及停止恢复已验证，xfrpc 的真实 TCP/UDP 与 Lua CBI 页面也已验证。上述后续叠加代码的最终 CI 和升级尚未完成，不记为正式候选。
+当前真机运行 25.12.6 / Linux 6.12.94，来自 run `49369233325`、提交 `d90feaf…`，boot ID 为 `2e54c6c4-627d-43fe-91fb-324fda40387e`。6.12.112 的 SATA 故障已通过回退修复；当前还叠加了已实测的 Docker snapshotter 和 xfrpc 5.11.1004 修复。OpenClash/Mihomo 的安装、有效/无效配置、DIRECT TCP/UDP、DNS、真实 IPv6、页面及停止恢复已验证，xfrpc 的真实 TCP/UDP 与 Lua CBI 页面也已验证。全部后续修复已包含在最终 run `49401280435`、提交 `882bda8ecf31794dd60e65776810ab3eade27187` 中，正式 CI、独立 artifact 校验和保留配置升级均通过；当前 boot ID 为 `c15530b2-f3b3-494e-99be-aeeaddb59220`，最终 24 小时采样正在进行，完成前不发布新 Release。
 
 ### 历史回滚基线
 

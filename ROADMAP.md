@@ -59,7 +59,9 @@ run `49347334721`、提交 `2209c2a…` 的正式 CI、artifact、定向恢复�
 
 run `49369233325` 已升级真机并恢复 SATA。随后实测修复 Docker 27 的 containerd snapshotter 兼容、OpenClash 安装器可执行位、xfrpc 5.11.1004 协议数据及 Lua CBI 页面；OpenClash 的 DIRECT 功能、故障停止和共存回归通过。CI run `49392072351` 另暴露 host 缓存逐文件 touch 破坏 Autotools 依赖，现改为 host/dl 同 epoch，并已在 Kiri 真实通过签名前置。
 
-**下一步**：完成包含全部修复的最终本地构建和独立镜像验收，再绑定新提交运行正式 CI 和最后一次升级。Windows 防火墙未获管理员权限，因此 xfrpc 已使用同设备官方 ARM64 frps 0.72.0 验证真实 TCP/UDP；跨设备 LAN 拓扑仍标未测。全部功能冻结后才启动最终 24 小时采样。
+最终 run `49401280435`、提交 `882bda8…` 已通过正式 CI、独立镜像校验、保留配置升级、四段回读、DVFS、final 服务回归及 OpenClash/xfrpc 页面复核。当前唯一剩余发布门槛是正在进行的最终 24 小时采样，日志为 `integrated-final-24h-49401280435.jsonl`。
+
+Windows 防火墙未获管理员权限，因此 xfrpc 已使用同设备官方 ARM64 frps 0.72.0 验证真实 TCP/UDP；跨设备 LAN 拓扑仍标未测。采样完成前不改代码、不发布新 Release。
 
 **边界**：没有真实订阅，使用 DIRECT 配置验证本地闭环；真实节点、订阅更新和 chnroute 标为未测/WIP。PPPoE 继续受真实账号条件限制。没有功率计时不推导功耗，未经多轮复现不修改 RPS/XPS。
 

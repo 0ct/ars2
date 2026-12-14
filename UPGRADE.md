@@ -126,3 +126,10 @@ Release 固件统一命名为 `ars2-sysupgrade.img`。OTA 页面提供可选“�
 证书包含有效期，设备时间必须已通过 NTP 或人工校准。时间早于证书生效时间时验签会拒绝镜像；不要使用 `-F` 绕过。
 
 `v25.12.5-ars2.8` 已完成 CI 签名、全部资产 SHA-256、真机升级、rescue、24 小时稳定性、stable/latest 发布和公网直连下载校验。设备端 `ars2-ota list` 可见新 stable；由于设备已运行同一镜像，没有自动再次执行 OTA 下载或升级。
+
+
+## 当前集成候选的升级证据
+
+run `49401280435`、提交 `882bda8ecf31794dd60e65776810ab3eade27187` 的镜像 SHA-256 为 `661139a0ff3af199632dc7b4b7e24227c7c2e5536f23217f5695818c77668543`。正式 CI、独立 payload/rootfs/ABI/布局校验、远端散列和 `sysupgrade -T` 均通过后，已完成一次默认保留配置升级；新 boot ID 为 `c15530b2-f3b3-494e-99be-aeeaddb59220`，四段回读与目标一致。该候选尚未创建 tag 或 Release，最终 24 小时采样仍在进行。
+
+对应定向恢复材料位于本地 `backup/overnight-20261214/integrated-49401280435-recovery/output/`，其 `SHA256SUMS` 已验证；恢复脚本绑定升级前 6.12.94 的 table/p1 和本候选目标，不写 bootloader、rescue、gold、MBR、p2、p3 或 SATA。备份配置为 `preupgrade-49401280435-config.tar.gz`，SHA-256 为 `5ac63214515307c53147bdf6b73c38522a7e7609b34beb780324d43c7e0f9507`。
