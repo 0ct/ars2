@@ -23,6 +23,8 @@ python3 "$ROOT/scripts-mac/patch_cmake4.py" feeds/packages/utils/tini/Makefile
 python3 "$ROOT/scripts-mac/patch_cmake4.py" feeds/packages/libs/libwebsockets/Makefile
 python3 "$ROOT/scripts-mac/patch_cmake4.py" feeds/packages/utils/ttyd/Makefile
 python3 "$ROOT/scripts-mac/patch_cmake4.py" feeds/luci/contrib/package/lucihttp/Makefile
+python3 "$ROOT/scripts-mac/patch_cmake4.py" feeds/luci/libs/rpcd-mod-luci/Makefile
+python3 "$ROOT/scripts-mac/patch_cmake4.py" feeds/luci/libs/rpcd-mod-rrdns/Makefile
 python3 "$ROOT/scripts-mac/patch_tar_apk.py" feeds/packages/utils/tar/Makefile
 python3 "$ROOT/scripts-mac/patch_gnutls_c23.py" feeds/packages/libs/gnutls/Makefile
 CONTAINERD_MAKEFILE=feeds/packages/utils/containerd/Makefile
