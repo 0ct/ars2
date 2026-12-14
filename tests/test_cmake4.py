@@ -29,6 +29,12 @@ PKG_RELEASE:=1
 
 CMAKE_OPTIONS += -DLWS_WITH_ULOOP=ON
 """,
+    "ttyd": """PKG_NAME:=ttyd
+PKG_VERSION:=1.7.3
+PKG_RELEASE:=1
+
+include $(INCLUDE_DIR)/cmake.mk
+""",
 }
 
 
@@ -45,11 +51,11 @@ class Cmake4PatchTest(unittest.TestCase):
             return first.decode("utf-8")
 
     def test_known_packages_are_patched_once(self):
-        for package, release in (("lzo", 5), ("tini", 3), ("libwebsockets", 2)):
+        for package, release in (("lzo", 5), ("tini", 3), ("libwebsockets", 2), ("ttyd", 2)):
             with self.subTest(package=package):
                 patched = self.patch(package, FIXTURES[package])
                 self.assertIn(f"PKG_RELEASE:={release}\n", patched)
-                self.assertIn("\t-DCMAKE_POLICY_VERSION_MINIMUM=3.5\n", patched)
+                self.assertIn("-DCMAKE_POLICY_VERSION_MINIMUM=3.5\n", patched)
                 self.assertEqual(patched.count("CMAKE_POLICY_VERSION_MINIMUM"), 1)
                 self.assertNotIn("\r", patched)
 

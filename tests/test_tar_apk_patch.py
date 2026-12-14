@@ -38,9 +38,9 @@ class TarApkPatchTest(unittest.TestCase):
     def test_xz_uses_conditional_normal_dependency(self):
         patched = self.patch(UPSTREAM)
         self.assertIn("PKG_RELEASE:=2\n", patched)
-        self.assertIn("+PACKAGE_TAR_BZIP2:bzip2 +PACKAGE_TAR_XZ:xz\n", patched)
+        self.assertIn("+PACKAGE_TAR_BZIP2:bzip2\n", patched)
         self.assertNotIn("EXTRA_DEPENDS", patched)
-        self.assertNotIn("select PACKAGE_xz", patched)
+        self.assertIn("\t\t\tselect PACKAGE_xz-utils\n\t\t\tselect PACKAGE_xz\n", patched)
         self.assertNotIn("\r", patched)
 
     def test_unknown_upstream_content_is_rejected(self):

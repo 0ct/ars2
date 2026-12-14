@@ -21,7 +21,9 @@ python3 "$ROOT/scripts-mac/patch_xfrpc.py" feeds/packages/net/xfrpc/files/xfrpc.
 python3 "$ROOT/scripts-mac/patch_cmake4.py" feeds/packages/libs/lzo/Makefile
 python3 "$ROOT/scripts-mac/patch_cmake4.py" feeds/packages/utils/tini/Makefile
 python3 "$ROOT/scripts-mac/patch_cmake4.py" feeds/packages/libs/libwebsockets/Makefile
+python3 "$ROOT/scripts-mac/patch_cmake4.py" feeds/packages/utils/ttyd/Makefile
 python3 "$ROOT/scripts-mac/patch_tar_apk.py" feeds/packages/utils/tar/Makefile
+python3 "$ROOT/scripts-mac/patch_gnutls_c23.py" feeds/packages/libs/gnutls/Makefile
 CONTAINERD_MAKEFILE=feeds/packages/utils/containerd/Makefile
 "$SED" -i 's/,containerd-stress//' "$CONTAINERD_MAKEFILE"
 if grep -q 'PKG_INSTALL_DIR.*containerd-stress' "$CONTAINERD_MAKEFILE"; then

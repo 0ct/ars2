@@ -47,7 +47,7 @@
 
 **范围**：同步锁定主树和 feeds，保留 ARS2 固定网络、签名升级、存储、看门狗和受限 DVFS；加入 OpenClash 的 fw4/nftables、dnsmasq-full/nftset 和完整依赖，以及 xfrpc/LuCI 的 TCP/UDP 支持。
 
-**当前进展**：static 和 CLI 已通过。lzo/tini 已在 run `49189341822` 中真实编译成功，但该轮随后因 tar 的无版本 `EXTRA_DEPENDS=xz` 被 APK 打包规则拒绝而失败，未生成 artifact。已按当前上游方式把条件 xz 依赖移入普通 DEPENDS，生产 FormatDepends 隔离对照通过，等待新 CI。官方 OpenClash `v0.48.002`、Mihomo `v1.19.35` 的尺寸和散列已锁定，核心 ARM64 可执行性及有效/无效 YAML 预检通过；20 个依赖的真实 defconfig 闭包通过。xfrpc 的真实 UCI TCP/UDP 配置生成和本地 frps 工具预检通过。上述均不等于真机部署或服务验收。
+**当前进展**：static 和 CLI 已通过。lzo、tini、tar、libwebsockets 已在 run `49229129544` 中真实编译成功；该轮后续因 ttyd 的 CMake 旧策略和 gnutls 的 C 语言级别问题失败，未生成 artifact。现已完成 tar 最小 APK 修正、ttyd 真实构建对照和 gnutls gnu23 对照，等待新 CI。官方 OpenClash `v0.48.002`、Mihomo `v1.19.35` 的尺寸和散列已锁定，核心 ARM64 可执行性及有效/无效 YAML 预检通过；20 个依赖的真实 defconfig 闭包通过。xfrpc 的真实 UCI TCP/UDP 配置生成和本地 frps 工具预检通过。上述均不等于真机部署或服务验收。
 
 **下一步**：只验收同一 run 的 artifact，生成匹配当前合并候选的定向恢复材料，执行保留配置升级；验证 OpenClash 页面、核心、DNS、IPv4/IPv6、TCP/UDP、故障停止恢复，以及 xfrpc 局域网 frps TCP/UDP。随后回归 Docker、Jellyfin、LinkEase、SATA、overlay 和管理入口，再开始代码冻结候选的最终 24 小时采样。
 

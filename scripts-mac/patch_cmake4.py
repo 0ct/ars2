@@ -35,8 +35,17 @@ RULES = {
 \t-DCMAKE_POLICY_VERSION_MINIMUM=3.5
 """,
     },
+    "ttyd": {
+        "version": "1.7.3",
+        "release": "1",
+        "old_options": "include $(INCLUDE_DIR)/cmake.mk\n",
+        "new_options": """include $(INCLUDE_DIR)/cmake.mk
+
+CMAKE_OPTIONS += -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+""",
+    },
 }
-OPTION = "\t-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+OPTION = "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
 
 
 def main():

@@ -79,10 +79,22 @@
       "upstream": "feeds/packages/libs/libwebsockets"
     },
     {
+      "id": "ttyd-cmake4",
+      "strategy": "strict-patch",
+      "local": "scripts-mac/patch_cmake4.py",
+      "upstream": "feeds/packages/utils/ttyd"
+    },
+    {
       "id": "tar-apk-dependency",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_tar_apk.py",
       "upstream": "feeds/packages/utils/tar"
+    },
+    {
+      "id": "gnutls-c23",
+      "strategy": "strict-patch",
+      "local": "scripts-mac/patch_gnutls_c23.py",
+      "upstream": "feeds/packages/libs/gnutls"
     },
     {
       "id": "runtime-packages",
