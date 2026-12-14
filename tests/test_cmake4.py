@@ -23,6 +23,12 @@ PKG_RELEASE:=2
 
 CMAKE_OPTIONS += -DTINI_VERSION_GIT='$(TINI_COMMIT)'
 """,
+    "libwebsockets": """PKG_NAME:=libwebsockets
+PKG_VERSION:=4.3.3
+PKG_RELEASE:=1
+
+CMAKE_OPTIONS += -DLWS_WITH_ULOOP=ON
+""",
 }
 
 
@@ -39,7 +45,7 @@ class Cmake4PatchTest(unittest.TestCase):
             return first.decode("utf-8")
 
     def test_known_packages_are_patched_once(self):
-        for package, release in (("lzo", 5), ("tini", 3)):
+        for package, release in (("lzo", 5), ("tini", 3), ("libwebsockets", 2)):
             with self.subTest(package=package):
                 patched = self.patch(package, FIXTURES[package])
                 self.assertIn(f"PKG_RELEASE:={release}\n", patched)

@@ -27,6 +27,14 @@ RULES = {
 \t-DCMAKE_POLICY_VERSION_MINIMUM=3.5
 """,
     },
+    "libwebsockets": {
+        "version": "4.3.3",
+        "release": "1",
+        "old_options": "CMAKE_OPTIONS += -DLWS_WITH_ULOOP=ON\n",
+        "new_options": """CMAKE_OPTIONS += -DLWS_WITH_ULOOP=ON \\
+\t-DCMAKE_POLICY_VERSION_MINIMUM=3.5
+""",
+    },
 }
 OPTION = "\t-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
 

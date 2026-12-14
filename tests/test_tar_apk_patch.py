@@ -15,6 +15,12 @@ define Package/tar
   DEPENDS:=+PACKAGE_TAR_POSIX_ACL:libacl +PACKAGE_TAR_XATTR:libattr +PACKAGE_TAR_BZIP2:bzip2
   EXTRA_DEPENDS:=$(if $(CONFIG_PACKAGE_TAR_XZ),xz)
 endef
+
+define Package/tar/config
+	config PACKAGE_TAR_XZ
+			select PACKAGE_xz-utils
+			select PACKAGE_xz
+endef
 """
 
 
@@ -34,6 +40,7 @@ class TarApkPatchTest(unittest.TestCase):
         self.assertIn("PKG_RELEASE:=2\n", patched)
         self.assertIn("+PACKAGE_TAR_BZIP2:bzip2 +PACKAGE_TAR_XZ:xz\n", patched)
         self.assertNotIn("EXTRA_DEPENDS", patched)
+        self.assertNotIn("select PACKAGE_xz", patched)
         self.assertNotIn("\r", patched)
 
     def test_unknown_upstream_content_is_rejected(self):
