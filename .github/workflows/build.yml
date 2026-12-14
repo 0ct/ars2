@@ -114,13 +114,18 @@ jobs:
           restore-keys: |
             ars2-dl-
 
+      - name: Fingerprint Go bootstrap
+        if: steps.build_required.outputs.required == 'true'
+        id: go_inputs
+        run: python3 scripts/prepare_go.py --cache-key >> "$GITHUB_OUTPUT"
+
       - name: Restore Go bootstrap
         if: steps.build_required.outputs.required == 'true'
         id: go_cache
         uses: actions/cache/restore@v6
         with:
           path: .cache/go
-          key: ars2-go-${{ hashFiles('scripts/prepare_go.py') }}
+          key: ars2-go-v2-${{ steps.go_inputs.outputs.cache_key }}
           restore-keys: |
             ars2-go-
 
@@ -263,7 +268,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: .cache/go
-          key: ars2-go-${{ hashFiles('scripts/prepare_go.py') }}
+          key: ars2-go-v2-${{ steps.go_inputs.outputs.cache_key }}
 
       - name: Save compiler cache
         if: ${{ !cancelled() && steps.build_required.outputs.required == 'true' }}

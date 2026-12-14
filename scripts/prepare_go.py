@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import argparse
 import hashlib
 import json
 import os
@@ -9,14 +10,38 @@ import urllib.request
 from pathlib import Path
 
 
+def host_arch(machine):
+    arch = {"aarch64": "arm64", "arm64": "arm64", "x86_64": "amd64", "amd64": "amd64"}.get(machine.lower())
+    if not arch:
+        raise SystemExit(f"unsupported Linux host architecture: {machine}")
+    return arch
+
+
+def cache_key(toolchain, machine, system, script):
+    payload = {
+        "schema": 1,
+        "toolchain": toolchain,
+        "arch": host_arch(machine),
+        "system": system,
+        "script_sha256": hashlib.sha256(script).hexdigest(),
+    }
+    rendered = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(rendered.encode("utf-8")).hexdigest()
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--cache-key", action="store_true")
+    args = parser.parse_args()
     root = Path(__file__).resolve().parent.parent
     lock = json.loads((root / "upstream.lock").read_text())
     toolchain = lock["toolchains"]["go"]
     machine = platform.machine()
-    arch = {"aarch64": "arm64", "arm64": "arm64", "x86_64": "amd64"}.get(machine)
-    if not arch:
-        raise SystemExit(f"unsupported Linux host architecture: {machine}")
+    arch = host_arch(machine)
+    if args.cache_key:
+        key = cache_key(toolchain, machine, platform.system(), Path(__file__).read_bytes())
+        print(f"cache_key={key}")
+        return
 
     work = Path(os.environ.get("ARS2_WORK", root))
     base = work / ".cache" / "go" / toolchain["version"] / arch
