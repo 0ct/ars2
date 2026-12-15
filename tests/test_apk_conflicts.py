@@ -68,8 +68,10 @@ class ApkConflictsPatchTest(unittest.TestCase):
     def test_component_and_integration_entry_are_declared(self):
         manifest = json.loads((ROOT / "components.json").read_text(encoding="utf-8"))
         components = {component["id"]: component for component in manifest["components"]}
+        component = dict(components["apk-conflicts"])
+        lifecycle = component.pop("lifecycle")
         self.assertEqual(
-            components["apk-conflicts"],
+            component,
             {
                 "id": "apk-conflicts",
                 "strategy": "strict-patch",
@@ -78,6 +80,7 @@ class ApkConflictsPatchTest(unittest.TestCase):
                 "patch_args": ["package-pack.mk"],
             },
         )
+        self.assertEqual(lifecycle["verify"], "tests/test_apk_conflicts.py")
         apply_script = (ROOT / "scripts/apply_ars2.sh").read_text(encoding="utf-8")
         invocation = 'python3 "$ROOT/scripts-mac/patch_apk_conflicts.py" include/package-pack.mk'
         self.assertEqual(apply_script.count(invocation), 1)

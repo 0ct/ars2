@@ -24,6 +24,8 @@ python3 scripts/sync_components.py --preflight --base-tree /path/to/base --candi
 
 报告中的 `base_commit` 和 `candidate_commit` 分别记录主树 `source` 与各 feed 的实际 Git `HEAD`。顶层 `ars2` 记录本地仓库 `commit`、包含未提交修改的 `dirty` 状态和 `manifest_sha256`；非 Git 本地根目录的 `commit` 与 `dirty` 为 `null`。`changed_files` 记录新增、删除、修改、可执行位变化和类型变化。`component_results` 记录包含可执行位的非 feed 本地组件哈希及所有组件的上游哈希，`checks` 和 `failures` 记录 strict-patch 退出结果及结构化错误。overlay、exclusion 和 feed 的变化供复核，不单独导致失败；feed 条目不执行 strict-patch。
 
+每个 strict-patch 必须在 `components.json` 的 `lifecycle` 中记录 `reason`、仓库内现有的 `tests/test_*.py` 验证入口 `verify`、`remove_when` 和 `upstream_pr`；没有实际上游 PR 时后者为 `null`。同步时，若 `upstream_pr` 是已合入链接且对应补丁已满足 `remove_when`，应删除本地补丁及其清单条目。
+
 ## 当前工具
 
 | 文件 | 用途 |

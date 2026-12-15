@@ -31,8 +31,19 @@ class SyncPreflightTest(unittest.TestCase):
         self.root.mkdir()
 
     def configure(self, components):
+        for component in components:
+            if component["strategy"] == "strict-patch":
+                component.setdefault("lifecycle", {
+                    "reason": "Exercise strict-patch preflight.",
+                    "verify": "tests/test_lifecycle.py",
+                    "remove_when": "The upstream behavior is equivalent.",
+                    "upstream_pr": None,
+                })
         manifest = {"schema": 1, "components": components}
         (self.root / "components.json").write_text(json.dumps(manifest), encoding="utf-8")
+        if any(component["strategy"] == "strict-patch" for component in components):
+            (self.root / "tests").mkdir(exist_ok=True)
+            (self.root / "tests/test_lifecycle.py").write_text("test\n", encoding="utf-8")
         lock = {
             "feeds": [{
                 "name": "ars2",

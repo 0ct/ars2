@@ -1,3 +1,4 @@
+import copy
 import importlib.util
 import json
 import shutil
@@ -24,6 +25,18 @@ class ComponentSyncTest(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text("integrated\n", encoding="utf-8")
         return tree
+
+    def test_all_fourteen_strict_patches_have_valid_lifecycles(self):
+        manifest = json.loads((ROOT / "components.json").read_text(encoding="utf-8"))
+        strict = [component for component in manifest["components"] if component["strategy"] == "strict-patch"]
+        self.assertEqual(len(strict), 14)
+        for component in strict:
+            with self.subTest(component=component["id"]):
+                self.assertEqual(
+                    set(component["lifecycle"]),
+                    {"reason", "verify", "remove_when", "upstream_pr"},
+                )
+                MODULE.validate_lifecycle(ROOT, component)
 
     def test_integrated_tree_passes_and_forbidden_rescan_fails(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -124,6 +137,67 @@ class ComponentSyncTest(unittest.TestCase):
                     (root / "components.json").write_text(json.dumps(manifest), encoding="utf-8")
                     with self.assertRaises(ValueError):
                         MODULE.validate(root, tree)
+
+    def test_invalid_strict_patch_lifecycles_fail_at_both_input_boundaries(self):
+        missing = object()
+        cases = [
+            ("missing-lifecycle", None, missing),
+            ("missing-reason", "reason", missing),
+            ("missing-verify", "verify", missing),
+            ("missing-remove_when", "remove_when", missing),
+            ("missing-upstream_pr", "upstream_pr", missing),
+            ("empty-reason", "reason", "  \n"),
+            ("empty-verify", "verify", ""),
+            ("empty-remove_when", "remove_when", ""),
+            ("missing-test", "verify", "tests/test_missing.py"),
+            ("escaping-test", "verify", "../outside/test_lifecycle.py"),
+            ("http-upstream-pr", "upstream_pr", "http://github.com/0ct/ars2/pull/2"),
+            ("empty-upstream-pr", "upstream_pr", ""),
+            ("invalid-upstream-pr", "upstream_pr", "not-a-url"),
+        ]
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "root"
+            root.mkdir()
+            component = {
+                "id": "example",
+                "strategy": "strict-patch",
+                "local": "patch.py",
+                "upstream": "target/example",
+                "patch_args": ["Makefile"],
+                "lifecycle": {
+                    "reason": "Exercise lifecycle validation.",
+                    "verify": "tests/test_lifecycle.py",
+                    "remove_when": "The upstream behavior is equivalent.",
+                    "upstream_pr": None,
+                },
+            }
+            (root / "patch.py").write_text("patch\n", encoding="utf-8")
+            (root / "tests").mkdir()
+            (root / "tests/test_lifecycle.py").write_text("test\n", encoding="utf-8")
+            tree = root / "tree"
+            (tree / component["upstream"]).mkdir(parents=True)
+            base = root / "base"
+            candidate = root / "candidate"
+            base.mkdir()
+            candidate.mkdir()
+            for name, field, value in cases:
+                broken = copy.deepcopy(component)
+                if field is None:
+                    del broken["lifecycle"]
+                elif value is missing:
+                    del broken["lifecycle"][field]
+                else:
+                    broken["lifecycle"][field] = value
+                manifest = {"schema": 1, "components": [broken]}
+                (root / "components.json").write_text(json.dumps(manifest), encoding="utf-8")
+                for boundary in ("validate", "preflight"):
+                    with self.subTest(case=name, boundary=boundary):
+                        with self.assertRaises(MODULE.PreflightError) as caught:
+                            if boundary == "validate":
+                                MODULE.validate(root, tree)
+                            else:
+                                MODULE.preflight(root, base, candidate)
+                        self.assertEqual(caught.exception.code, "input_error")
 
     def test_component_paths_cannot_escape_the_tree(self):
         with self.assertRaises(ValueError):

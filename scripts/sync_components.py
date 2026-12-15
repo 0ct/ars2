@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path, PurePosixPath
+from urllib.parse import urlsplit
 
 
 STRATEGIES = {"overlay", "strict-patch", "exclusion", "feed"}
@@ -81,6 +82,52 @@ def hash_path(path, include_mode=False, executable_modes=None):
     return digest.hexdigest()
 
 
+def validate_lifecycle(root, component):
+    identifier = component["id"]
+    lifecycle = component.get("lifecycle")
+    if not isinstance(lifecycle, dict):
+        raise PreflightError("input_error", f"strict-patch component is missing lifecycle: {identifier}")
+    for field in ("reason", "verify", "remove_when", "upstream_pr"):
+        if field not in lifecycle:
+            raise PreflightError("input_error", f"lifecycle is missing {field}: {identifier}")
+    for field in ("reason", "remove_when"):
+        if not isinstance(lifecycle[field], str) or not lifecycle[field].strip():
+            raise PreflightError("input_error", f"lifecycle has invalid {field}: {identifier}")
+
+    verify = lifecycle["verify"]
+    if not isinstance(verify, str) or not verify:
+        raise PreflightError("input_error", f"lifecycle has invalid verify: {identifier}")
+    try:
+        test_path = safe_path(root, verify)
+    except ValueError as error:
+        raise PreflightError("input_error", f"unsafe lifecycle verify for {identifier}: {verify!r}") from error
+    pure = PurePosixPath(verify)
+    if len(pure.parts) != 2 or pure.parts[0] != "tests" or not pure.name.startswith("test_") or pure.suffix != ".py":
+        raise PreflightError("input_error", f"lifecycle verify must be a tests/test_*.py path: {identifier}")
+    try:
+        test_path.resolve().relative_to(root.resolve())
+    except ValueError as error:
+        raise PreflightError("input_error", f"lifecycle verify escapes ARS2 root for {identifier}: {verify!r}") from error
+    if not test_path.is_file():
+        raise PreflightError("input_error", f"lifecycle verify does not exist for {identifier}: {verify}")
+
+    upstream_pr = lifecycle["upstream_pr"]
+    if upstream_pr is not None:
+        try:
+            parsed = urlsplit(upstream_pr) if isinstance(upstream_pr, str) else None
+        except ValueError as error:
+            raise PreflightError("input_error", f"lifecycle has invalid upstream_pr: {identifier}") from error
+        if (
+            parsed is None
+            or not upstream_pr.strip()
+            or any(character.isspace() for character in upstream_pr)
+            or parsed.scheme.lower() != "https"
+            or not parsed.netloc
+            or parsed.hostname is None
+        ):
+            raise PreflightError("input_error", f"lifecycle has invalid upstream_pr: {identifier}")
+
+
 def validate(root, tree, final=False):
     manifest = json.loads((root / "components.json").read_text(encoding="utf-8"))
     if manifest.get("schema") != 1 or not isinstance(manifest.get("components"), list):
@@ -93,6 +140,8 @@ def validate(root, tree, final=False):
         if not identifier or identifier in ids or strategy not in STRATEGIES:
             raise ValueError(f"invalid or duplicate component: {identifier!r}")
         ids.add(identifier)
+        if strategy == "strict-patch":
+            validate_lifecycle(root, component)
         upstream = safe_path(tree, component["upstream"])
         entry = {"id": identifier, "strategy": strategy}
         if strategy == "feed":
@@ -402,6 +451,8 @@ def preflight(root, base_tree, candidate_tree):
         if not identifier or identifier in ids or component.get("strategy") not in STRATEGIES:
             raise PreflightError("input_error", f"invalid or duplicate component: {identifier!r}")
         ids.add(identifier)
+        if component["strategy"] == "strict-patch":
+            validate_lifecycle(root, component)
         if component["strategy"] == "feed":
             feed, package = feed_fields(component)
             feed_components[identifier] = (feed, package, locked_feed_commit(root, feed))
