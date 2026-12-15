@@ -1,7 +1,10 @@
 import copy
 import importlib.util
 import json
+import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,6 +28,62 @@ class ComponentSyncTest(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text("integrated\n", encoding="utf-8")
         return tree
+
+    def make_cli_fixture(self, root):
+        root.mkdir()
+        component = {
+            "id": "example",
+            "strategy": "overlay",
+            "local": "local/example",
+            "upstream": "target/example",
+        }
+        manifest = {"schema": 1, "components": [component]}
+        (root / "components.json").write_text(json.dumps(manifest), encoding="utf-8")
+        local = root / component["local"]
+        local.parent.mkdir(parents=True)
+        local.write_text("local\n", encoding="utf-8")
+        return component
+
+    def run_sync_cli(self, root, tree, *arguments):
+        environment = os.environ.copy()
+        environment["ISTOREOS"] = str(tree)
+        return subprocess.run(
+            [sys.executable, str(ROOT / "scripts/sync_components.py"), "--root", str(root), *arguments],
+            capture_output=True,
+            text=True,
+            env=environment,
+        )
+
+    def test_cli_uses_istoreos_when_tree_is_not_explicit(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "root"
+            component = self.make_cli_fixture(root)
+            custom_tree = root / "custom-tree"
+            (custom_tree / component["upstream"]).mkdir(parents=True)
+            self.assertFalse((root / ".build/istoreos").exists())
+
+            result = self.run_sync_cli(root, custom_tree, "--check")
+
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(json.loads(result.stdout)["status"], "PASS")
+
+    def test_cli_explicit_tree_takes_precedence_over_istoreos(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "root"
+            component = self.make_cli_fixture(root)
+            explicit_tree = root / "explicit-tree"
+            (explicit_tree / component["upstream"]).mkdir(parents=True)
+
+            result = self.run_sync_cli(
+                root,
+                root / "missing-environment-tree",
+                "--check",
+                "--tree",
+                str(explicit_tree),
+            )
+
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(json.loads(result.stdout)["status"], "PASS")
 
     def test_all_fourteen_strict_patches_have_valid_lifecycles(self):
         manifest = json.loads((ROOT / "components.json").read_text(encoding="utf-8"))

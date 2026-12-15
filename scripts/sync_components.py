@@ -630,7 +630,7 @@ def main():
         if report["status"] == "FAIL":
             raise SystemExit(1)
         return
-    tree = (args.tree or root / ".build/istoreos").resolve()
+    tree = (args.tree or Path(os.environ.get("ISTOREOS") or root / ".build" / "istoreos")).resolve()
     report = validate(root, tree, args.final)
     rendered = json.dumps(report, indent=2, sort_keys=True) + "\n"
     if args.output:

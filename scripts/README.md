@@ -10,7 +10,7 @@ make verify    # Python 单元测试、Shell、ShellCheck 和 diff 静态检查
 
 缺陷现状见 `KNOWN-ISSUES.md`，修复任务见 `ROADMAP.md`，构建与资源优化见 `OPTIMIZATION.md`。
 
-默认构建树为 `.build/istoreos/`；可通过 `ISTOREOS` 指定已有目录。macOS 由 `scripts-mac/mac_setup.sh` 处理 Homebrew 工具，Linux 使用 `scripts/apply_ars2.sh`。
+默认构建树为 `.build/istoreos/`；可通过 `ISTOREOS` 指定已有目录。`sync_components.py` 的非预检校验优先使用显式 `--tree`，未指定时使用 `ISTOREOS`，两者均未提供时回退到 `<root>/.build/istoreos/`。macOS 由 `scripts-mac/mac_setup.sh` 处理 Homebrew 工具，Linux 使用 `scripts/apply_ars2.sh`。
 
 ## 上游同步预检
 
