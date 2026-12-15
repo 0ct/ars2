@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 GENERATOR = ROOT / "scripts-mac/gen_flash_combined.py"
 UPGRADE_LIB = ROOT / "istoreos-tree/target/linux/armsr/base-files/lib/upgrade/ars2.sh"
 P1_SIZE = 134209536
+KERNEL_SECTOR = 69632
+DTB_SECTOR = 13185
 TABLE_SECTOR = 12544
 
 
@@ -32,6 +34,12 @@ def sparse_file(path, size, prefix):
     with path.open("wb") as handle:
         handle.write(prefix)
         handle.truncate(size)
+
+
+def file_region(path, sector, size):
+    with path.open("rb") as handle:
+        handle.seek(sector * 512)
+        return handle.read(size)
 
 
 def shell_path(path):
@@ -107,8 +115,14 @@ class LocalRecoveryTest(unittest.TestCase):
         ):
             shutil.copyfile(source, target)
         disk = root / "emmc"
-        sparse_file(disk, TABLE_SECTOR * 512 + 512, b"")
+        sparse_file(disk, KERNEL_SECTOR * 512 + len(kernel), b"")
+        old_kernel = b"old kernel".ljust(len(kernel), b"\0")
+        old_dtb = b"old dtb".ljust(len(dtb), b"\0")
         with disk.open("r+b") as handle:
+            handle.seek(KERNEL_SECTOR * 512)
+            handle.write(old_kernel)
+            handle.seek(DTB_SECTOR * 512)
+            handle.write(old_dtb)
             handle.seek(TABLE_SECTOR * 512)
             handle.write(old_table)
         current_p1 = root / "current-p1"
@@ -132,14 +146,23 @@ class LocalRecoveryTest(unittest.TestCase):
             """#!/bin/sh
 input=
 output=
+seek=0
+target=
 for arg in "$@"; do
     case "$arg" in
         if=*) input=${arg#if=} ;;
         of=*) output=${arg#of=} ;;
+        seek=*) seek=${arg#seek=} ;;
     esac
 done
-if [ "$output" = "$ARS2_TEST_P1" ] && [ "${ARS2_FAIL_P1:-0}" = 1 ]; then
-    "$REAL_DD" if="$input" of="$output" bs=1 count=1 conv=notrunc 2>/dev/null
+case "$input" in
+    "$ARS2_TEST_KERNEL") target=kernel ;;
+    "$ARS2_TEST_DTB") target=dtb ;;
+    "$ARS2_TEST_TABLE") target=table ;;
+    "$ARS2_TEST_P1") target=p1 ;;
+esac
+if [ "$target" = "${ARS2_FAIL_WRITE:-}" ] && [ -n "$target" ]; then
+    "$REAL_DD" if="$input" of="$output" bs=1 count=1 seek="$((seek * 512))" conv=notrunc 2>&1
     exit 74
 fi
 exec "$REAL_DD" "$@"
@@ -150,7 +173,10 @@ exec "$REAL_DD" "$@"
         dd.chmod(0o755)
         environment["PATH"] = str(fake_bin) + os.pathsep + environment.get("PATH", "")
         environment["REAL_DD"] = real_dd
-        environment["ARS2_TEST_P1"] = shell_path(current_p1)
+        environment["ARS2_TEST_KERNEL"] = shell_path(staging / "k-retry.bin")
+        environment["ARS2_TEST_DTB"] = shell_path(staging / "d-retry.bin")
+        environment["ARS2_TEST_TABLE"] = shell_path(staging / "t-retry.bin")
+        environment["ARS2_TEST_P1"] = shell_path(staging / "p1-retry.bin")
         return {
             "script": local_script,
             "generated_script": script,
@@ -161,14 +187,18 @@ exec "$REAL_DD" "$@"
             "disk": disk,
             "p1": current_p1,
             "old_table": old_table,
+            "old_kernel": old_kernel,
+            "old_dtb": old_dtb,
             "old_p1_hash": file_hash(old_p1),
             "target_p1_hash": file_hash(p1),
+            "target_kernel": bytes(kernel),
+            "target_dtb": dtb,
             "target_table": bytes(table),
         }
 
-    def run_rescue(self, fixture, fail_p1=False):
+    def run_rescue(self, fixture, fail_write=None):
         environment = fixture["environment"].copy()
-        environment["ARS2_FAIL_P1"] = "1" if fail_p1 else "0"
+        environment["ARS2_FAIL_WRITE"] = fail_write or ""
         return subprocess.run(
             ["sh", str(fixture["script"])],
             env=environment,
@@ -178,14 +208,68 @@ exec "$REAL_DD" "$@"
         )
 
     def read_table(self, disk):
-        with disk.open("rb") as handle:
-            handle.seek(TABLE_SECTOR * 512)
-            return handle.read(512)
+        return file_region(disk, TABLE_SECTOR, 512)
+
+    def payload_hashes(self, fixture):
+        return {
+            "kernel": sha256(file_region(fixture["disk"], KERNEL_SECTOR, len(fixture["target_kernel"]))),
+            "dtb": sha256(file_region(fixture["disk"], DTB_SECTOR, len(fixture["target_dtb"]))),
+            "table": sha256(self.read_table(fixture["disk"])),
+            "p1": file_hash(fixture["p1"]),
+        }
+
+    def assert_target_payloads(self, fixture):
+        self.assertEqual(
+            self.payload_hashes(fixture),
+            {
+                "kernel": sha256(fixture["target_kernel"]),
+                "dtb": sha256(fixture["target_dtb"]),
+                "table": sha256(fixture["target_table"]),
+                "p1": fixture["target_p1_hash"],
+            },
+        )
+
+    def test_partial_kernel_dtb_table_retry_and_repeat_converge(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as temporary:
+            root = Path(temporary)
+            for target in ("kernel", "dtb", "table"):
+                with self.subTest(target=target):
+                    case = root / target
+                    case.mkdir()
+                    fixture = self.make_rescue(case)
+                    first = self.run_rescue(fixture, fail_write=target)
+                    self.assertEqual(first.returncode, 74, first.stdout + first.stderr)
+                    expected_bad = bytearray(fixture["target_table"])
+                    expected_bad[0] = 0
+                    expected_table = bytes(expected_bad)
+                    if target == "table":
+                        expected_table = fixture["target_table"][:1] + expected_table[1:]
+                    else:
+                        self.assertEqual(
+                            file_region(
+                                fixture["disk"],
+                                KERNEL_SECTOR if target == "kernel" else DTB_SECTOR,
+                                len(fixture["target_" + target]),
+                            ),
+                            fixture["target_" + target][:1] + fixture["old_" + target][1:],
+                            first.stdout + first.stderr,
+                        )
+                    self.assertEqual(
+                        self.read_table(fixture["disk"]), expected_table, first.stdout + first.stderr
+                    )
+
+                    second = self.run_rescue(fixture)
+                    self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
+                    self.assertIn("WRITE_OK", second.stdout)
+                    third = self.run_rescue(fixture)
+                    self.assertEqual(third.returncode, 0, third.stdout + third.stderr)
+                    self.assertIn("WRITE_OK", third.stdout)
+                    self.assert_target_payloads(fixture)
 
     def test_partial_p1_retry_and_repeat_converge(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as temporary:
             fixture = self.make_rescue(Path(temporary))
-            first = self.run_rescue(fixture, fail_p1=True)
+            first = self.run_rescue(fixture, fail_write="p1")
             self.assertEqual(first.returncode, 74, first.stdout + first.stderr)
             interrupted_table = self.read_table(fixture["disk"])
             self.assertNotEqual(file_hash(fixture["p1"]), fixture["old_p1_hash"])
