@@ -1,0 +1,152 @@
+From: Kimi <kimi@local>
+Subject: [PATCH] clk: propagate rate programming errors
+
+clk_change_rate() discards set_rate() errors, so clk_set_rate() can report
+success after a provider rejects a transition. Return the first error while
+still recalculating hardware state and walking the affected children. Keep
+req_rate unchanged on failure and balance PRE_RATE_CHANGE with an abort
+notification for the failed clock.
+
+Link: https://lists.openwall.net/linux-kernel/2026/10/23/963
+---
+--- a/drivers/clk/clk.c
++++ b/drivers/clk/clk.c
+@@ -2404,7 +2404,7 @@ static struct clk_core *clk_propagate_rate_change(struct clk_core *core,
+  * walk down a subtree and set the new rates notifying the rate
+  * change on the way
+  */
+-static void clk_change_rate(struct clk_core *core)
++static int clk_change_rate(struct clk_core *core)
+ {
+ 	struct clk_core *child;
+ 	struct hlist_node *tmp;
+@@ -2413,6 +2413,8 @@ static void clk_change_rate(struct clk_core *core)
+ 	bool skip_set_rate = false;
+ 	struct clk_core *old_parent;
+ 	struct clk_core *parent = NULL;
++	int ret = 0;
++	int err;
+ 
+ 	old_rate = core->rate;
+ 
+@@ -2424,8 +2426,11 @@ static void clk_change_rate(struct clk_core *core)
+ 		best_parent_rate = core->parent->rate;
+ 	}
+ 
+-	if (clk_pm_runtime_get(core))
+-		return;
++	ret = clk_pm_runtime_get(core);
++	if (ret) {
++		__clk_notify(core, ABORT_RATE_CHANGE, old_rate, core->new_rate);
++		return ret;
++	}
+ 
+ 	if (core->flags & CLK_SET_RATE_UNGATE) {
+ 		clk_core_prepare(core);
+@@ -2455,7 +2460,8 @@ static void clk_change_rate(struct clk_core *core)
+ 	trace_clk_set_rate(core, core->new_rate);
+ 
+ 	if (!skip_set_rate && core->ops->set_rate)
+-		core->ops->set_rate(core->hw, core->new_rate, best_parent_rate);
++		ret = core->ops->set_rate(core->hw, core->new_rate,
++					  best_parent_rate);
+ 
+ 	trace_clk_set_rate_complete(core, core->new_rate);
+ 
+@@ -2469,7 +2475,9 @@ static void clk_change_rate(struct clk_core *core)
+ 	if (core->flags & CLK_OPS_PARENT_ENABLE)
+ 		clk_core_disable_unprepare(parent);
+ 
+-	if (core->notifier_count && old_rate != core->rate)
++	if (ret)
++		__clk_notify(core, ABORT_RATE_CHANGE, old_rate, core->rate);
++	else if (core->notifier_count && old_rate != core->rate)
+ 		__clk_notify(core, POST_RATE_CHANGE, old_rate, core->rate);
+ 
+ 	if (core->flags & CLK_RECALC_NEW_RATES)
+@@ -2483,14 +2491,21 @@ static void clk_change_rate(struct clk_core *core)
+ 		/* Skip children who will be reparented to another clock */
+ 		if (child->new_parent && child->new_parent != core)
+ 			continue;
+-		clk_change_rate(child);
++		err = clk_change_rate(child);
++		if (err && !ret)
++			ret = err;
+ 	}
+ 
+ 	/* handle the new child who might not be in core->children yet */
+-	if (core->new_child)
+-		clk_change_rate(core->new_child);
++	if (core->new_child) {
++		err = clk_change_rate(core->new_child);
++		if (err && !ret)
++			ret = err;
++	}
+ 
+ 	clk_pm_runtime_put(core);
++
++	return ret;
+ }
+ 
+ static unsigned long clk_core_req_round_rate_nolock(struct clk_core *core,
+@@ -2563,9 +2578,10 @@ static int clk_core_set_rate_nolock(struct clk_core *core,
+ 	}
+ 
+ 	/* change the rates */
+-	clk_change_rate(top);
++	ret = clk_change_rate(top);
+ 
+-	core->req_rate = req_rate;
++	if (!ret)
++		core->req_rate = req_rate;
+ err:
+ 	clk_pm_runtime_put(core);
+ 
+diff --git a/drivers/clk/clk_test.c b/drivers/clk/clk_test.c
+index aa3ddcf..b41810f 100644
+--- a/drivers/clk/clk_test.c
++++ b/drivers/clk/clk_test.c
+@@ -26,6 +26,7 @@ static const struct clk_ops empty_clk_ops = { };
+ struct clk_dummy_context {
+ 	struct clk_hw hw;
+ 	unsigned long rate;
++	bool refuse_rate;
+ };
+ 
+ static unsigned long clk_dummy_recalc_rate(struct clk_hw *hw,
+@@ -77,6 +78,9 @@ static int clk_dummy_set_rate(struct clk_hw *hw,
+ 	struct clk_dummy_context *ctx =
+ 		container_of(hw, struct clk_dummy_context, hw);
+ 
++	if (ctx->refuse_rate)
++		return -EIO;
++
+ 	ctx->rate = rate;
+ 	return 0;
+ }
+@@ -316,11 +320,25 @@ static void clk_test_round_set_get_rate(struct kunit *test)
+ 	clk_put(clk);
+ }
+ 
++static void clk_test_set_rate_failure(struct kunit *test)
++{
++	struct clk_dummy_context *ctx = test->priv;
++	struct clk *clk = clk_hw_get_clk(&ctx->hw, NULL);
++
++	ctx->refuse_rate = true;
++	KUNIT_EXPECT_EQ(test, clk_set_rate(clk, DUMMY_CLOCK_RATE_1), -EIO);
++	KUNIT_EXPECT_EQ(test, clk_get_rate(clk), DUMMY_CLOCK_INIT_RATE);
++	KUNIT_EXPECT_EQ(test, ctx->rate, DUMMY_CLOCK_INIT_RATE);
++
++	clk_put(clk);
++}
++
+ static struct kunit_case clk_test_cases[] = {
+ 	KUNIT_CASE(clk_test_get_rate),
+ 	KUNIT_CASE(clk_test_set_get_rate),
+ 	KUNIT_CASE(clk_test_set_set_get_rate),
+ 	KUNIT_CASE(clk_test_round_set_get_rate),
++	KUNIT_CASE(clk_test_set_rate_failure),
+ 	{}
+ };
+ 
