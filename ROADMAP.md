@@ -133,6 +133,10 @@ I2C/G2227 候选的真机验收门槛：启动无总线超时或 panic；`0-0012
 
 **C0/C1 本地切片**：`scripts-windows/ars2_network_reliability.py` 已把现有 RPS/softnet 记录转换为可重复运行的受控多流诊断。工具使用既有 iperf3 服务端，只在本机启动客户端，通过 SSH 读取 `/proc/net/softnet_stat`、接口计数器和 RPS/XPS；不包含配置写入或自动优化。JSON 保存拓扑、方向、轮数、流数、客户端/服务端端口、UTC 时间戳、吞吐、每核 softnet 与接口计数原值和增量，以及 RPS/XPS 一致性。对端服务端就绪后，可运行 `python scripts-windows/ars2_network_reliability.py --key /path/to/key --server 192.0.2.10 --direction bidirectional --rounds 5 --streams 4 --duration 20 --output .audit/rps-current-repro.json`。12 项本地行为测试和既有真实 iperf3 JSON 解析核对通过；另在 Kiri 用 iperf3 3.16 实际跑通上传、下载和双向调用，双向使用 8 个连接。该 loopback 验证只证明工具兼容真实 iperf3，不代表路由器性能或异常复现；真机执行为 **not_tested**，尚未据此复现或排除 softnet drop。
 
+**C3 本地切片**：`scripts-windows/ars2_rx_drop_diag.py` 将 eth0 `rx_dropped` 的源码审计转换为可复跑的只读诊断。运行 `python scripts-windows/ars2_rx_drop_diag.py --key /path/to/key --duration 30 --output .audit/c3-rx-drop.json`。工具通过 SSH 读取 eth0、softnet 和 HWNAT ASIC Port 4 前后计数，从 `trace_pipe` 只捕获窗口内新增的 `skb:kfree_skb`，按 protocol、reason、location 聚合并输出确定性 JSON。协议映射包含未知 `0xfffa` 和 IEEE1905.1 `0x893a`。`quantity_match` 分别记录 `rx_dropped` 增量、`UNHANDLED_PROTO` 事件数、是否相等，以及是否存在正增量且相等；全局 tracepoint 没有接口字段，数量相等不能单独完成 eth0 归因，因此报告保留 `c3_status=INCONCLUSIVE`。
+
+工具只在原 enable 为 0 时启用 `kfree_skb`，远程退出清理和本地最终清理都会恢复原值并读回。tracepoint 或 asicCounter 不可读、格式字段缺失、计数倒退或恢复失败都会返回失败 JSON。工具不清空旧 trace，不修改 `current_tracer`、trace buffer、RPS/XPS/backlog 或其他网络配置，不安装依赖，不启动 tcpdump，不生成流量。18 项本地行为测试覆盖解析、增量、协议映射、缺失字段、失败 JSON 和正常/失败/超时恢复；这些测试只验证工具行为。真机 trace 为 **not_tested**，尚无逐帧证据确认或排除 Linux `UNHANDLED_PROTO` 路径。
+
 **完成标准**：相同拓扑三轮以上对比；真实 NAT 吞吐、延迟和 CPU 有改善；SATA/Docker 并发及 24 小时运行不回归。
 
 ## P3：可选能力和工程效率
