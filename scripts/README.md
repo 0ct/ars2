@@ -31,6 +31,7 @@ python3 scripts/sync_components.py --preflight --base-tree /path/to/base --candi
 | 文件 | 用途 |
 | --- | --- |
 | `scripts/prepare_upstream.py` | 按 lock 获取固定上游，并通过通用 `src-git ars2` 行接入固定提交的远程 `ars2` feed；不允许意外前进到分支头 |
+| `scripts/install_feeds.py` | 按 `feed-install.json` 安装源包链接，并在集成后精确核对最终配置中的真实 Package 选择 |
 | `scripts/check_upstream.py` | 生成供人工审核的上游 lock 更新 |
 | `scripts/sync_components.py` | 按 `components.json` 核对自研组件、上游路径和集成后的必需/禁止文件 |
 | `scripts/prepare_go.py` | 下载并校验固定 Go 工具链 |

@@ -47,6 +47,7 @@ make -C .build/istoreos ... # 已准备构建树中的 OpenWrt 目标
 ```
 
 - 默认构建目录：`.build/istoreos/`。
+- `feed-install.json` 驱动按需 Feed 安装，清单只控制源包链接。`selected` 由 `scripts/install_feeds.py --check-config` 对照最终 `.config` 和真实 Package 元数据精确校验，防止功能变化；`metadata_only` 仅用于元数据完整性，不参与包选择校验。
 - macOS 使用 `scripts-mac/mac_setup.sh`；Linux 使用 `scripts/apply_ars2.sh`。
 - 只有显式设置 `ARS2_AUTHORIZED_KEYS` 才注入 SSH 公钥。
 - 不生成 ARS2 不使用的 initramfs 或通用 EFI 固件。

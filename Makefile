@@ -14,9 +14,11 @@ endif
 
 prepare:
 	python3 scripts/prepare_upstream.py
-	cd "$(ISTOREOS)" && ./scripts/feeds update -a && ./scripts/feeds install -a
+	cd "$(ISTOREOS)" && ./scripts/feeds update -a
+	python3 scripts/install_feeds.py --tree "$(ISTOREOS)"
 	python3 scripts/sync_components.py --check
 	$(SETUP)
+	python3 scripts/install_feeds.py --tree "$(ISTOREOS)" --check-config
 	python3 scripts/sync_components.py --check --final
 
 build: prepare
