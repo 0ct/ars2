@@ -131,7 +131,7 @@ I2C/G2227 候选的真机验收门槛：启动无总线超时或 panic；`0-0012
 
 **下一步**：先 profiling IRQ、RPS、checksum、skb 拷贝和锁竞争，再选择 flowtable 或驱动热路径优化。千兆链路决定了端到端不可能提升 100 倍。5 轮 8 秒双向测试已确认低速与 RPS 流哈希碰撞对应：高速轮多核共同工作且无 drop，低速轮单核约 98% 并出现 softnet drop。默认不增大 backlog 或做包级轮询；后续先确认硬件是否提供 RSS/多队列，测试报告也必须记录流数和 CPU 分布。
 
-**C0/C1 本地切片**：`scripts-windows/ars2_network_reliability.py` 已把现有 RPS/softnet 记录转换为可重复运行的受控多流诊断。工具使用既有 iperf3 服务端，只在本机启动客户端，通过 SSH 读取 `/proc/net/softnet_stat`、接口计数器和 RPS/XPS；不包含配置写入或自动优化。JSON 保存拓扑、方向、轮数、流数、客户端/服务端端口、UTC 时间戳、吞吐、每核 softnet 与接口计数原值和增量，以及 RPS/XPS 一致性。对端服务端就绪后，可运行 `python scripts-windows/ars2_network_reliability.py --key /path/to/key --server 192.0.2.10 --direction bidirectional --rounds 5 --streams 4 --duration 20 --output .audit/rps-current-repro.json`。12 项本地行为测试和既有真实 iperf3 JSON 解析核对通过；真机执行为 **not_tested**，尚未据此复现或排除 softnet drop。
+**C0/C1 本地切片**：`scripts-windows/ars2_network_reliability.py` 已把现有 RPS/softnet 记录转换为可重复运行的受控多流诊断。工具使用既有 iperf3 服务端，只在本机启动客户端，通过 SSH 读取 `/proc/net/softnet_stat`、接口计数器和 RPS/XPS；不包含配置写入或自动优化。JSON 保存拓扑、方向、轮数、流数、客户端/服务端端口、UTC 时间戳、吞吐、每核 softnet 与接口计数原值和增量，以及 RPS/XPS 一致性。对端服务端就绪后，可运行 `python scripts-windows/ars2_network_reliability.py --key /path/to/key --server 192.0.2.10 --direction bidirectional --rounds 5 --streams 4 --duration 20 --output .audit/rps-current-repro.json`。12 项本地行为测试和既有真实 iperf3 JSON 解析核对通过；另在 Kiri 用 iperf3 3.16 实际跑通上传、下载和双向调用，双向使用 8 个连接。该 loopback 验证只证明工具兼容真实 iperf3，不代表路由器性能或异常复现；真机执行为 **not_tested**，尚未据此复现或排除 softnet drop。
 
 **完成标准**：相同拓扑三轮以上对比；真实 NAT 吞吐、延迟和 CPU 有改善；SATA/Docker 并发及 24 小时运行不回归。
 
