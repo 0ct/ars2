@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import sys
 from pathlib import Path
 
@@ -12,6 +13,15 @@ def replace_once(path, text, old, new):
     if text.count(old) == 1:
         return text.replace(old, new, 1)
     raise SystemExit(f"unexpected xfrpc content in {path}")
+
+
+def write_text(path, text):
+    temporary = path.with_name(f".{path.name}.ars2.{os.getpid()}")
+    try:
+        temporary.write_text(text, encoding="utf-8", newline="\n")
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def main():
@@ -77,13 +87,6 @@ service_triggers() {
     text = replace_once(
         init_path,
         text,
-        '\tconfig_foreach handle_xfrpc xfrpc "$conf_file"\n',
-        '\tconfig_foreach handle_xfrpc xfrpc "$conf_file"\n'
-        '\tconfig_foreach handle_luci_proxy xfrpc "$conf_file"\n',
-    )
-    text = replace_once(
-        init_path,
-        text,
         "handle_http() {\n",
         """handle_udp() {
 	local section="$1"
@@ -95,7 +98,7 @@ service_triggers() {
 		'local_port:uinteger' \
 		'remote_port:uinteger' \
 		'start_time:string' \
-		'end_time:string'
+		'end_time:string' || return 1
 
 	[ $enabled = 0 ] && return
 	echo "[${section}]" >> "$config"
@@ -120,12 +123,43 @@ handle_http() {
     text = replace_once(
         init_path,
         text,
-        '\tconfig_foreach handle_tcp tcp "$conf_file"\n',
-        '\tconfig_foreach handle_tcp tcp "$conf_file"\n'
-        '\tconfig_foreach handle_udp udp "$conf_file"\n',
-    )
-    init_path.write_text(text, encoding="utf-8", newline="\n")
+        '''start_service() {
+\tlocal conf_file="/var/etc/$NAME.ini"
 
+\t> "$conf_file"
+\tconfig_load "$NAME"
+\tconfig_foreach handle_xfrpc xfrpc "$conf_file"
+\tconfig_foreach handle_tcp tcp "$conf_file"
+\tconfig_foreach handle_udp udp "$conf_file"
+\tconfig_foreach handle_http http "$conf_file"
+\tconfig_foreach handle_https https "$conf_file"
+\tconfig_foreach handle_socks5 socks5 "$conf_file"
+\tconfig_foreach handle_iod iod "$conf_file"
+}''',
+        '''start_service() {
+\tlocal conf_file="/var/etc/$NAME.ini"
+\tlocal temp_file="${conf_file}.ars2.$$"
+
+\trm -f "$temp_file"
+\t: > "$temp_file"
+\tif ! config_load "$NAME"; then
+\t\trm -f "$temp_file"
+\t\treturn 1
+\tfi
+\tif ! config_foreach handle_xfrpc xfrpc "$temp_file" ||
+\t   ! config_foreach handle_luci_proxy xfrpc "$temp_file" ||
+\t   ! config_foreach handle_tcp tcp "$temp_file" ||
+\t   ! config_foreach handle_udp udp "$temp_file" ||
+\t   ! config_foreach handle_http http "$temp_file" ||
+\t   ! config_foreach handle_https https "$temp_file" ||
+\t   ! config_foreach handle_socks5 socks5 "$temp_file" ||
+\t   ! config_foreach handle_iod iod "$temp_file"; then
+\t\trm -f "$temp_file"
+\t\treturn 1
+\tfi
+\tmv "$temp_file" "$conf_file"
+}''',
+    )
     makefile_path = Path(sys.argv[2])
     makefile = makefile_path.read_text(encoding="utf-8")
     makefile = replace_once(makefile_path, makefile, "PKG_VERSION:=5.06.909", "PKG_VERSION:=5.11.1004")
@@ -135,7 +169,8 @@ handle_http() {
         "PKG_HASH:=7742bedbe929f5bfb386af2025de744aa38bc6f531e1f86a1fbb7318e3ec8f72",
         "PKG_HASH:=78d7cedce42b0101c330de594e94f9851f04db21bc482eee14d30432de4dfadf",
     )
-    makefile_path.write_text(makefile, encoding="utf-8", newline="\n")
+    write_text(init_path, text)
+    write_text(makefile_path, makefile)
 
 
 if __name__ == "__main__":
