@@ -557,13 +557,13 @@ def main():
             if not args.base_tree or not args.candidate_tree:
                 raise PreflightError("input_error", "--base-tree and --candidate-tree are required with --preflight")
             if args.output:
-                for tree in (args.base_tree, args.candidate_tree):
+                for tree in (root, args.base_tree, args.candidate_tree):
                     try:
                         args.output.resolve().relative_to(tree.resolve())
                     except ValueError:
                         continue
                     write_output = False
-                    raise PreflightError("input_error", "--output must be outside the read-only input trees")
+                    raise PreflightError("input_error", "--output must be outside the read-only input trees and ARS2 root")
             report = preflight(root, args.base_tree, args.candidate_tree)
         except PreflightError as error:
             report = preflight_error_report(error.code, str(error))

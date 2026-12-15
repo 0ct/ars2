@@ -620,6 +620,29 @@ class SyncPreflightTest(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["status"], "ERROR")
         self.assertFalse(output.exists())
 
+    def test_output_cannot_modify_local_ars2_inputs(self):
+        component = {
+            "id": "documentation",
+            "strategy": "overlay",
+            "local": "local.txt",
+            "upstream": "target/documentation",
+        }
+        self.configure([component])
+        for tree in (self.base, self.candidate):
+            self.make_repository(tree)
+            self.write_upstream(tree, component["upstream"] + "/readme.txt", "same\n")
+            self.commit_tree(tree)
+        manifest = self.root / "components.json"
+        original = manifest.read_bytes()
+
+        result = self.run_preflight(manifest)
+
+        self.assertEqual(result.returncode, 2, result.stderr + result.stdout)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["status"], "ERROR")
+        self.assertEqual([failure["code"] for failure in report["failures"]], ["input_error"])
+        self.assertEqual(manifest.read_bytes(), original)
+
     def test_patch_args_cannot_escape_upstream_root(self):
         component = {
             "id": "lzo-cmake4",
