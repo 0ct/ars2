@@ -60,7 +60,7 @@ lines = ['#!/bin/sh',
 '# flash_%s.sh - rescue 中执行：主系统 payload + fw table（由 gen_flash_combined.py 生成）' % name,
 '# 不写 bootcode/rescue/gold/p2/p3。',
 'set -e',
-'K=/tmp/k-%s.bin; D=/tmp/d-%s.bin; TAB=/tmp/t-%s.bin' % (name, name, name),
+'K=/tmp/k-%s.bin; D=/tmp/d-%s.bin; TAB=/tmp/t-%s.bin; BADTAB=/tmp/tbad-%s.bin' % (name, name, name, name),
 'K_WANT=%s; KSIZE=%d; KSEEK=%d; KCOUNT=%d' % (sh(k), len(k), KSEEK, KCOUNT),
 'D_WANT=%s; DSIZE=%d; DSEEK=%d; DCOUNT=%d' % (sh(d), len(d), DSEEK, DCOUNT),
 'TAB_WANT=%s; TSEEK=%d' % (sh(t), TSEEK)]
@@ -83,19 +83,26 @@ lines += (['for f in "$K" "$D" "$TAB" "$P1"; do [ -f "$f" ] || { echo "ABORT: mi
           ['for f in "$K" "$D" "$TAB"; do [ -f "$f" ] || { echo "ABORT: missing $f"; exit 1; }; done'])
 lines += [
     'chk "$K" "$K_WANT" "$KSIZE"; chk "$D" "$D_WANT" "$DSIZE"; chk "$TAB" "$TAB_WANT" 512' + ('; chk "$P1" "$P1_WANT" "$P1SIZE"' if old_p1 else ''),
+    'cp "$TAB" "$BADTAB"',
+    "printf '\\000' | dd of=\"$BADTAB\" bs=1 seek=0 conv=notrunc 2>&1",
+    'RBAD=$(sha256sum "$BADTAB"); RBAD=${RBAD%% *}',
     'echo "staged files ok"',
     'CURT=$(dd if=/dev/mmcblk0 bs=512 skip=$TSEEK count=1 2>/dev/null | sha256sum); CURT=${CURT%% *}',
     'echo "current table: $CURT"',
-    'OK=0; for o in $OLDS $TAB_WANT $BAD; do [ "$CURT" = "$o" ] && OK=1; done',
+    'OK=0; for o in $OLDS $TAB_WANT $BAD $RBAD; do [ "$CURT" = "$o" ] && OK=1; done',
     '[ "$OK" = 1 ] || { echo "ABORT: unknown table content"; exit 1; }',
 ]
 if old_p1:
     lines += [
         'CURP1=$(dd if=/dev/mmcblk0p1 2>/dev/null | sha256sum); CURP1=${CURP1%% *}',
         'echo "current p1: $CURP1"',
-        '[ "$CURT" = "$BAD" ] || [ "$CURP1" = "$P1_OLD" ] || [ "$CURP1" = "$P1_WANT" ] || { echo "ABORT: unknown p1 content"; exit 1; }',
+        '[ "$CURT" = "$BAD" ] || [ "$CURT" = "$RBAD" ] || [ "$CURP1" = "$P1_OLD" ] || [ "$CURP1" = "$P1_WANT" ] || { echo "ABORT: unknown p1 content"; exit 1; }',
     ]
 lines += [
+    'rb() { R=$(dd if=/dev/mmcblk0 bs=512 skip="$1" count="$2" 2>/dev/null | sha256sum); R=${R%% *}; echo "$4 readback: $R"; [ "$R" = "$3" ] || { echo "WRITE_FAIL $4"; exit 1; }; }',
+    'dd if="$BADTAB" of=/dev/mmcblk0 bs=512 seek=$TSEEK count=1 conv=notrunc 2>&1',
+    'sync',
+    'rb $TSEEK 1 "$RBAD" table-invalidate',
     'dd if="$K" of=/dev/mmcblk0 bs=512 seek=$KSEEK count=$KCOUNT conv=notrunc 2>&1',
     'dd if="$D" of=/dev/mmcblk0 bs=512 seek=$DSEEK count=$DCOUNT conv=notrunc 2>&1',
 ]
@@ -103,7 +110,6 @@ if old_p1:
     lines += ['dd if="$P1" of=/dev/mmcblk0p1 bs=1M conv=notrunc 2>&1']
 lines += [
     'sync',
-    'rb() { R=$(dd if=/dev/mmcblk0 bs=512 skip="$1" count="$2" 2>/dev/null | sha256sum); R=${R%% *}; echo "$4 readback: $R"; [ "$R" = "$3" ] || { echo "WRITE_FAIL $4"; exit 1; }; }',
     'rb $KSEEK $KCOUNT "$K_WANT" kernel; rb $DSEEK $DCOUNT "$D_WANT" dtb',
 ]
 if old_p1:

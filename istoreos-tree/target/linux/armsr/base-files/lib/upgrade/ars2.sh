@@ -109,6 +109,32 @@ ars2_check_hash() {
 	[ "$(ars2_sha "$file")" = "$expected" ] || return 1
 }
 
+ars2_check_certificate_time() {
+	local cert="$1" dump now validfrom value
+	dump=$(ucert -D -c "$cert") || return 1
+	validfrom=$(printf '%s\n' "$dump" | sed -n 's/.*"validfrom":[[:space:]]*\([0-9][0-9]*\).*/\1/p')
+	[ -n "$validfrom" ] || {
+		v "ARS2: certificate validfrom is missing"
+		return 1
+	}
+	now=$(date +%s) || return 1
+	case "$now" in ''|*[!0-9]*) return 1;; esac
+	for value in $validfrom; do
+		[ "$now" -ge "$value" ] || {
+			v "ARS2: system time is before certificate validfrom $value; synchronize the clock"
+			return 1
+		}
+	done
+	return 0
+}
+
+ars2_check_image_signature() {
+	local image="$1"
+	fwtool -q -s /tmp/sysupgrade.ucert "$image" || return 1
+	ars2_check_certificate_time /tmp/sysupgrade.ucert || return 1
+	fwtool_check_signature "$image"
+}
+
 ars2_prepare_image() {
 	local image="$1" dir="$ARS2_DIR" need free value
 	local ksize dsize rsize ksha dsha rsha old_klen old_dlen checksum
@@ -140,7 +166,7 @@ ars2_prepare_image() {
 		}
 	' "$dir/tar.list" || return 1
 
-	fwtool_check_signature "$image" || return 1
+	ars2_check_image_signature "$image" || return 1
 	fwtool_check_image "$image" || return 1
 	fwtool -q -i "$dir/metadata.json" "$image" || return 1
 	# shellcheck source=/dev/null
