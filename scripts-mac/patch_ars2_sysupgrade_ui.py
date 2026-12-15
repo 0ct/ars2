@@ -47,6 +47,10 @@ def main():
         (validation, validated),
         (test, tested),
         ((timeout, timeout.replace("const ", "var ", 1)), timeout_patched),
+        (
+            "\t\t\t\tui.showModal(_('Flash image?'), body);\n\t\t\t}, this, ev.target))\n\t\t\t.catch(function(e) { ui.addNotification(null, E('p', e.message)) })",
+            "\t\t\t\tui.showModal(_('Flash image?'), body);\n\t\t\t}, this, ev.target))\n\t\t\t.catch(function(e) { ui.hideModal(); ui.addNotification(null, E('p', e.message)) })",
+        ),
     ]:
         text = replace_required(source, text, old, new)
     if text.count("'192.168.1.1'") != 3:

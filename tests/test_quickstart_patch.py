@@ -1,4 +1,7 @@
 import importlib.util
+import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,6 +11,8 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts-mac" / "patch_quickstart
 SPEC = importlib.util.spec_from_file_location("patch_quickstart_home", SCRIPT)
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
+ROOT = Path(__file__).resolve().parents[1]
+NODE = os.environ.get("NODE") or shutil.which("node")
 
 
 class QuickStartPatchTest(unittest.TestCase):
@@ -55,6 +60,24 @@ class QuickStartPatchTest(unittest.TestCase):
             MODULE.TEMPERATURE_SUMMARY_NEW,
         )
         self.assertEqual(self.path.read_text(encoding="utf-8"), MODULE.TEMPERATURE_SUMMARY_NEW)
+
+    @unittest.skipUnless(NODE, "Node.js is required to execute the QuickStart RPC wrapper")
+    def test_rpc_timeout_http_errors_and_invalid_json(self):
+        fixture = ROOT / "tests/quickstart_rpc_fixture.js"
+        self.path.write_text(fixture.read_text(encoding="utf-8"), encoding="utf-8")
+        MODULE.replace_required(
+            self.path,
+            "const u=yield fetch(s,t);",
+            "let u;try{u=yield fetch(s,ye({},t,{signal:AbortSignal.timeout(5000)}))}catch(m){if((t==null?void 0:t.method)&&t.method.toUpperCase()!==\"GET\")throw m;yield new Promise(v=>setTimeout(v,200));u=yield fetch(s,ye({},t,{signal:AbortSignal.timeout(5000)}))}",
+        )
+        result = subprocess.run(
+            [NODE, str(ROOT / "tests/quickstart_rpc_harness.cjs"), str(self.path)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("QuickStart RPC behavior: PASS", result.stdout)
 
 
 if __name__ == "__main__":

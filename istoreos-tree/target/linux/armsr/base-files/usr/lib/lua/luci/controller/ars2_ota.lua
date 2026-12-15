@@ -1,6 +1,7 @@
 module("luci.controller.ars2_ota", package.seeall)
 
 local http = require "luci.http"
+local dispatcher = require "luci.dispatcher"
 local jsonc = require "luci.jsonc"
 local sys = require "luci.sys"
 local template = require "luci.template"
@@ -52,6 +53,12 @@ function render_ota()
 	local confirm = http.formvalue("confirm") == "yes"
 	local message = ""
 	local releases = {}
+
+	if action ~= "status" then
+		if not dispatcher.test_post_security() then
+			return
+		end
+	end
 
 	if action == "save_proxy" then
 		local proxy_url = http.formvalue("proxy_url") or ""
