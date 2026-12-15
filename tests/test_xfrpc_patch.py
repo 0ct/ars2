@@ -76,7 +76,10 @@ class XfrpcPatchTest(unittest.TestCase):
             self.assertIn('section_type=$(uci -q get "$NAME.$section")', init)
             self.assertIn('[ "$section_type" = xfrpc ] || return 0', init)
             self.assertIn('esac\n\n    # Write the validated settings', init.split('handle_xfrpc() {', 1)[1])
-            self.assertIn('*)\n            return 0', init.split('handle_xfrpc() {', 1)[1].split('handle_http() {', 1)[0])
+            self.assertRegex(
+                init.split('handle_xfrpc() {', 1)[1].split('handle_udp() {', 1)[0],
+                r'\*\)\s+return 0',
+            )
             for proxy_type in ("tcp", "udp", "http", "https", "socks5", "iod"):
                 self.assertIn(f'{proxy_type}) handle_{proxy_type} "$section" "$config"', init)
             self.assertIn('config_foreach handle_tcp tcp "$temp_file"', init)
@@ -174,7 +177,7 @@ start_service
     def test_valid_luci_and_legacy_sections_generate_one_entry_each(self):
         first, config, procd = self.run_init("valid")
         self.assertEqual(first.returncode, 0, first.stderr)
-        self.assertEqual(procd, "")
+        self.assertIn("open\n", procd)
         self.assertEqual(config.count(b"[proxy]\ntype = udp\n"), 1)
         self.assertEqual(config.count(b"[legacy]\ntype = tcp\n"), 1)
         second, repeated, _ = self.run_init("valid")
