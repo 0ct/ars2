@@ -38,6 +38,7 @@ python3 scripts/sync_components.py --preflight --base-tree /path/to/base --candi
 | `scripts/ci_firmware_fingerprint.py` | 对固件输入、runner ABI 和签名模式计算内容寻址 SHA-256 |
 | `scripts/ci_normalize_source_times.py` | 将 CI 源文件时间归一到锁定提交，避免全新克隆使 OpenWrt host stamp 失效 |
 | `scripts/ci_validate_image.py` | 打包受校验的验证上下文，并对新构建或缓存镜像执行完整 CI 验证 |
+| `scripts/build_provenance.py` | 在完整镜像验收通过后生成确定性的构建来源 JSON |
 | `scripts/apply_ars2.sh` | 注入 DTS、驱动、配置、页面和系统修复 |
 | `scripts/package_kmod_repo.py` | 生成精确 ABI 的签名 kmod 仓库并拒绝元数据污染 |
 | `scripts-mac/mac_integrate.sh` | 在无 KDIR 的全新树或已有构建树中统一集成 eMMC、GMAC、SATA 和 HWNAT |
@@ -47,6 +48,8 @@ python3 scripts/sync_components.py --preflight --base-tree /path/to/base --candi
 | `scripts-mac/flash_release.sh` | 当前 release 基线恢复 |
 | `scripts-mac/flash_integrated.sh` | 旧 integrated 基线恢复 |
 | `scripts-mac/flash_rollback-quad-final.sh` | 早期 quad-final 回滚 |
+
+镜像验收末尾生成 `output/ars2-build-provenance.json`，记录实际 ARS2 Git 状态、构建声明文件哈希、内核 release/vermagic、固件与 rootfs 清单信息及公钥哈希。`build_provenance.py` 默认使用仓库根目录和该输出路径，也可用 `--root`、`--output` 显式指定；缺失或无效输入会返回非零，重复生成不包含时间戳。
 
 只有显式设置 `ARS2_AUTHORIZED_KEYS` 才注入 SSH 公钥。CI 不读取本机 `.local` 文件。
 

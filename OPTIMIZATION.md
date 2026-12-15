@@ -41,6 +41,12 @@ ARS2 sysupgrade 由固定区域组成：
 
 CI 还会对 SquashFS 文件清单执行同样的必需组件/测试工具检查，避免只验证打包源码而漏掉最终镜像。
 
+### 构建来源证据
+
+`scripts/ci_validate_image.py` 在全部签名、payload、rootfs 和布局检查通过后调用 `scripts/build_provenance.py`，生成 `output/ars2-build-provenance.json`。其中记录 ARS2 的实际 Git 提交和 dirty 状态，三个构建声明文件的内容 SHA-256，验证上下文中 kernel APK 的 release/vermagic，固件文件名、长度和 SHA-256，以及 rootfs 文件清单和 `key-build.pub` 的 SHA-256。
+
+三个声明文件会先按 JSON 解析；缺文件、非法 JSON、空镜像和输出路径错误均使验收失败。输出不含时间戳，相同输入重复生成的文件字节一致；签名证据只包含公钥哈希。该 JSON 是构建和镜像验收证据，硬件运行结论仍由相应真机验收记录提供。
+
 ## 构建与 CI
 
 ### 1. 优先复用正确的缓存
