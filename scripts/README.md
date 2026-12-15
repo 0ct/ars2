@@ -12,6 +12,18 @@ make verify    # Python 单元测试、Shell、ShellCheck 和 diff 静态检查
 
 默认构建树为 `.build/istoreos/`；可通过 `ISTOREOS` 指定已有目录。macOS 由 `scripts-mac/mac_setup.sh` 处理 Homebrew 工具，Linux 使用 `scripts/apply_ars2.sh`。
 
+## 上游同步预检
+
+用两个显式指定的上游树运行只读 dry-run 预检：
+
+```sh
+python3 scripts/sync_components.py --preflight --base-tree /path/to/base --candidate-tree /path/to/candidate --output preflight.json
+```
+
+预检只比较 `components.json` 声明的上游路径。它在独立临时副本中执行 strict-patch，不修改两个输入树，也不运行集成后的 `--final` 检查。`--output` 必须位于两个输入树之外，其文件字节与标准输出相同。`PASS` 返回 0，检查失败返回 1，输入、提交来源或输出写入错误返回 2。
+
+报告中的 `base_commit` 和 `candidate_commit` 分别记录主树 `source` 与各 feed 的实际 Git `HEAD`。顶层 `ars2` 记录本地仓库 `commit`、包含未提交修改的 `dirty` 状态和 `manifest_sha256`；非 Git 本地根目录的 `commit` 与 `dirty` 为 `null`。`changed_files` 记录新增、删除、修改、可执行位变化和类型变化。`component_results` 记录包含可执行位的本地及上游组件哈希，`checks` 和 `failures` 记录 strict-patch 退出结果及结构化错误。overlay 和 exclusion 的变化供复核，不单独导致失败。
+
 ## 当前工具
 
 | 文件 | 用途 |

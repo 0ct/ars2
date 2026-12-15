@@ -26,19 +26,28 @@
       "id": "quickstart",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_quickstart_home.py",
-      "upstream": "feeds/nas_luci/luci/luci-app-quickstart"
+      "upstream": "feeds/nas_luci/luci/luci-app-quickstart",
+      "patch_args": ["."]
     },
     {
       "id": "upgrade-ui",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_ars2_sysupgrade_ui.py",
-      "upstream": "feeds/luci/modules/luci-mod-system"
+      "upstream": "feeds/luci/modules/luci-mod-system",
+      "patch_args": [
+        "htdocs/luci-static/resources/view/system/flash.js",
+        "root/usr/share/luci/menu.d/luci-mod-system.json"
+      ]
     },
     {
       "id": "docker-storage",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_ars2_docker.py",
-      "upstream": "feeds/packages/utils/dockerd"
+      "upstream": "feeds/packages/utils/dockerd",
+      "patch_args": [
+        "files/dockerd.init",
+        "files/lib/fstab.d/dockerd.sh"
+      ]
     },
     {
       "id": "signed-upgrade",
@@ -58,61 +67,71 @@
       "id": "xfrpc-luci",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_xfrpc.py",
-      "upstream": "feeds/packages/net/xfrpc"
+      "upstream": "feeds/packages/net/xfrpc",
+      "patch_args": ["files/xfrpc.init", "Makefile"]
     },
     {
       "id": "lzo-cmake4",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_cmake4.py",
-      "upstream": "feeds/packages/libs/lzo"
+      "upstream": "feeds/packages/libs/lzo",
+      "patch_args": ["Makefile"]
     },
     {
       "id": "tini-cmake4",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_cmake4.py",
-      "upstream": "feeds/packages/utils/tini"
+      "upstream": "feeds/packages/utils/tini",
+      "patch_args": ["Makefile"]
     },
     {
       "id": "libwebsockets-cmake4",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_cmake4.py",
-      "upstream": "feeds/packages/libs/libwebsockets"
+      "upstream": "feeds/packages/libs/libwebsockets",
+      "patch_args": ["Makefile"]
     },
     {
       "id": "ttyd-cmake4",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_cmake4.py",
-      "upstream": "feeds/packages/utils/ttyd"
+      "upstream": "feeds/packages/utils/ttyd",
+      "patch_args": ["Makefile"]
     },
     {
       "id": "lucihttp-cmake4",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_cmake4.py",
-      "upstream": "feeds/luci/contrib/package/lucihttp"
+      "upstream": "feeds/luci/contrib/package/lucihttp",
+      "patch_args": ["Makefile"]
     },
     {
       "id": "rpcd-mod-luci-cmake4",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_cmake4.py",
-      "upstream": "feeds/luci/libs/rpcd-mod-luci"
+      "upstream": "feeds/luci/libs/rpcd-mod-luci",
+      "patch_args": ["Makefile"]
     },
     {
       "id": "rpcd-mod-rrdns-cmake4",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_cmake4.py",
-      "upstream": "feeds/luci/libs/rpcd-mod-rrdns"
+      "upstream": "feeds/luci/libs/rpcd-mod-rrdns",
+      "patch_args": ["Makefile"]
     },
     {
       "id": "tar-apk-dependency",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_tar_apk.py",
-      "upstream": "feeds/packages/utils/tar"
+      "upstream": "feeds/packages/utils/tar",
+      "patch_args": ["Makefile"]
     },
     {
       "id": "gnutls-c23",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_gnutls_c23.py",
-      "upstream": "feeds/packages/libs/gnutls"
+      "upstream": "feeds/packages/libs/gnutls",
+      "patch_args": ["Makefile"]
     },
     {
       "id": "runtime-packages",
