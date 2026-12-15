@@ -734,10 +734,10 @@ class SyncPreflightTest(unittest.TestCase):
         self.assertIsNone(report["component_results"][0]["local_sha256"])
         self.assertEqual(report["component_results"][0]["status"], "FAIL")
 
-    def test_all_fourteen_strict_patches_declare_safe_arguments(self):
+    def test_all_fifteen_strict_patches_declare_safe_arguments(self):
         components = json.loads((ROOT / "components.json").read_text(encoding="utf-8"))["components"]
         strict = [component for component in components if component["strategy"] == "strict-patch"]
-        self.assertEqual(len(strict), 14)
+        self.assertEqual(len(strict), 15)
         for component in strict:
             with self.subTest(component=component["id"]):
                 self.assertTrue(component["patch_args"])

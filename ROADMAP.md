@@ -65,6 +65,16 @@ Windows 防火墙未获管理员权限，因此 xfrpc 已使用同设备官方 A
 
 **边界**：没有真实订阅，使用 DIRECT 配置验证本地闭环；真实节点、订阅更新和 chnroute 标为未测/WIP。PPPoE 继续受真实账号条件限制。没有功率计时不推导功耗，未经多轮复现不修改 RPS/XPS。
 
+### R0.6 完成 Dropbear CVE-2026-146431 候选的发布与真机闭环
+
+**范围**：将当前 2025.89-r3 完整 backport 到 OpenWrt `93ddf3c2bff121497338718660fd3c68289826f7` 的 2026.95 包状态，保留授权文件、root 空密码兼容、现有 SSH 密钥/登录方式和 WAN `input=ACCEPT`。修复来源为 https://github.com/openwrt/openwrt/pull/27374 ，官方公告说明主要修复位于 bundled libtomcrypt。
+
+**当前进展**：严格补丁和构建输入安全门已登记。Kiri 独立目录 `/root/ars2-dropbear-cve-2026-146431-r2` 的 `make verify` 通过 134 项测试，preflight 真实执行该补丁为 PASS；真实 `package/network/services/dropbear/compile` 生成 `dropbear-2026.95-r1.apk`，tarball 和 APK SHA-256 分别为 `931b8ed5…0ad36`、`653290d5…6945c`。同一 ARM64 二进制经 QEMU 完成临时 ED25519 host key、临时非 root 用户的公钥登录及命令执行，测试材料已清理。证据为 `.audit/kiri-dropbear-make-verify-r2.log`、`kiri-dropbear-preflight-r2.json`、`kiri-dropbear-compile-r2-relocated.log` 和 `kiri-dropbear-ssh-regression-r2.log`。这些结果不等于真机验收。
+
+**下一步**：由绑定新提交的正式 CI 生成完整签名镜像；经当次授权后执行保留配置升级，复核 ED25519/RSA host key 和授权文件不变、缺失的 ECDSA host key 按上游规则生成，以及 root/既有密钥登录、命令执行和 WAN 管理路径。不得将本地 QEMU 结果当作稳定版验收。
+
+**完成标准**：正式 artifact、签名、payload、真机升级与回读通过；授权文件和既有登录行为不回归；真机 SSH 与 WAN 路径通过后才可评估 stable 晋升。
+
 ## P1：核心使用体验与兼容性
 
 ### R1.1 WAN 灯物理对应与插拔联动

@@ -10,6 +10,8 @@ rm -rf target/linux/generic target/linux/armsr
 git archive d3e9c963ef8943602c8bade202af62185d0e16d5 target/linux/generic target/linux/armsr | tar -x
 cp -Rp "$ROOT/istoreos-tree/." .
 python3 "$ROOT/scripts/patch_kernel_olddefconfig.py" include/kernel-defaults.mk
+python3 "$ROOT/scripts-mac/patch_dropbear_cve_2026_146431.py" package/network/services/dropbear
+python3 "$ROOT/scripts/check_dropbear_security.py" package/network/services/dropbear
 python3 "$ROOT/scripts-mac/patch_apk_conflicts.py" include/package-pack.mk
 rm -f target/linux/armsr/base-files/etc/uci-defaults/12-ars2-quickstart-off
 rm -f target/linux/armsr/base-files/etc/uci-defaults/11-ars2-dhcp-client

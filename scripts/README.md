@@ -34,6 +34,7 @@ python3 scripts/sync_components.py --preflight --base-tree /path/to/base --candi
 | `scripts/install_feeds.py` | 按 `feed-install.json` 安装源包链接，并在集成后精确核对最终配置中的真实 Package 选择 |
 | `scripts/check_upstream.py` | 生成供人工审核的上游 lock 更新 |
 | `scripts/sync_components.py` | 按 `components.json` 核对自研组件、上游路径和集成后的必需/禁止文件 |
+| `scripts/check_dropbear_security.py` | 拒绝 2025.89、错误 2026.95 hash、非 bundled libtom 和缺失/过期的登录安全补丁 |
 | `scripts/prepare_go.py` | 下载并校验固定 Go 工具链 |
 | `scripts/ci_firmware_fingerprint.py` | 对固件输入、runner ABI 和签名模式计算内容寻址 SHA-256 |
 | `scripts/ci_normalize_source_times.py` | 将 CI 源文件时间归一到锁定提交，避免全新克隆使 OpenWrt host stamp 失效 |
@@ -61,6 +62,7 @@ python3 scripts/sync_components.py --preflight --base-tree /path/to/base --candi
 - Docker 启动修改通过 `patch_ars2_docker.py` 注入；containerd 只排除生产镜像不需要的 `containerd-stress`。
 - xfrpc 页面由 `upstream.lock` 固定提交的远程 `ars2` feed 中的 `luci-app-ars2-xfrpc` 显式安装原有两份 Lua 文件；`patch_xfrpc.py` 仍只修改上游 `xfrpc` 的 init 和版本，兼容旧式 typed sections 与当前 LuCI 通用代理配置，并将页面启动开关写入 `common.enabled`。新包的 `DEPENDS` 仅保留 `+xfrpc +luci-base`，`CONFLICTS:=luci-app-xfrpc` 同时覆盖 ipkg 互斥和经 `patch_apk_conflicts.py` 转换的 APK 负依赖；APK 3.0.5 已实测会在旧包已安装时以 breaks 拒绝新包，删除旧包后可成功安装。集成流程不再删除后者文件。
 - `patch_apk_conflicts.py` 是通用且可上游提交的修复：仅严格匹配 `include/package-pack.mk` 中唯一的 APK `depends` 表达式，在行尾引号前追加由 `CONFLICTS` 生成的负依赖；不向 `DEPENDS` 添加负依赖，避免生成非法 Kconfig 符号。
+- `patch_dropbear_cve_2026_146431.py` 只接受 pristine 2025.89-r3 或完整已修补树，使用带 SHA-256 自校验的 `dropbear-2025.89-r3-to-2026.95.patch` 同步 OpenWrt `93ddf3c` 的完整包；删除已被 2026.95 吸收的 0001–0008/910，保留并刷新授权密钥、root 空密码和其余 OpenWrt 补丁。`apply_ars2.sh` 随后再次调用 `check_dropbear_security.py`，防止错误版本、hash、系统 libtom 或旧补丁进入构建输入。
 - `patch_cmake4.py` 仅为严格匹配的 lzo 2.10、tini 0.19.0、libwebsockets 4.3.3、ttyd 1.7.3 和 lucihttp 2023-03-15 增加 CMake 3.5 最低策略兼容参数，适配 CMake 4.x；按包名、版本、release 和原始选项校验，不改变其他包的 CMake 策略。
 - `patch_tar_apk.py` 仅移除当前 APK 不接受的无版本 `EXTRA_DEPENDS=xz`，保留原 `select PACKAGE_xz-utils`/`select PACKAGE_xz`，避免在旧 Kconfig 中引入递归；不伪造版本号或删除压缩支持。
 - `patch_gnutls_c23.py` 为严格匹配的 gnutls 3.8.5 显式选择 gnu23，解决其 gnulib 在旧默认语言级别下缺少 bool/static_assert 定义的问题；不关闭警告或测试。

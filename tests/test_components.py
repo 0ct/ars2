@@ -85,10 +85,10 @@ class ComponentSyncTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(json.loads(result.stdout)["status"], "PASS")
 
-    def test_all_fourteen_strict_patches_have_valid_lifecycles(self):
+    def test_all_fifteen_strict_patches_have_valid_lifecycles(self):
         manifest = json.loads((ROOT / "components.json").read_text(encoding="utf-8"))
         strict = [component for component in manifest["components"] if component["strategy"] == "strict-patch"]
-        self.assertEqual(len(strict), 14)
+        self.assertEqual(len(strict), 15)
         for component in strict:
             with self.subTest(component=component["id"]):
                 self.assertEqual(

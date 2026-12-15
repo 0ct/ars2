@@ -2,6 +2,19 @@
   "schema": 1,
   "components": [
     {
+      "id": "dropbear-cve-2026-146431",
+      "strategy": "strict-patch",
+      "local": "scripts-mac/patch_dropbear_cve_2026_146431.py",
+      "upstream": "package/network/services/dropbear",
+      "patch_args": ["."],
+      "lifecycle": {
+        "reason": "锁定的 Dropbear 2025.89-r3 受 CVE-2026-146431 影响；使用 OpenWrt 93ddf3c2bff121497338718660fd3c68289826f7 的完整包 backport 升至 2026.95 和已校验 tarball hash，沿用 bundled libtomcrypt，删除已被吸收的 0001-0008/910 本地补丁并刷新授权密钥、root 空密码及其余 OpenWrt 补丁。",
+        "verify": "tests/test_dropbear_security.py",
+        "remove_when": "上游锁定树已包含 OpenWrt 93ddf3c2bff121497338718660fd3c68289826f7 或等价 Dropbear 2026.95+ 安全修复、正确 PKG_HASH 与 bundled libtomcrypt，且本地旧安全补丁均已吸收、登录回归和 tests/test_dropbear_security.py 继续通过。",
+        "upstream_pr": "https://github.com/openwrt/openwrt/pull/27374"
+      }
+    },
+    {
       "id": "board-dts",
       "strategy": "overlay",
       "local": "rtd1296-ars2.dts",
