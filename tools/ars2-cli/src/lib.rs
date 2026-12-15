@@ -6,6 +6,7 @@ pub mod monitor;
 pub mod release;
 pub mod report;
 pub mod ssh;
+pub mod trends;
 
 pub use error::{Error, Result};
 

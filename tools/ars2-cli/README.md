@@ -11,7 +11,7 @@
 1. 阅读仓库根目录 `README.md` 和本文件。
 2. 确认当前分支、候选 CI run、发布资产目录和证据目录。
 3. Windows 优先使用已有 release 包；Linux/macOS 使用主机原生 Rust 构建。
-4. `verify-release`、`doctor`、`monitor`、`report` 可以按本文件直接调用。
+4. `verify-release`、`doctor`、`monitor`、`report`、`trends` 可以按本文件直接调用。
 5. 真机升级、重启、rescue 和其他写操作仍走仓库既有授权流程，不由本工具触发。
 
 可以直接给新 AI 会话下达以下指令：
@@ -26,13 +26,14 @@
 按照 tools/ars2-cli/README.md，在当前平台使用 Rust ARS2 CLI 对 192.168.100.1 启动 24 小时、5 分钟间隔的只读监测，输出到 backup 下新的候选目录；结束后生成 JSON 报告并报告退出码、样本数和所有 issue。
 ```
 
-## 2. 四个命令
+## 2. 五个命令
 
 | 命令 | 用途 | 主线使用位置 |
 | --- | --- | --- |
 | `doctor` | 一次性设备健康检查 | 升级前后、rescue 后、网络/存储测试前后 |
 | `monitor` | 单次或长期 JSONL 采样 | 24 小时稳定性、负载和网络矩阵监测 |
 | `report` | 判定日志为 PASS/FAIL/INCOMPLETE | 稳定性门槛和证据汇总 |
+| `trends` | 汇总一份或多份完整日志的长期趋势 | 离线趋势复核，不接触设备 |
 | `verify-release` | 核验 Release 文件、大小和 SHA-256 | CI 产物下载后、真机升级前、发布前 |
 
 通用连接参数：
@@ -43,7 +44,7 @@
 - `--command-timeout`：单次 SSH 命令总超时，默认 25 秒。
 - SSH 用户固定为 `root`，使用系统 `ssh`，每次运行采用独立临时 `known_hosts`。
 
-`doctor`、`report`、`verify-release` 支持 `--format human|json`，默认 `human`。`report` 和 `verify-release` 的 `--output` 始终写结构化 JSON。
+`doctor`、`report`、`trends`、`verify-release` 支持 `--format human|json`，默认 `human`。`report`、`trends` 和 `verify-release` 的 `--output` 始终写结构化 JSON。`trends` 的 JSON 顶层是按输入顺序排列的报告数组。
 
 ## 3. Windows
 
@@ -283,6 +284,21 @@ ars2-rescue-flash.sh
 
 24 小时、5 分钟间隔的正式验收通常需要至少 288 条样本。每次 rescue、异常重启或基线变化后使用新的最终日志，旧日志保留为阶段证据。
 
+`trends`：
+
+```bash
+"$ARS2" trends first-final-24h.jsonl second-final-24h.jsonl \
+  --format json --output trends.json
+```
+
+- 只分析已经完成的日志。正在写入的 `monitor` 输出继续由 `report` 在到期后验收。
+- 每份报告包含样本数、可达数、实际首末时间和跨度、最大采样间隔，以及 boot ID、频率、电压和 governor 的取值与变化次数。
+- `mem_available_kb`、`temperature_mc` 和 `load1` 包含有效、缺失和无效样本数，以及最小值、最大值、首末净变化和每小时线性斜率。内存与温度另外提供 `r2` 和残差范围。
+- `counters` 汇总双网口 errors、dropped 和 SATA CRC 的首末值、净变化、上升次数与下降次数。下降可来自重启或计数器复位，不能算作负增长。
+- `services` 统计 Jellyfin 健康状态分布。
+- `r2` 只表示线性拟合解释样本波动的比例。斜率、首末差或高 `r2` 都不能单独证明内存泄漏。结合重复日志、残差范围、负载、缓存和进程证据判断。
+- `trends` 不改变 `report` 的验收结论。丢包增长等未纳入验收门槛的现象应记录为趋势观察。
+
 ## 8. 退出码
 
 | 退出码 | 含义 | 主线处理 |
@@ -345,4 +361,4 @@ docker run --rm \
   sh -c 'cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo build --release'
 ```
 
-测试覆盖健康样本、缺失字段、非法 JSONL、采样不足、断线、异常重启、基线漂移、接口 error 增长、错误哈希、缺失发布资产、JSONL 中断恢复、单次远端预检和 CLI 退出码。
+测试覆盖健康样本、稳定计数、线性内存变化、重启后的计数器复位、缺失字段、非法 JSONL、采样不足、断线、异常重启、基线漂移、接口 error 增长、错误哈希、缺失发布资产、JSONL 中断恢复、单次远端预检和 CLI 退出码。

@@ -43,6 +43,8 @@
 
 当前合并候选的独立重采也已通过：288 条、86400 秒、0 次不可达、最大间隔 307.2 秒；boot、800 MHz/875000 µV 和 userspace 基线不变，接口 error 与 SATA CRC 增量为 0，Jellyfin healthy，温度 71.321–75.419°C。证据为 `backup/followup-20261207/combined-final-24h-restart-20261214.jsonl` 和 `combined-restart-stability-result.json`。
 
+新增 Rust `trends` 子命令，可对多份 JSONL 输出内存、温度、负载、基线、服务和接口计数趋势。两份既有完整日志的分析与 `report` 均已实际通过；趋势结果用于发现后续诊断线索，不改变稳定性 PASS 的含义，也不把线性拟合当作泄漏证明。
+
 **完成标准**：无 panic、死锁、持续错误增长或服务退出；结束时配置、网络、存储和 OTA 仍可用。
 
 ### R0.5 上游、OpenClash/Mihomo 与 xfrpc 集成候选
