@@ -65,9 +65,10 @@ class ARS2ImagePipelineTest(unittest.TestCase):
             "kmod-nf-conntrack-netlink",
             "kmod-inet-diag",
             "xfrpc",
-            "luci-app-xfrpc",
+            "luci-app-ars2-xfrpc",
         ):
             self.assertIn(f"CONFIG_PACKAGE_{symbol}=y", text)
+        self.assertIn("# CONFIG_PACKAGE_luci-app-xfrpc is not set", text)
         self.assertIn("CONFIG_PACKAGE_dnsmasq_full_nftset=y", text)
         self.assertIn("CONFIG_PACKAGE_dnsmasq_full_dhcpv6=y", text)
         self.assertIn("# CONFIG_PACKAGE_dnsmasq is not set", text)

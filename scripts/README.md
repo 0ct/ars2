@@ -22,13 +22,13 @@ python3 scripts/sync_components.py --preflight --base-tree /path/to/base --candi
 
 预检只比较 `components.json` 声明的上游路径。它在独立临时副本中执行 strict-patch，不修改两个输入树，也不运行集成后的 `--final` 检查。`--output` 必须位于两个输入树之外，其文件字节与标准输出相同。`PASS` 返回 0，检查失败返回 1，输入、提交来源或输出写入错误返回 2。
 
-报告中的 `base_commit` 和 `candidate_commit` 分别记录主树 `source` 与各 feed 的实际 Git `HEAD`。顶层 `ars2` 记录本地仓库 `commit`、包含未提交修改的 `dirty` 状态和 `manifest_sha256`；非 Git 本地根目录的 `commit` 与 `dirty` 为 `null`。`changed_files` 记录新增、删除、修改、可执行位变化和类型变化。`component_results` 记录包含可执行位的本地及上游组件哈希，`checks` 和 `failures` 记录 strict-patch 退出结果及结构化错误。overlay 和 exclusion 的变化供复核，不单独导致失败。
+报告中的 `base_commit` 和 `candidate_commit` 分别记录主树 `source` 与各 feed 的实际 Git `HEAD`。顶层 `ars2` 记录本地仓库 `commit`、包含未提交修改的 `dirty` 状态和 `manifest_sha256`；非 Git 本地根目录的 `commit` 与 `dirty` 为 `null`。`changed_files` 记录新增、删除、修改、可执行位变化和类型变化。`component_results` 记录包含可执行位的本地及上游组件哈希，`checks` 和 `failures` 记录 strict-patch 退出结果及结构化错误。overlay、exclusion 和 feed 的变化供复核，不单独导致失败；feed 条目不执行 strict-patch。
 
 ## 当前工具
 
 | 文件 | 用途 |
 | --- | --- |
-| `scripts/prepare_upstream.py` | 按 lock 获取固定上游，不允许意外前进到分支头 |
+| `scripts/prepare_upstream.py` | 按 lock 获取固定上游，并以唯一 `src-link ars2` 绝对路径接入本仓库 `feeds/ars2/`；不允许意外前进到分支头 |
 | `scripts/check_upstream.py` | 生成供人工审核的上游 lock 更新 |
 | `scripts/sync_components.py` | 按 `components.json` 核对自研组件、上游路径和集成后的必需/禁止文件 |
 | `scripts/prepare_go.py` | 下载并校验固定 Go 工具链 |
@@ -53,7 +53,7 @@ python3 scripts/sync_components.py --preflight --base-tree /path/to/base --candi
 - armsr 的 image Makefile、DTS Makefile 和其他构建覆盖文件只维护 `istoreos-tree/` 中的副本，不在 `ref/` 保留第二份构建源。
 - 页面修改通过 `patch_ars2_sysupgrade_ui.py` 或 `patch_quickstart_home.py` 注入。
 - Docker 启动修改通过 `patch_ars2_docker.py` 注入；containerd 只排除生产镜像不需要的 `containerd-stress`。
-- xfrpc 通过 `patch_xfrpc.py` 兼容旧式 typed sections 与当前 LuCI 通用代理配置，并将页面启动开关写入 `common.enabled`。
+- xfrpc 页面由本地 feed 的 `luci-app-ars2-xfrpc` 显式安装原有两份 Lua 文件；`patch_xfrpc.py` 仍只修改上游 `xfrpc` 的 init 和版本，兼容旧式 typed sections 与当前 LuCI 通用代理配置，并将页面启动开关写入 `common.enabled`。新包的 `CONFLICTS:=luci-app-xfrpc` 用于 ipkg 互斥，`DEPENDS` 中的 `+!luci-app-xfrpc` 用于 APK 负依赖；APK 3.0.5 已实测会在旧包已安装时以 breaks 拒绝新包，删除旧包后可成功安装。集成流程不再删除后者文件。
 - `patch_cmake4.py` 仅为严格匹配的 lzo 2.10、tini 0.19.0、libwebsockets 4.3.3、ttyd 1.7.3 和 lucihttp 2023-03-15 增加 CMake 3.5 最低策略兼容参数，适配 CMake 4.x；按包名、版本、release 和原始选项校验，不改变其他包的 CMake 策略。
 - `patch_tar_apk.py` 仅移除当前 APK 不接受的无版本 `EXTRA_DEPENDS=xz`，保留原 `select PACKAGE_xz-utils`/`select PACKAGE_xz`，避免在旧 Kconfig 中引入递归；不伪造版本号或删除压缩支持。
 - `patch_gnutls_c23.py` 为严格匹配的 gnutls 3.8.5 显式选择 gnu23，解决其 gnulib 在旧默认语言级别下缺少 bool/static_assert 定义的问题；不关闭警告或测试。

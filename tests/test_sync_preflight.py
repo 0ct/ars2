@@ -38,6 +38,9 @@ class SyncPreflightTest(unittest.TestCase):
             local.parent.mkdir(parents=True, exist_ok=True)
             if component["local"] == "scripts-mac/patch_cmake4.py":
                 shutil.copy2(ROOT / component["local"], local)
+            elif component["strategy"] == "feed":
+                local.mkdir()
+                (local / "Makefile").write_text("local\n", encoding="utf-8")
             else:
                 local.write_text("local\n", encoding="utf-8")
 
@@ -624,6 +627,40 @@ class SyncPreflightTest(unittest.TestCase):
         result = self.run_preflight()
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertEqual(json.loads(result.stdout)["status"], "ERROR")
+
+    def test_feed_changes_are_reviewed_without_running_a_strict_patch(self):
+        component = {
+            "id": "local-feed",
+            "strategy": "feed",
+            "local": "feeds/ars2/example",
+            "upstream": "feeds/packages/net/xfrpc",
+        }
+        self.configure([component])
+        for tree in (self.base, self.candidate):
+            self.make_repository(tree, feed=True)
+            self.write_upstream(
+                tree,
+                component["upstream"] + "/Makefile",
+                "before\n" if tree == self.base else "after\n",
+            )
+            self.commit_tree(tree, feed=True)
+
+        result = self.run_preflight()
+
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["checks"], [])
+        self.assertTrue(report["component_results"][0]["changed"])
+        self.assertEqual(report["component_results"][0]["strategy"], "feed")
+        self.assertEqual(
+            report["changed_files"],
+            [{
+                "path": "feeds/packages/net/xfrpc/Makefile",
+                "change": "modified",
+                "component_ids": ["local-feed"],
+            }],
+        )
 
     def test_all_thirteen_strict_patches_declare_safe_arguments(self):
         components = json.loads((ROOT / "components.json").read_text(encoding="utf-8"))["components"]

@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 
-STRATEGIES = {"overlay", "strict-patch", "exclusion"}
+STRATEGIES = {"overlay", "strict-patch", "exclusion", "feed"}
 
 
 class PreflightError(ValueError):

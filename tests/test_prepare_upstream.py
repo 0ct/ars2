@@ -31,9 +31,14 @@ class PrepareUpstreamCacheTest(unittest.TestCase):
             capture_output=True,
         )
         self.commit = subprocess.check_output(["git", "-C", str(self.origin), "rev-parse", "HEAD"], text=True).strip()
+        self.feed = {
+            "name": "packages",
+            "repository": "https://example.invalid/packages.git",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+        }
         lock = {
             "source": {"repository": str(self.origin), "branch": "main", "commit": self.commit},
-            "feeds": [],
+            "feeds": [self.feed],
         }
         (self.root / "upstream.lock").write_text(json.dumps(lock))
         self.destination = self.root / "cached-tree"
@@ -75,6 +80,16 @@ class PrepareUpstreamCacheTest(unittest.TestCase):
         self.prepare()
         self.assert_checkout_and_cache("staging_dir/host/bin/tool")
         self.assertEqual((self.destination / "build_dir/hostpkg/object").read_text(encoding="utf-8"), "preserved\n")
+
+    def test_feeds_config_preserves_lock_and_adds_one_absolute_local_feed(self):
+        self.prepare()
+        expected = (
+            f"src-git {self.feed['name']} {self.feed['repository']}^{self.feed['commit']}\n"
+            f"src-link ars2 {(self.root / 'feeds' / 'ars2').as_posix()}\n"
+        )
+        actual = (self.destination / "feeds.conf.default").read_text(encoding="utf-8")
+        self.assertEqual(actual, expected)
+        self.assertEqual(actual.count("src-link ars2 "), 1)
 
     def test_unknown_cache_content_is_rejected(self):
         (self.destination / "dl").mkdir(parents=True)

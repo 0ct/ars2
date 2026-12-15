@@ -17,7 +17,7 @@ class ComponentSyncTest(unittest.TestCase):
         manifest = json.loads((ROOT / "components.json").read_text(encoding="utf-8"))
         for component in manifest["components"]:
             if not component.get("allow_upstream_missing", False):
-                (tree / component["upstream"]).mkdir(parents=True)
+                (tree / component["upstream"]).mkdir(parents=True, exist_ok=True)
         for path in manifest["required_integrated"]:
             target = tree / path
             target.parent.mkdir(parents=True, exist_ok=True)

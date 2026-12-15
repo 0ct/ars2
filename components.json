@@ -71,6 +71,12 @@
       "patch_args": ["files/xfrpc.init", "Makefile"]
     },
     {
+      "id": "xfrpc-luci-feed",
+      "strategy": "feed",
+      "local": "feeds/ars2/luci-app-ars2-xfrpc",
+      "upstream": "feeds/packages/net/xfrpc"
+    },
+    {
       "id": "lzo-cmake4",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_cmake4.py",
@@ -151,7 +157,8 @@
     "target/linux/armsr/base-files/etc/board.d/20_ars2_network",
     "target/linux/armsr/base-files/lib/upgrade/ars2.sh",
     "target/linux/armsr/base-files/usr/sbin/ars2-ota",
-    "target/linux/armsr/files/arch/arm64/boot/dts/realtek/rtd1296-ars2.dts"
+    "target/linux/armsr/files/arch/arm64/boot/dts/realtek/rtd1296-ars2.dts",
+    "package/feeds/ars2/luci-app-ars2-xfrpc/Makefile"
   ],
   "forbidden_integrated": [
     "bin/rescan_nic"
