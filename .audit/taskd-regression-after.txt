@@ -1,0 +1,9 @@
+test_duplicate_start_does_not_register_another_instance (test_taskd_lifecycle.ARS2TaskdLifecycleTest.test_duplicate_start_does_not_register_another_instance) ... ok
+test_patch_is_idempotent (test_taskd_lifecycle.ARS2TaskdLifecycleTest.test_patch_is_idempotent) ... ok
+test_procd_registration_failure_is_returned_to_the_caller (test_taskd_lifecycle.ARS2TaskdLifecycleTest.test_procd_registration_failure_is_returned_to_the_caller) ... ok
+test_stopped_task_can_be_started_again (test_taskd_lifecycle.ARS2TaskdLifecycleTest.test_stopped_task_can_be_started_again) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.344s
+
+OK

@@ -59,7 +59,8 @@ python3 scripts/sync_components.py --preflight --base-tree /path/to/base --candi
 - DTS 只修改根目录 `rtd1296-ars2.dts`，覆盖层不保留第二份；驱动修改 `port/` 中对应主副本。
 - armsr 的 image Makefile、DTS Makefile 和其他构建覆盖文件只维护 `istoreos-tree/` 中的副本，不在 `ref/` 保留第二份构建源。
 - 页面修改通过 `patch_ars2_sysupgrade_ui.py` 或 `patch_quickstart_home.py` 注入。
-- Docker 启动修改通过 `patch_ars2_docker.py` 注入；containerd 只排除生产镜像不需要的 `containerd-stress`。
+- Docker 启动修改通过 `patch_ars2_docker.py` 注入；保留 `/mnt` 数据目录未挂载时拒绝启动的保护，启用 containerd snapshotter，并让 procd 在 dockerd 异常退出后按默认退避策略重启；containerd 只排除生产镜像不需要的 `containerd-stress`。
+- taskd 修改通过 `patch_ars2_taskd.py` 注入；`task_add` 直接返回 `rc_procd` 的结果，LuCI 可以识别 procd 注册失败。重复启动仍被拒绝，停止后可重新注册。
 - xfrpc 页面由 `upstream.lock` 固定提交的远程 `ars2` feed 中的 `luci-app-ars2-xfrpc` 显式安装原有两份 Lua 文件；`patch_xfrpc.py` 仍只修改上游 `xfrpc` 的 init 和版本，兼容旧式 typed sections 与当前 LuCI 通用代理配置，并将页面启动开关写入 `common.enabled`。新包的 `DEPENDS` 仅保留 `+xfrpc +luci-base`，`CONFLICTS:=luci-app-xfrpc` 同时覆盖 ipkg 互斥和经 `patch_apk_conflicts.py` 转换的 APK 负依赖；APK 3.0.5 已实测会在旧包已安装时以 breaks 拒绝新包，删除旧包后可成功安装。集成流程不再删除后者文件。
 - `patch_apk_conflicts.py` 是通用且可上游提交的修复：仅严格匹配 `include/package-pack.mk` 中唯一的 APK `depends` 表达式，在行尾引号前追加由 `CONFLICTS` 生成的负依赖；不向 `DEPENDS` 添加负依赖，避免生成非法 Kconfig 符号。
 - `patch_dropbear_cve_2026_146431.py` 只接受 pristine 2025.89-r3 或完整已修补树，使用带 SHA-256 自校验的 `dropbear-2025.89-r3-to-2026.95.patch` 同步 OpenWrt `93ddf3c` 的完整包；删除已被 2026.95 吸收的 0001–0008/910，保留并刷新授权密钥、root 空密码和其余 OpenWrt 补丁。`apply_ars2.sh` 随后再次调用 `check_dropbear_security.py`，防止错误版本、hash、系统 libtom 或旧补丁进入构建输入。

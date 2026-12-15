@@ -1,0 +1,61 @@
+test_duplicate_start_does_not_register_another_instance (test_taskd_lifecycle.ARS2TaskdLifecycleTest.test_duplicate_start_does_not_register_another_instance) ... C:\Users\Sam\Documents\ARS2\.tools\python\python.exe: can't open file 'C:\\Users\\Sam\\Documents\\ARS2\\ars2-services\\scripts-mac\\patch_ars2_taskd.py': [Errno 2] No such file or directory
+ERROR
+test_patch_is_idempotent (test_taskd_lifecycle.ARS2TaskdLifecycleTest.test_patch_is_idempotent) ... C:\Users\Sam\Documents\ARS2\.tools\python\python.exe: can't open file 'C:\\Users\\Sam\\Documents\\ARS2\\ars2-services\\scripts-mac\\patch_ars2_taskd.py': [Errno 2] No such file or directory
+ERROR
+test_procd_registration_failure_is_returned_to_the_caller (test_taskd_lifecycle.ARS2TaskdLifecycleTest.test_procd_registration_failure_is_returned_to_the_caller) ... C:\Users\Sam\Documents\ARS2\.tools\python\python.exe: can't open file 'C:\\Users\\Sam\\Documents\\ARS2\\ars2-services\\scripts-mac\\patch_ars2_taskd.py': [Errno 2] No such file or directory
+ERROR
+test_stopped_task_can_be_started_again (test_taskd_lifecycle.ARS2TaskdLifecycleTest.test_stopped_task_can_be_started_again) ... C:\Users\Sam\Documents\ARS2\.tools\python\python.exe: can't open file 'C:\\Users\\Sam\\Documents\\ARS2\\ars2-services\\scripts-mac\\patch_ars2_taskd.py': [Errno 2] No such file or directory
+ERROR
+
+======================================================================
+ERROR: test_duplicate_start_does_not_register_another_instance (test_taskd_lifecycle.ARS2TaskdLifecycleTest.test_duplicate_start_does_not_register_another_instance)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Sam\Documents\ARS2\ars2-services\tests\test_taskd_lifecycle.py", line 105, in test_duplicate_start_does_not_register_another_instance
+    init = self.patch_init(temporary)
+  File "C:\Users\Sam\Documents\ARS2\ars2-services\tests\test_taskd_lifecycle.py", line 60, in patch_init
+    subprocess.run([sys.executable, str(PATCH), str(init)], check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "subprocess.py", line 577, in run
+subprocess.CalledProcessError: Command '['C:\\Users\\Sam\\Documents\\ARS2\\.tools\\python\\python.exe', 'C:\\Users\\Sam\\Documents\\ARS2\\ars2-services\\scripts-mac\\patch_ars2_taskd.py', 'C:\\Users\\Sam\\AppData\\Local\\Temp\\tmpv48a3f2o\\tasks.init']' returned non-zero exit status 2.
+
+======================================================================
+ERROR: test_patch_is_idempotent (test_taskd_lifecycle.ARS2TaskdLifecycleTest.test_patch_is_idempotent)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Sam\Documents\ARS2\ars2-services\tests\test_taskd_lifecycle.py", line 142, in test_patch_is_idempotent
+    init = self.patch_init(temporary)
+  File "C:\Users\Sam\Documents\ARS2\ars2-services\tests\test_taskd_lifecycle.py", line 60, in patch_init
+    subprocess.run([sys.executable, str(PATCH), str(init)], check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "subprocess.py", line 577, in run
+subprocess.CalledProcessError: Command '['C:\\Users\\Sam\\Documents\\ARS2\\.tools\\python\\python.exe', 'C:\\Users\\Sam\\Documents\\ARS2\\ars2-services\\scripts-mac\\patch_ars2_taskd.py', 'C:\\Users\\Sam\\AppData\\Local\\Temp\\tmpk1cqxaj6\\tasks.init']' returned non-zero exit status 2.
+
+======================================================================
+ERROR: test_procd_registration_failure_is_returned_to_the_caller (test_taskd_lifecycle.ARS2TaskdLifecycleTest.test_procd_registration_failure_is_returned_to_the_caller)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Sam\Documents\ARS2\ars2-services\tests\test_taskd_lifecycle.py", line 86, in test_procd_registration_failure_is_returned_to_the_caller
+    init = self.patch_init(temporary)
+  File "C:\Users\Sam\Documents\ARS2\ars2-services\tests\test_taskd_lifecycle.py", line 60, in patch_init
+    subprocess.run([sys.executable, str(PATCH), str(init)], check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "subprocess.py", line 577, in run
+subprocess.CalledProcessError: Command '['C:\\Users\\Sam\\Documents\\ARS2\\.tools\\python\\python.exe', 'C:\\Users\\Sam\\Documents\\ARS2\\ars2-services\\scripts-mac\\patch_ars2_taskd.py', 'C:\\Users\\Sam\\AppData\\Local\\Temp\\tmpjwblwu94\\tasks.init']' returned non-zero exit status 2.
+
+======================================================================
+ERROR: test_stopped_task_can_be_started_again (test_taskd_lifecycle.ARS2TaskdLifecycleTest.test_stopped_task_can_be_started_again)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Sam\Documents\ARS2\ars2-services\tests\test_taskd_lifecycle.py", line 129, in test_stopped_task_can_be_started_again
+    init = self.patch_init(temporary)
+  File "C:\Users\Sam\Documents\ARS2\ars2-services\tests\test_taskd_lifecycle.py", line 60, in patch_init
+    subprocess.run([sys.executable, str(PATCH), str(init)], check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "subprocess.py", line 577, in run
+subprocess.CalledProcessError: Command '['C:\\Users\\Sam\\Documents\\ARS2\\.tools\\python\\python.exe', 'C:\\Users\\Sam\\Documents\\ARS2\\ars2-services\\scripts-mac\\patch_ars2_taskd.py', 'C:\\Users\\Sam\\AppData\\Local\\Temp\\tmp_rxytru9\\tasks.init']' returned non-zero exit status 2.
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.080s
+
+FAILED (errors=4)

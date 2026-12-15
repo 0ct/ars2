@@ -67,6 +67,21 @@ if old in text:
 elif new not in text:
     raise SystemExit(f"dockerd JSON patch did not apply to {path}")
 
+old = '''\tprocd_open_instance
+\tprocd_set_param stderr 1
+\tif [ -z "${DOCKERD_CONF}" ]; then'''
+new = '''\tprocd_open_instance
+\tprocd_set_param stderr 1
+\tprocd_set_param respawn
+\tif [ -z "${DOCKERD_CONF}" ]; then'''
+if old in text:
+    if text.count(old) != 1:
+        raise SystemExit(f"unexpected dockerd procd content in {path}")
+    text = text.replace(old, new, 1)
+    path.write_text(text)
+elif new not in text:
+    raise SystemExit(f"dockerd respawn patch did not apply to {path}")
+
 if len(sys.argv) > 2:
     fstab_path = Path(sys.argv[2])
     fstab = fstab_path.read_text()
