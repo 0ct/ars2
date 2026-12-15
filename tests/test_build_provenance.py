@@ -169,6 +169,25 @@ class BuildProvenanceTest(unittest.TestCase):
         self.assertEqual(changed["inputs"]["components.json"], original["inputs"]["components.json"])
         self.assertEqual(changed["firmware"], original["firmware"])
 
+    def test_firmware_change_updates_its_hash(self):
+        first = self.run_script()
+        self.assertEqual(first.returncode, 0, first.stderr)
+        original = json.loads(self.provenance.read_bytes())
+        image_bytes = self.image.read_bytes()
+        self.image.write_bytes(image_bytes[:-1] + bytes([image_bytes[-1] ^ 1]))
+        second = self.run_script()
+        self.assertEqual(second.returncode, 0, second.stderr)
+        changed = json.loads(self.provenance.read_bytes())
+        self.assertEqual(changed["firmware"]["size"], original["firmware"]["size"])
+        self.assertEqual(
+            changed["firmware"]["sha256"],
+            hashlib.sha256(self.image.read_bytes()).hexdigest(),
+        )
+        self.assertNotEqual(changed["firmware"]["sha256"], original["firmware"]["sha256"])
+        for field in original:
+            if field != "firmware":
+                self.assertEqual(changed[field], original[field])
+
     def test_bad_paths_fail_without_overwriting_inputs(self):
         missing = self.run_script(root=Path(self.temporary.name) / "missing")
         self.assertNotEqual(missing.returncode, 0)
