@@ -85,42 +85,15 @@ class XfrpcPatchTest(unittest.TestCase):
         for relative in ("README.md", "scripts/README.md"):
             with self.subTest(document=relative):
                 text = (ROOT / relative).read_text(encoding="utf-8")
-                self.assertRegex(text, r"`CONFLICTS:=luci-app-xfrpc`[^\n]*ipkg")
-                self.assertRegex(text, r"`\+!luci-app-xfrpc`[^\n]*APK")
-                self.assertNotIn("`preinst`", text)
+                self.assertRegex(text, r"`CONFLICTS:=luci-app-xfrpc`[^\n]*ipkg[^\n]*APK")
+                self.assertRegex(text, r"`DEPENDS`[^\n]*`\+xfrpc \+luci-base`")
+                self.assertIn("patch_apk_conflicts.py", text)
+                self.assertNotIn("+!luci-app-xfrpc", text)
+                self.assertNotIn("preinst", text)
                 self.assertNotIn("新包与上游 `luci-app-xfrpc` 冲突，集成流程不再删除后者文件。", text)
 
-    def test_local_feed_preserves_legacy_cbi_and_package_boundaries(self):
-        feed = ROOT / "feeds/ars2/luci-app-ars2-xfrpc"
-        controller = feed / "root/usr/lib/lua/luci/controller/admin/xfrpc.lua"
-        model = feed / "root/usr/lib/lua/luci/model/cbi/xfrpc.lua"
-        self.assertIn('entry({"admin", "services", "xfrpc"}', controller.read_text(encoding="utf-8"))
-        text = model.read_text(encoding="utf-8")
-        for expected in (
-            'DummyValue, "_status"',
-            'Flag, "enabled"',
-            'common:option(Value, "server_addr", "Server address").datatype = "host"',
-            'common:option(Value, "server_port", "Server port").datatype = "port"',
-            'proxy_type:value("udp")',
-            'proxy_type:value("https")',
-            'return section ~= "common"',
-            'proxies:option(Value, "remote_port", "Remote port").datatype = "port"',
-            'proxies:option(Value, "custom_domains", "Custom domains")',
-        ):
-            self.assertIn(expected, text)
-
-        makefile = (feed / "Makefile").read_text(encoding="utf-8")
-        for expected in (
-            "PKG_NAME:=luci-app-ars2-xfrpc",
-            "DEPENDS:=+xfrpc +luci-base +!luci-app-xfrpc",
-            "PKGARCH:=all",
-            "CONFLICTS:=luci-app-xfrpc",
-            "./root/usr/lib/lua/luci/controller/admin/xfrpc.lua",
-            "./root/usr/lib/lua/luci/model/cbi/xfrpc.lua",
-        ):
-            self.assertIn(expected, makefile)
-        self.assertNotIn("define Package/luci-app-ars2-xfrpc/preinst", makefile)
-
+    def test_remote_feed_preserves_legacy_cbi_and_package_boundaries(self):
+        self.assertFalse((ROOT / "feeds/ars2").exists())
         for relative in (
             "istoreos-tree/target/linux/armsr/base-files/usr/lib/lua/luci/controller/admin/xfrpc.lua",
             "istoreos-tree/target/linux/armsr/base-files/usr/lib/lua/luci/model/cbi/xfrpc.lua",
@@ -142,11 +115,21 @@ class XfrpcPatchTest(unittest.TestCase):
             {
                 "id": "xfrpc-luci-feed",
                 "strategy": "feed",
-                "local": "feeds/ars2/luci-app-ars2-xfrpc",
+                "feed": "ars2",
+                "package": "luci-app-ars2-xfrpc",
                 "upstream": "feeds/packages/net/xfrpc",
             },
         )
         self.assertIn("package/feeds/ars2/luci-app-ars2-xfrpc/Makefile", manifest["required_integrated"])
+        lock = json.loads((ROOT / "upstream.lock").read_text(encoding="utf-8"))
+        self.assertIn(
+            {
+                "name": "ars2",
+                "repository": "https://github.com/0ct/ars2-feed.git",
+                "commit": "e46690e50b498f8d9323eb8ae5b0233b318f5a07",
+            },
+            lock["feeds"],
+        )
 
     def test_unknown_upstream_content_is_rejected(self):
         with self.assertRaises(SystemExit):

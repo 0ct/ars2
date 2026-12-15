@@ -82,7 +82,7 @@ class Cmake4PatchTest(unittest.TestCase):
         components = json.loads((ROOT / "components.json").read_text(encoding="utf-8"))["components"]
         apply = (ROOT / "scripts/apply_ars2.sh").read_text(encoding="utf-8")
         for component in components:
-            if component["local"] == "scripts-mac/patch_cmake4.py":
+            if component.get("local") == "scripts-mac/patch_cmake4.py":
                 target = f'{component["upstream"]}/Makefile'
                 with self.subTest(component=component["id"]):
                     self.assertIn(f'python3 "$ROOT/scripts-mac/patch_cmake4.py" {target}\n', apply)

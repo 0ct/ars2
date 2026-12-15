@@ -68,7 +68,6 @@ def main():
         f"src-git {feed['name']} {feed['repository']}^{feed['commit']}\n"
         for feed in lock["feeds"]
     ]
-    lines.append(f"src-link ars2 {(root / 'feeds' / 'ars2').as_posix()}\n")
     (destination / "feeds.conf.default").write_text("".join(lines))
     print(f"ARS2 upstream prepared at {destination} ({source['commit']})")
 

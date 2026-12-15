@@ -33,14 +33,21 @@ class SyncPreflightTest(unittest.TestCase):
     def configure(self, components):
         manifest = {"schema": 1, "components": components}
         (self.root / "components.json").write_text(json.dumps(manifest), encoding="utf-8")
+        lock = {
+            "feeds": [{
+                "name": "ars2",
+                "repository": "https://github.com/0ct/ars2-feed.git",
+                "commit": "e46690e50b498f8d9323eb8ae5b0233b318f5a07",
+            }],
+        }
+        (self.root / "upstream.lock").write_text(json.dumps(lock), encoding="utf-8")
         for component in components:
+            if component["strategy"] == "feed":
+                continue
             local = self.root / component["local"]
             local.parent.mkdir(parents=True, exist_ok=True)
             if component["local"] == "scripts-mac/patch_cmake4.py":
                 shutil.copy2(ROOT / component["local"], local)
-            elif component["strategy"] == "feed":
-                local.mkdir()
-                (local / "Makefile").write_text("local\n", encoding="utf-8")
             else:
                 local.write_text("local\n", encoding="utf-8")
 
@@ -630,9 +637,10 @@ class SyncPreflightTest(unittest.TestCase):
 
     def test_feed_changes_are_reviewed_without_running_a_strict_patch(self):
         component = {
-            "id": "local-feed",
+            "id": "remote-feed",
             "strategy": "feed",
-            "local": "feeds/ars2/example",
+            "feed": "ars2",
+            "package": "luci-app-ars2-xfrpc",
             "upstream": "feeds/packages/net/xfrpc",
         }
         self.configure([component])
@@ -653,19 +661,49 @@ class SyncPreflightTest(unittest.TestCase):
         self.assertEqual(report["checks"], [])
         self.assertTrue(report["component_results"][0]["changed"])
         self.assertEqual(report["component_results"][0]["strategy"], "feed")
+        self.assertIsNone(report["component_results"][0]["local_sha256"])
+        self.assertEqual(
+            report["component_results"][0]["feed_commit"],
+            "e46690e50b498f8d9323eb8ae5b0233b318f5a07",
+        )
         self.assertEqual(
             report["changed_files"],
             [{
                 "path": "feeds/packages/net/xfrpc/Makefile",
                 "change": "modified",
-                "component_ids": ["local-feed"],
+                "component_ids": ["remote-feed"],
             }],
         )
 
-    def test_all_thirteen_strict_patches_declare_safe_arguments(self):
+    def test_feed_without_locked_commit_fails_without_local_source(self):
+        component = {
+            "id": "remote-feed",
+            "strategy": "feed",
+            "feed": "ars2",
+            "package": "luci-app-ars2-xfrpc",
+            "upstream": "feeds/packages/net/xfrpc",
+        }
+        self.configure([component])
+        (self.root / "upstream.lock").write_text(json.dumps({"feeds": []}), encoding="utf-8")
+        for tree in (self.base, self.candidate):
+            self.make_repository(tree, feed=True)
+            self.write_upstream(tree, component["upstream"] + "/Makefile", "same\n")
+            self.commit_tree(tree, feed=True)
+
+        result = self.run_preflight()
+
+        self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["status"], "FAIL")
+        self.assertEqual([failure["code"] for failure in report["failures"]], ["missing_feed_lock"])
+        self.assertEqual(report["checks"], [])
+        self.assertIsNone(report["component_results"][0]["local_sha256"])
+        self.assertEqual(report["component_results"][0]["status"], "FAIL")
+
+    def test_all_fourteen_strict_patches_declare_safe_arguments(self):
         components = json.loads((ROOT / "components.json").read_text(encoding="utf-8"))["components"]
         strict = [component for component in components if component["strategy"] == "strict-patch"]
-        self.assertEqual(len(strict), 13)
+        self.assertEqual(len(strict), 14)
         for component in strict:
             with self.subTest(component=component["id"]):
                 self.assertTrue(component["patch_args"])

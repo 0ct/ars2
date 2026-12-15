@@ -27,6 +27,31 @@ def safe_path(root, value):
     return root / pure
 
 
+def feed_fields(component):
+    values = []
+    for field in ("feed", "package"):
+        value = component.get(field)
+        if not isinstance(value, str) or not value:
+            raise ValueError(f"feed component has invalid {field}: {component['id']}")
+        safe_path(Path(), value)
+        if PurePosixPath(value).parts != (value,) or Path(value).parts != (value,):
+            raise ValueError(f"feed component has invalid {field}: {component['id']}")
+        values.append(value)
+    return values
+
+
+def locked_feed_commit(root, name):
+    try:
+        lock = json.loads((root / "upstream.lock").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    for feed in lock.get("feeds", []):
+        if feed.get("name") == name:
+            commit = feed.get("commit")
+            return commit if isinstance(commit, str) and commit else None
+    return None
+
+
 def is_executable(path, executable_modes=None):
     if executable_modes is not None and path in executable_modes:
         return executable_modes[path]
@@ -68,13 +93,27 @@ def validate(root, tree, final=False):
         if not identifier or identifier in ids or strategy not in STRATEGIES:
             raise ValueError(f"invalid or duplicate component: {identifier!r}")
         ids.add(identifier)
-        local = safe_path(root, component["local"])
         upstream = safe_path(tree, component["upstream"])
         entry = {"id": identifier, "strategy": strategy}
-        if not os.path.lexists(local):
-            report["failures"].append(f"missing local component source: {component['local']}")
+        if strategy == "feed":
+            feed, package = feed_fields(component)
+            commit = locked_feed_commit(root, feed)
+            entry.update({"feed": feed, "package": package, "feed_commit": commit})
+            if commit is None:
+                report["failures"].append(f"missing locked feed commit for {identifier}: {feed}")
+            integrated_relative = PurePosixPath("package") / "feeds" / feed / package
+            integrated = safe_path(tree, integrated_relative.as_posix())
+            entry["integrated"] = integrated_relative.as_posix()
+            if not os.path.lexists(integrated):
+                report["failures"].append(f"missing integrated feed package for {identifier}: {integrated_relative}")
+            else:
+                entry["integrated_sha256"] = hash_path(integrated)
         else:
-            entry["local_sha256"] = hash_path(local)
+            local = safe_path(root, component["local"])
+            if not os.path.lexists(local):
+                report["failures"].append(f"missing local component source: {component['local']}")
+            else:
+                entry["local_sha256"] = hash_path(local)
         if not os.path.lexists(upstream):
             entry["upstream"] = "absent"
             if not component.get("allow_upstream_missing", False):
@@ -357,12 +396,17 @@ def preflight(root, base_tree, candidate_tree):
         raise PreflightError("input_error", "invalid components manifest")
     ids = set()
     declared_paths = {"source": [], "feeds": {}}
+    feed_components = {}
     for component in manifest["components"]:
         identifier = component.get("id")
         if not identifier or identifier in ids or component.get("strategy") not in STRATEGIES:
             raise PreflightError("input_error", f"invalid or duplicate component: {identifier!r}")
         ids.add(identifier)
-        safe_path(root, component["local"])
+        if component["strategy"] == "feed":
+            feed, package = feed_fields(component)
+            feed_components[identifier] = (feed, package, locked_feed_commit(root, feed))
+        else:
+            safe_path(root, component["local"])
         upstream = PurePosixPath(component["upstream"])
         safe_path(candidate_tree, component["upstream"])
         if component["strategy"] == "strict-patch":
@@ -374,10 +418,18 @@ def preflight(root, base_tree, candidate_tree):
             declared_paths["source"].append(upstream)
 
     report = empty_preflight_report()
+    for identifier, (feed, package, commit) in feed_components.items():
+        if commit is None:
+            report["failures"].append({
+                "code": "missing_feed_lock",
+                "component_id": identifier,
+                "path": "upstream.lock",
+                "message": f"feed has no locked commit: {feed}",
+            })
     report["ars2"], local_modes = local_provenance(
         root,
         manifest_bytes,
-        [component["local"] for component in manifest["components"]],
+        [component["local"] for component in manifest["components"] if component["strategy"] != "feed"],
     )
     report["base_commit"] = commit_identity(base_tree, declared_paths)
     report["candidate_commit"] = commit_identity(candidate_tree, declared_paths)
@@ -405,7 +457,7 @@ def preflight(root, base_tree, candidate_tree):
             include_mode=True,
             executable_modes=(base_modes, candidate_modes),
         )
-        local = safe_path(root, component["local"])
+        local = safe_path(root, component["local"]) if component["strategy"] != "feed" else None
         base = safe_path(base_tree, upstream)
         candidate = safe_path(candidate_tree, upstream)
         result = {
@@ -413,7 +465,7 @@ def preflight(root, base_tree, candidate_tree):
             "strategy": component["strategy"],
             "changed": False,
             "local_sha256": hash_path(local, include_mode=True, executable_modes=local_modes)
-            if os.path.lexists(local)
+            if local is not None and os.path.lexists(local)
             else None,
             "base_sha256": hash_path(base, include_mode=True, executable_modes=base_modes)
             if os.path.lexists(base)
@@ -423,7 +475,12 @@ def preflight(root, base_tree, candidate_tree):
             else None,
             "status": "PASS",
         }
-        if not os.path.lexists(local):
+        if component["strategy"] == "feed":
+            feed, package, commit = feed_components[identifier]
+            result.update({"feed": feed, "package": package, "feed_commit": commit})
+            if commit is None:
+                result["status"] = "FAIL"
+        elif not os.path.lexists(local):
             result["status"] = "FAIL"
             report["failures"].append({
                 "code": "missing_local_source",

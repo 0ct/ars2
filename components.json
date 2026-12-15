@@ -23,6 +23,13 @@
       "allow_upstream_missing": true
     },
     {
+      "id": "apk-conflicts",
+      "strategy": "strict-patch",
+      "local": "scripts-mac/patch_apk_conflicts.py",
+      "upstream": "include",
+      "patch_args": ["package-pack.mk"]
+    },
+    {
       "id": "quickstart",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_quickstart_home.py",
@@ -73,7 +80,8 @@
     {
       "id": "xfrpc-luci-feed",
       "strategy": "feed",
-      "local": "feeds/ars2/luci-app-ars2-xfrpc",
+      "feed": "ars2",
+      "package": "luci-app-ars2-xfrpc",
       "upstream": "feeds/packages/net/xfrpc"
     },
     {

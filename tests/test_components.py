@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -46,6 +47,83 @@ class ComponentSyncTest(unittest.TestCase):
             report = MODULE.validate(ROOT, tree)
             self.assertEqual(report["status"], "FAIL")
             self.assertTrue(any("quickstart" in failure for failure in report["failures"]))
+
+    def make_feed_fixture(self, root):
+        root.mkdir()
+        component = {
+            "id": "remote-feed",
+            "strategy": "feed",
+            "feed": "ars2",
+            "package": "luci-app-ars2-xfrpc",
+            "upstream": "feeds/packages/net/xfrpc",
+        }
+        manifest = {"schema": 1, "components": [component]}
+        (root / "components.json").write_text(json.dumps(manifest), encoding="utf-8")
+        lock = {
+            "feeds": [{
+                "name": "ars2",
+                "repository": "https://github.com/0ct/ars2-feed.git",
+                "commit": "e46690e50b498f8d9323eb8ae5b0233b318f5a07",
+            }],
+        }
+        (root / "upstream.lock").write_text(json.dumps(lock), encoding="utf-8")
+        tree = root / "tree"
+        (tree / component["upstream"]).mkdir(parents=True)
+        integrated = tree / "package/feeds/ars2/luci-app-ars2-xfrpc"
+        integrated.mkdir(parents=True)
+        (integrated / "Makefile").write_text("integrated\n", encoding="utf-8")
+        return component, tree
+
+    def test_remote_feed_requires_lock_and_integrated_package(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "root"
+            component, tree = self.make_feed_fixture(root)
+            report = MODULE.validate(root, tree)
+            self.assertEqual(report["status"], "PASS")
+            entry = report["components"][0]
+            self.assertEqual(entry["feed_commit"], "e46690e50b498f8d9323eb8ae5b0233b318f5a07")
+            self.assertEqual(entry["integrated"], "package/feeds/ars2/luci-app-ars2-xfrpc")
+            self.assertNotIn("local_sha256", entry)
+
+            lock = json.loads((root / "upstream.lock").read_text(encoding="utf-8"))
+            lock["feeds"] = []
+            (root / "upstream.lock").write_text(json.dumps(lock), encoding="utf-8")
+            report = MODULE.validate(root, tree)
+            self.assertEqual(report["status"], "FAIL")
+            self.assertIn("missing locked feed commit for remote-feed: ars2", report["failures"])
+
+            (root / "upstream.lock").write_text(json.dumps({"feeds": [{
+                "name": "ars2",
+                "commit": "e46690e50b498f8d9323eb8ae5b0233b318f5a07",
+            }]}), encoding="utf-8")
+            shutil.rmtree(tree / "package/feeds/ars2/luci-app-ars2-xfrpc")
+            report = MODULE.validate(root, tree)
+            self.assertEqual(report["status"], "FAIL")
+            self.assertIn(
+                "missing integrated feed package for remote-feed: package/feeds/ars2/luci-app-ars2-xfrpc",
+                report["failures"],
+            )
+
+    def test_remote_feed_fields_are_validated(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "root"
+            component, tree = self.make_feed_fixture(root)
+            for field, value in (
+                ("feed", None),
+                ("package", None),
+                ("feed", "../ars2"),
+                ("package", "nested/package"),
+            ):
+                with self.subTest(field=field, value=value):
+                    broken = dict(component)
+                    if value is None:
+                        del broken[field]
+                    else:
+                        broken[field] = value
+                    manifest = {"schema": 1, "components": [broken]}
+                    (root / "components.json").write_text(json.dumps(manifest), encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        MODULE.validate(root, tree)
 
     def test_component_paths_cannot_escape_the_tree(self):
         with self.assertRaises(ValueError):

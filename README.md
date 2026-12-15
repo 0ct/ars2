@@ -91,7 +91,7 @@ sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查�
 
 - `rtd1296-ars2.dts`：ARS2 设备树主副本。
 - `components.json`：自研组件、上游对应路径及集成后禁止/必需项的机器可读清单。
-- `feeds/ars2/`：本地 OpenWrt feed；`luci-app-ars2-xfrpc` 提供原有 xfrpc Lua CBI 页面，`CONFLICTS:=luci-app-xfrpc` 用于 ipkg 互斥，`DEPENDS` 中的 `+!luci-app-xfrpc` 用于 APK 负依赖。APK 3.0.5 已实测会在旧包已安装时以 breaks 拒绝新包，删除旧包后可成功安装；守护程序及其补丁仍使用上游 `xfrpc`。
+- 远程 `ars2` feed：[0ct/ars2-feed](https://github.com/0ct/ars2-feed) 由 `upstream.lock` 固定到提交 `e46690e50b498f8d9323eb8ae5b0233b318f5a07`；其中 `luci-app-ars2-xfrpc` 提供原有 xfrpc Lua CBI 页面，`DEPENDS` 仅保留 `+xfrpc +luci-base`，`CONFLICTS:=luci-app-xfrpc` 同时用于 ipkg 互斥和经 `scripts-mac/patch_apk_conflicts.py` 转换的 APK 负依赖。APK 3.0.5 已实测会在旧包已安装时以 breaks 拒绝新包，删除旧包后可成功安装；守护程序及其补丁仍使用上游 `xfrpc`。
 - `port/`：厂商驱动主副本，修复必须回写对应目录。
 - `istoreos-tree/`：应用到上游的 ARS2 覆盖层，不是完整上游镜像。
 - `ref/`：参考文件、构建注入文件和公开签名公钥。
