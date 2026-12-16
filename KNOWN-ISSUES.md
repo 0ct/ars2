@@ -60,9 +60,10 @@ USB VBUS 映射沿用当前可用的 rescue 配置，与官方主系统描述不
 系统只有一套主 kernel 和 p1。升级只写主 fw table、kernel、DTB 和 p1，不写 bootloader、rescue、gold、MBR、p2、p3 或 SATA。
 
 - 已验证 p1 写入阶段断电后可通过 rescue 恢复，但这不证明所有写入时点都能无人值守恢复。
+- 普通文件故障注入已覆盖 kernel、DTB、最终 table 和 p1 的部分写入及重复执行。四种状态重跑均输出 `WRITE_OK`，四段最终哈希一致，合法旧表与未知 p1 的组合仍在写入前拒绝。真机尚未在 kernel、DTB 和 table 写入阶段逐一执行断电恢复。
 - Release 和当前合并候选的 `ars2-rescue-flash.sh` 均已完成真实救援系统执行与恢复后验收；这仍不证明所有写入时点都能无人值守恢复。
 - 恢复守卫只接受绑定基线和已知失效表；未知主表会拒绝写入。跨版本、跨布局和长期恢复材料兼容性需单独验证。
-- 离线设备时间早于证书 `validfrom` 时，验签会正确失败。应先同步时间，禁止使用 `sysupgrade -F` 绕过。
+- 离线设备时间早于任一证书链元素的 `validfrom` 时，升级预检会提示同步时间并拒绝镜像。时间预检后仍执行完整验签，禁止使用 `sysupgrade -F` 绕过。
 
 ### KI-15：当前 stable 的扩展验收边界
 
