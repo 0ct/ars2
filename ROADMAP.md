@@ -65,6 +65,10 @@ run `49369233325` 已升级真机并恢复 SATA。随后实测修复 Docker 27 �
 
 Windows 防火墙未获管理员权限，因此 xfrpc 已使用同设备官方 ARM64 frps 0.72.0 验证真实 TCP/UDP；跨设备 LAN 拓扑仍标未测。采样完成前不改代码、不发布新 Release。
 
+SATA 回归的一手源码研究已完成第一轮，结论为 INCONCLUSIVE。6.12.94 与 6.12.112 的首次 link down 是共有暂态，差异在于后续恢复窗口。`196bfdf…` 仅是 workqueue 路径弱候选，其他已审查 ATA/DTB/LED 差异没有形成根因证据。相邻的 6.12.111 基线已完成 Kiri 完整构建和独立签名镜像验收，实际 kernel release 为 6.12.111，payload、rootfs、布局和恢复包均通过。下一步只在主目标完成且当次授权允许时执行真机单步判别，再决定 111..112 或 102..103 的范围；只有真机恢复、磁盘枚举和挂载全部通过才算有效。
+
+当前诊断工作树提供最小 MDIO 错误传播候选。初始化中的五组 `write_mdio_reg()` 调用均检查并返回错误，失败时记录 PHY 索引，成功路径的写入顺序和值保持不变。Kiri 使用已有 `/root/ars2-sata-111` 完整构建环境，在 `/root/ars2-mdio-error-propagation/kernel` 独立副本中完成目标 ARM64 对象编译，原树散列未变。行为测试和结构检查已通过，真机验证仍为 **not_tested**。该候选只关闭错误吞没造成的诊断缺口，不宣称修复 SATA 回归。证据见 `.audit/mdio-error-propagation-20261215.md`。
+
 **边界**：没有真实订阅，使用 DIRECT 配置验证本地闭环；真实节点、订阅更新和 chnroute 标为未测/WIP。PPPoE 继续受真实账号条件限制。没有功率计时不推导功耗，未经多轮复现不修改 RPS/XPS。
 
 ### R0.6 完成 Dropbear CVE-2026-146431 候选的发布与真机闭环
@@ -142,6 +146,12 @@ I2C/G2227 候选的真机验收门槛：启动无总线超时或 panic；`0-0012
 ### R2.2 软件转发优化
 
 **下一步**：先 profiling IRQ、RPS、checksum、skb 拷贝和锁竞争，再选择 flowtable 或驱动热路径优化。千兆链路决定了端到端不可能提升 100 倍。5 轮 8 秒双向测试已确认低速与 RPS 流哈希碰撞对应：高速轮多核共同工作且无 drop，低速轮单核约 98% 并出现 softnet drop。默认不增大 backlog 或做包级轮询；后续先确认硬件是否提供 RSS/多队列，测试报告也必须记录流数和 CPU 分布。
+
+**C0/C1 本地切片**：`scripts-windows/ars2_network_reliability.py` 已把现有 RPS/softnet 记录转换为可重复运行的受控多流诊断。工具使用既有 iperf3 服务端，只在本机启动客户端，通过 SSH 读取 `/proc/net/softnet_stat`、接口计数器和 RPS/XPS；不包含配置写入或自动优化。JSON 保存拓扑、方向、轮数、流数、客户端/服务端端口、UTC 时间戳、吞吐、每核 softnet 与接口计数原值和增量，以及 RPS/XPS 一致性。对端服务端就绪后，可运行 `python scripts-windows/ars2_network_reliability.py --key /path/to/key --server 192.0.2.10 --direction bidirectional --rounds 5 --streams 4 --duration 20 --output .audit/rps-current-repro.json`。12 项本地行为测试和既有真实 iperf3 JSON 解析核对通过；另在 Kiri 用 iperf3 3.16 实际跑通上传、下载和双向调用，双向使用 8 个连接。该 loopback 验证只证明工具兼容真实 iperf3，不代表路由器性能或异常复现；真机执行为 **not_tested**，尚未据此复现或排除 softnet drop。
+
+**C3 本地切片**：`scripts-windows/ars2_rx_drop_diag.py` 将 eth0 `rx_dropped` 的源码审计转换为可复跑的只读诊断。运行 `python scripts-windows/ars2_rx_drop_diag.py --key /path/to/key --duration 30 --output .audit/c3-rx-drop.json`。工具通过 SSH 读取 eth0、softnet 和 HWNAT ASIC Port 4 前后计数，从 `trace_pipe` 只捕获窗口内新增的 `skb:kfree_skb`，按 protocol、reason、location 聚合并输出确定性 JSON。协议映射包含未知 `0xfffa` 和 IEEE1905.1 `0x893a`。`quantity_match` 分别记录 `rx_dropped` 增量、`UNHANDLED_PROTO` 事件数、是否相等，以及是否存在正增量且相等；全局 tracepoint 没有接口字段，数量相等不能单独完成 eth0 归因，因此报告保留 `c3_status=INCONCLUSIVE`。
+
+工具只在原 enable 为 0 时启用 `kfree_skb`，远程退出清理和本地最终清理都会恢复原值并读回。tracepoint 或 asicCounter 不可读、格式字段缺失、计数倒退或恢复失败都会返回失败 JSON。工具不清空旧 trace，不修改 `current_tracer`、trace buffer、RPS/XPS/backlog 或其他网络配置，不安装依赖，不启动 tcpdump，不生成流量。18 项本地行为测试覆盖解析、增量、协议映射、缺失字段、失败 JSON 和正常/失败/超时恢复；这些测试只验证工具行为。真机 trace 为 **not_tested**，尚无逐帧证据确认或排除 Linux `UNHANDLED_PROTO` 路径。
 
 **完成标准**：相同拓扑三轮以上对比；真实 NAT 吞吐、延迟和 CPU 有改善；SATA/Docker 并发及 24 小时运行不回归。
 

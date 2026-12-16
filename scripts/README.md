@@ -50,7 +50,15 @@ python3 scripts/sync_components.py --preflight --base-tree /path/to/base --candi
 | `scripts-mac/flash_integrated.sh` | 旧 integrated 基线恢复 |
 | `scripts-mac/flash_rollback-quad-final.sh` | 早期 quad-final 回滚 |
 
-镜像验收末尾生成 `output/ars2-build-provenance.json`，记录实际 ARS2 Git 状态、构建声明文件哈希、内核 release/vermagic、固件与 rootfs 清单信息及公钥哈希。`build_provenance.py` 默认使用仓库根目录和该输出路径，也可用 `--root`、`--output` 显式指定；缺失或无效输入会返回非零，重复生成不包含时间戳。
+镜像验收末尾生成 `output/ars2-build-provenance.json`，记录实际 ARS2 Git 状态、构建声明文件哈希、内核 release/vermagic、固件与 rootfs 清单信息及公钥哈希。`build_provenance.py` 默认使用仓库根目录和该输出路径，也可用 `--root`、`--output` 显式指定；缺失或无效输入会返回非零，重复生成不包含时间戳。`tests/test_build_provenance.py` 还覆盖镜像单字节变化后来源散列更新的行为。
+
+在装有 Kiri 的 Windows 工作机上，可用以下命令对 `ars2-build` 中已有的 `/root/ars2-sata-111` 候选重跑 B4 真实负例：
+
+```sh
+kiri machine shell ars2-build -- python3 - < .audit/b4-real-negative.py
+```
+
+检查器只在 `/tmp` 制作副本，验证原副本正例、篡改后的来源散列、现有签名阶段拒绝、原文件不变和两轮输出一致。它不读取或复制私钥，也不访问真机。该检查不是真机验收。
 
 只有显式设置 `ARS2_AUTHORIZED_KEYS` 才注入 SSH 公钥。CI 不读取本机 `.local` 文件。
 
