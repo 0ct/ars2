@@ -18,6 +18,7 @@ pub enum Commands {
     Doctor(DoctorArgs),
     Monitor(MonitorArgs),
     Report(ReportArgs),
+    Trends(TrendsArgs),
     VerifyRelease(VerifyReleaseArgs),
 }
 
@@ -75,6 +76,16 @@ pub struct ReportArgs {
     pub duration: Option<Duration>,
     #[arg(long, value_parser = parse_duration)]
     pub interval: Option<Duration>,
+}
+
+#[derive(Args, Debug)]
+pub struct TrendsArgs {
+    #[arg(required = true)]
+    pub inputs: Vec<PathBuf>,
+    #[arg(long, value_enum, default_value_t)]
+    pub format: OutputFormat,
+    #[arg(long)]
+    pub output: Option<PathBuf>,
 }
 
 #[derive(Args, Debug)]

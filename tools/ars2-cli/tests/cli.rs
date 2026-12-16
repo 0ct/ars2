@@ -46,6 +46,7 @@ fn help_lists_all_commands() {
         predicate::str::contains("doctor")
             .and(predicate::str::contains("monitor"))
             .and(predicate::str::contains("report"))
+            .and(predicate::str::contains("trends"))
             .and(predicate::str::contains("verify-release")),
     );
 }
