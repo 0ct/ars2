@@ -157,7 +157,7 @@ static int ars2_scpu_set_rate(struct clk_hw *hw, unsigned long rate,
 
 	if (!ready)
 		return -ETIME;
-	if (clk_hw_get_rate(hw) != rate)
+	if (ars2_scpu_recalc_rate(hw, parent_rate) != rate)
 		return -EIO;
 	return 0;
 }
