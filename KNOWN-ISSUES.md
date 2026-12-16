@@ -72,6 +72,13 @@ USB VBUS 映射沿用当前可用的 rescue 配置，与官方主系统描述不
 
 ## 运维与安全边界
 
+### KI-17：stable 的 Dropbear 2025.89-r3 受 CVE-2026-146431 影响
+
+- 当前 stable `v25.12.5-ars2.8` 锁定的 `d3e9c963…` 和当前真机均为 Dropbear `2025.89-r3`，受 ECDSA 签名计时差异影响。真机只有 ED25519 和 RSA host key 文件、没有 ECDSA host key 文件，不能据此视为不受影响。
+- 本分支候选通过严格补丁推进到官方修复版本 `2026.95-r1`，tarball SHA-256 固定为 `931b8ed5e8f5493951af656bf0e52164e7cc49a073f8942fabb580472680ad36`，并强制使用包含修复的 bundled libtomcrypt。非 bundled 构建还必须单独修复系统 libtomcrypt，本候选不采用该路径。
+- Kiri `machine-ars2-verify` 的独立 `/root/ars2-dropbear-cve-2026-146431-r2` 已通过 `make verify`、真实 strict-patch preflight 和 `package/network/services/dropbear/compile`；同一 ARM64 二进制经 QEMU 使用临时 ED25519 host key、临时用户和 loopback 高端口完成公钥 SSH 命令执行。日志见 `.audit/kiri-dropbear-*-r2*`。
+- 上述只是候选构建和本地 SSH 回归，尚未生成或验收正式 CI 镜像，也未做真机升级、现有密钥保留、WAN 管理入口或真机 SSH 验收。stable 和 Release 未因此改变。
+
 ### KI-13：root 空密码是显式但高风险的选择
 
 LAN 默认可管理，当前真机 WAN zone `input=ACCEPT` 是用户明确保留的配置，不得当作待修复项自动改回。root 空密码也是用户明确选择的当前状态，不作为后台自动修改项；设备不应暴露到不受信网络，正式使用建议设置密码并优先使用密钥登录。

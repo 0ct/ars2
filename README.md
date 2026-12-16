@@ -47,6 +47,7 @@ make -C .build/istoreos ... # 已准备构建树中的 OpenWrt 目标
 ```
 
 - 默认构建目录：`.build/istoreos/`。
+- `feed-install.json` 驱动按需 Feed 安装，清单只控制源包链接。`selected` 由 `scripts/install_feeds.py --check-config` 对照最终 `.config` 和真实 Package 元数据精确校验，防止功能变化；`metadata_only` 仅用于元数据完整性，不参与包选择校验。
 - macOS 使用 `scripts-mac/mac_setup.sh`；Linux 使用 `scripts/apply_ars2.sh`。
 - 只有显式设置 `ARS2_AUTHORIZED_KEYS` 才注入 SSH 公钥。
 - 不生成 ARS2 不使用的 initramfs 或通用 EFI 固件。
@@ -91,6 +92,7 @@ sysupgrade 已启用强制 usign/ucert 验签，页面和写盘前都会检查�
 
 - `rtd1296-ars2.dts`：ARS2 设备树主副本。
 - `components.json`：自研组件、上游对应路径及集成后禁止/必需项的机器可读清单。
+- 远程 `ars2` feed：[0ct/ars2-feed](https://github.com/0ct/ars2-feed) 由 `upstream.lock` 固定到提交 `e46690e50b498f8d9323eb8ae5b0233b318f5a07`；其中 `luci-app-ars2-xfrpc` 提供原有 xfrpc Lua CBI 页面，`DEPENDS` 仅保留 `+xfrpc +luci-base`，`CONFLICTS:=luci-app-xfrpc` 同时用于 ipkg 互斥和经 `scripts-mac/patch_apk_conflicts.py` 转换的 APK 负依赖。APK 3.0.5 已实测会在旧包已安装时以 breaks 拒绝新包，删除旧包后可成功安装；守护程序及其补丁仍使用上游 `xfrpc`。
 - `port/`：厂商驱动主副本，修复必须回写对应目录。
 - `istoreos-tree/`：应用到上游的 ARS2 覆盖层，不是完整上游镜像。
 - `ref/`：参考文件、构建注入文件和公开签名公钥。

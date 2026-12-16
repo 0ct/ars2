@@ -2,6 +2,19 @@
   "schema": 1,
   "components": [
     {
+      "id": "dropbear-cve-2026-146431",
+      "strategy": "strict-patch",
+      "local": "scripts-mac/patch_dropbear_cve_2026_146431.py",
+      "upstream": "package/network/services/dropbear",
+      "patch_args": ["."],
+      "lifecycle": {
+        "reason": "锁定的 Dropbear 2025.89-r3 受 CVE-2026-146431 影响；使用 OpenWrt 93ddf3c2bff121497338718660fd3c68289826f7 的完整包 backport 升至 2026.95 和已校验 tarball hash，沿用 bundled libtomcrypt，删除已被吸收的 0001-0008/910 本地补丁并刷新授权密钥、root 空密码及其余 OpenWrt 补丁。",
+        "verify": "tests/test_dropbear_security.py",
+        "remove_when": "上游锁定树已包含 OpenWrt 93ddf3c2bff121497338718660fd3c68289826f7 或等价 Dropbear 2026.95+ 安全修复、正确 PKG_HASH 与 bundled libtomcrypt，且本地旧安全补丁均已吸收、登录回归和 tests/test_dropbear_security.py 继续通过。",
+        "upstream_pr": "https://github.com/openwrt/openwrt/pull/27374"
+      }
+    },
+    {
       "id": "board-dts",
       "strategy": "overlay",
       "local": "rtd1296-ars2.dts",
@@ -23,22 +36,62 @@
       "allow_upstream_missing": true
     },
     {
+      "id": "apk-conflicts",
+      "strategy": "strict-patch",
+      "local": "scripts-mac/patch_apk_conflicts.py",
+      "upstream": "include",
+      "patch_args": ["package-pack.mk"],
+      "lifecycle": {
+        "reason": "APK 打包元数据需要把 CONFLICTS 转成负依赖，确保互斥包由求解器拒绝，而不是仅声明冲突。",
+        "verify": "tests/test_apk_conflicts.py",
+        "remove_when": "上游 package-pack.mk 已能从 CONFLICTS 生成等价的 APK 负依赖，且不再向 DEPENDS 注入负依赖。",
+        "upstream_pr": null
+      }
+    },
+    {
       "id": "quickstart",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_quickstart_home.py",
-      "upstream": "feeds/nas_luci/luci/luci-app-quickstart"
+      "upstream": "feeds/nas_luci/luci/luci-app-quickstart",
+      "patch_args": ["."],
+      "lifecycle": {
+        "reason": "QuickStart 需要 ARS2 的刷写入口、请求超时与重试、温度缺失显示、公共 DNS 识别和后端 socket 重试修复。",
+        "verify": "tests/test_quickstart_patch.py",
+        "remove_when": "上游 QuickStart 已包含上述全部等价行为及资源版本更新，且安全回归测试仍通过。",
+        "upstream_pr": null
+      }
     },
     {
       "id": "upgrade-ui",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_ars2_sysupgrade_ui.py",
-      "upstream": "feeds/luci/modules/luci-mod-system"
+      "upstream": "feeds/luci/modules/luci-mod-system",
+      "patch_args": [
+        "htdocs/luci-static/resources/view/system/flash.js",
+        "root/usr/share/luci/menu.d/luci-mod-system.json"
+      ],
+      "lifecycle": {
+        "reason": "ARS2 刷写页需要本地 sysupgrade --test 校验、120 秒 RPC 超时和 192.168.100.1 回退地址，并保留独立菜单入口。",
+        "verify": "tests/test_sysupgrade_ui.py",
+        "remove_when": "上游 luci-mod-system 已提供上述全部等价能力和 ARS2 独立页面入口，无需生成本地 flash_ars2.js。",
+        "upstream_pr": null
+      }
     },
     {
       "id": "docker-storage",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_ars2_docker.py",
-      "upstream": "feeds/packages/utils/dockerd"
+      "upstream": "feeds/packages/utils/dockerd",
+      "patch_args": [
+        "files/dockerd.init",
+        "files/lib/fstab.d/dockerd.sh"
+      ],
+      "lifecycle": {
+        "reason": "ARS2 的 Docker 数据目录可位于 /mnt 挂载点，启动前必须等待存储就绪，并启用 containerd snapshotter、避免 fstab 提前接管挂载。",
+        "verify": "tests/test_docker_snapshotter.py",
+        "remove_when": "上游 dockerd 已为 ARS2 提供等价的存储等待、snapshotter 配置和 fstab 行为，或这些职责已由其他受维护组件完整承担。",
+        "upstream_pr": null
+      }
     },
     {
       "id": "signed-upgrade",
@@ -58,61 +111,138 @@
       "id": "xfrpc-luci",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_xfrpc.py",
+      "upstream": "feeds/packages/net/xfrpc",
+      "patch_args": ["files/xfrpc.init", "Makefile"],
+      "lifecycle": {
+        "reason": "本地 LuCI 页面依赖 xfrpc init 支持 typed sections、TCP/HTTP/HTTPS/SOCKS5/iod/UDP 转发，并使用固定的 5.11.1004 版本。",
+        "verify": "tests/test_xfrpc_patch.py",
+        "remove_when": "上游 xfrpc 版本和 init 已包含本地页面所需的全部配置类型与转发能力，且不再依赖本地版本升级。",
+        "upstream_pr": null
+      }
+    },
+    {
+      "id": "xfrpc-luci-feed",
+      "strategy": "feed",
+      "feed": "ars2",
+      "package": "luci-app-ars2-xfrpc",
       "upstream": "feeds/packages/net/xfrpc"
     },
     {
       "id": "lzo-cmake4",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_cmake4.py",
-      "upstream": "feeds/packages/libs/lzo"
+      "upstream": "feeds/packages/libs/lzo",
+      "patch_args": ["Makefile"],
+      "lifecycle": {
+        "reason": "lzo 2.10 的 CMake 策略低于 CMake 4 接受范围，需要显式设置最低策略版本 3.5。",
+        "verify": "tests/test_cmake4.py",
+        "remove_when": "上游 lzo 已提升自身 CMake 最低策略或内置等价兼容参数，CMake 4 构建不再需要本地注入。",
+        "upstream_pr": null
+      }
     },
     {
       "id": "tini-cmake4",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_cmake4.py",
-      "upstream": "feeds/packages/utils/tini"
+      "upstream": "feeds/packages/utils/tini",
+      "patch_args": ["Makefile"],
+      "lifecycle": {
+        "reason": "tini 0.19.0 的旧 CMake 策略无法直接用于 CMake 4，需要最低策略版本 3.5 兼容参数。",
+        "verify": "tests/test_cmake4.py",
+        "remove_when": "上游 tini 已提升自身 CMake 最低策略或内置等价兼容参数，CMake 4 构建不再需要本地注入。",
+        "upstream_pr": null
+      }
     },
     {
       "id": "libwebsockets-cmake4",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_cmake4.py",
-      "upstream": "feeds/packages/libs/libwebsockets"
+      "upstream": "feeds/packages/libs/libwebsockets",
+      "patch_args": ["Makefile"],
+      "lifecycle": {
+        "reason": "libwebsockets 4.3.3 的旧 CMake 策略无法直接用于 CMake 4，需要最低策略版本 3.5 兼容参数。",
+        "verify": "tests/test_cmake4.py",
+        "remove_when": "上游 libwebsockets 已提升自身 CMake 最低策略或内置等价兼容参数，CMake 4 构建不再需要本地注入。",
+        "upstream_pr": null
+      }
     },
     {
       "id": "ttyd-cmake4",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_cmake4.py",
-      "upstream": "feeds/packages/utils/ttyd"
+      "upstream": "feeds/packages/utils/ttyd",
+      "patch_args": ["Makefile"],
+      "lifecycle": {
+        "reason": "ttyd 1.7.3 未声明兼容 CMake 4 的策略，需要在包 Makefile 中加入最低策略版本 3.5。",
+        "verify": "tests/test_cmake4.py",
+        "remove_when": "上游 ttyd 已提升自身 CMake 最低策略或内置等价兼容参数，CMake 4 构建不再需要本地注入。",
+        "upstream_pr": null
+      }
     },
     {
       "id": "lucihttp-cmake4",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_cmake4.py",
-      "upstream": "feeds/luci/contrib/package/lucihttp"
+      "upstream": "feeds/luci/contrib/package/lucihttp",
+      "patch_args": ["Makefile"],
+      "lifecycle": {
+        "reason": "lucihttp 2023-03-15 的现有 CMake 选项需要附加最低策略版本 3.5，才能兼容 CMake 4。",
+        "verify": "tests/test_cmake4.py",
+        "remove_when": "上游 lucihttp 已提升自身 CMake 最低策略或内置等价兼容参数，CMake 4 构建不再需要本地注入。",
+        "upstream_pr": null
+      }
     },
     {
       "id": "rpcd-mod-luci-cmake4",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_cmake4.py",
-      "upstream": "feeds/luci/libs/rpcd-mod-luci"
+      "upstream": "feeds/luci/libs/rpcd-mod-luci",
+      "patch_args": ["Makefile"],
+      "lifecycle": {
+        "reason": "rpcd-mod-luci 20240305 的旧 CMake 策略需要最低版本 3.5 兼容参数，避免 CMake 4 拒绝配置。",
+        "verify": "tests/test_cmake4.py",
+        "remove_when": "上游 rpcd-mod-luci 已提升自身 CMake 最低策略或内置等价兼容参数，CMake 4 构建不再需要本地注入。",
+        "upstream_pr": null
+      }
     },
     {
       "id": "rpcd-mod-rrdns-cmake4",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_cmake4.py",
-      "upstream": "feeds/luci/libs/rpcd-mod-rrdns"
+      "upstream": "feeds/luci/libs/rpcd-mod-rrdns",
+      "patch_args": ["Makefile"],
+      "lifecycle": {
+        "reason": "rpcd-mod-rrdns 20170710 未声明兼容 CMake 4 的策略，需要最低策略版本 3.5 兼容参数。",
+        "verify": "tests/test_cmake4.py",
+        "remove_when": "上游 rpcd-mod-rrdns 已提升自身 CMake 最低策略或内置等价兼容参数，CMake 4 构建不再需要本地注入。",
+        "upstream_pr": null
+      }
     },
     {
       "id": "tar-apk-dependency",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_tar_apk.py",
-      "upstream": "feeds/packages/utils/tar"
+      "upstream": "feeds/packages/utils/tar",
+      "patch_args": ["Makefile"],
+      "lifecycle": {
+        "reason": "tar 1.35 的无版本 EXTRA_DEPENDS=xz 不被当前 APK 接受，需移除该声明并保留 Kconfig 的 xz 选择关系。",
+        "verify": "tests/test_tar_apk_patch.py",
+        "remove_when": "上游 tar 已移除该无版本 EXTRA_DEPENDS 或改为 APK 可接受的等价声明，同时保留 xz 功能依赖。",
+        "upstream_pr": null
+      }
     },
     {
       "id": "gnutls-c23",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_gnutls_c23.py",
-      "upstream": "feeds/packages/libs/gnutls"
+      "upstream": "feeds/packages/libs/gnutls",
+      "patch_args": ["Makefile"],
+      "lifecycle": {
+        "reason": "gnutls 3.8.5 的 gnulib 在旧默认语言级别下缺少 bool 和 static_assert 定义，需要显式选择 gnu23。",
+        "verify": "tests/test_gnutls_c23_patch.py",
+        "remove_when": "上游 gnutls 版本或构建规则已修复 C23 兼容性，不再需要通过 TARGET_CFLAGS 注入 gnu23。",
+        "upstream_pr": null
+      }
     },
     {
       "id": "runtime-packages",
@@ -132,7 +262,8 @@
     "target/linux/armsr/base-files/etc/board.d/20_ars2_network",
     "target/linux/armsr/base-files/lib/upgrade/ars2.sh",
     "target/linux/armsr/base-files/usr/sbin/ars2-ota",
-    "target/linux/armsr/files/arch/arm64/boot/dts/realtek/rtd1296-ars2.dts"
+    "target/linux/armsr/files/arch/arm64/boot/dts/realtek/rtd1296-ars2.dts",
+    "package/feeds/ars2/luci-app-ars2-xfrpc/Makefile"
   ],
   "forbidden_integrated": [
     "bin/rescan_nic"

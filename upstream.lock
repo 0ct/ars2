@@ -64,6 +64,11 @@
       "name": "nas_luci",
       "repository": "https://github.com/linkease/nas-packages-luci.git",
       "commit": "4b5cec731597b60b9644635ca72983655d2aa58f"
+    },
+    {
+      "name": "ars2",
+      "repository": "https://github.com/0ct/ars2-feed.git",
+      "commit": "e46690e50b498f8d9323eb8ae5b0233b318f5a07"
     }
   ]
 }

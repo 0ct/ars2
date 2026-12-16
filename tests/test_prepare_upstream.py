@@ -31,9 +31,19 @@ class PrepareUpstreamCacheTest(unittest.TestCase):
             capture_output=True,
         )
         self.commit = subprocess.check_output(["git", "-C", str(self.origin), "rev-parse", "HEAD"], text=True).strip()
+        self.feed = {
+            "name": "packages",
+            "repository": "https://example.invalid/packages.git",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+        }
+        self.ars2_feed = {
+            "name": "ars2",
+            "repository": "https://github.com/0ct/ars2-feed.git",
+            "commit": "e46690e50b498f8d9323eb8ae5b0233b318f5a07",
+        }
         lock = {
             "source": {"repository": str(self.origin), "branch": "main", "commit": self.commit},
-            "feeds": [],
+            "feeds": [self.feed, self.ars2_feed],
         }
         (self.root / "upstream.lock").write_text(json.dumps(lock))
         self.destination = self.root / "cached-tree"
@@ -75,6 +85,16 @@ class PrepareUpstreamCacheTest(unittest.TestCase):
         self.prepare()
         self.assert_checkout_and_cache("staging_dir/host/bin/tool")
         self.assertEqual((self.destination / "build_dir/hostpkg/object").read_text(encoding="utf-8"), "preserved\n")
+
+    def test_feeds_config_preserves_all_locked_remote_feeds_without_src_link(self):
+        self.prepare()
+        expected = (
+            f"src-git {self.feed['name']} {self.feed['repository']}^{self.feed['commit']}\n"
+            f"src-git {self.ars2_feed['name']} {self.ars2_feed['repository']}^{self.ars2_feed['commit']}\n"
+        )
+        actual = (self.destination / "feeds.conf.default").read_text(encoding="utf-8")
+        self.assertEqual(actual, expected)
+        self.assertNotIn("src-link", actual)
 
     def test_unknown_cache_content_is_rejected(self):
         (self.destination / "dl").mkdir(parents=True)

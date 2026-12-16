@@ -225,6 +225,10 @@ def verify_image(root, output):
     (output / "ars2-kernel-metadata.json").write_text(
         json.dumps({"kernel_vermagic": match[2]}) + "\n", encoding="utf-8"
     )
+    run_checked(
+        [sys.executable, root / "scripts/build_provenance.py", "--root", root],
+        env=environment,
+    )
 
 
 def main():
