@@ -3,8 +3,12 @@
 # shellcheck disable=SC3043
 set -eu
 
-LOCK=/usr/share/ars2/openclash-runtime.lock
-BUNDLE=${1:-/tmp/ars2-openclash}
+ROOT=${ARS2_ROOT:-}
+LOCK=$ROOT/usr/share/ars2/openclash-runtime.lock
+BUNDLE=${1:-$ROOT/tmp/ars2-openclash}
+PACKAGE=luci-app-openclash
+CONFIG=$ROOT/etc/config/openclash
+INSTALLING=$ROOT/etc/openclash/.ars2-package-installing
 
 fail() {
 	echo "ars2-openclash-install: $*" >&2
@@ -32,7 +36,9 @@ verify_file() {
 }
 
 [ -f "$LOCK" ] || fail "runtime lock is missing"
-[ ! -e /etc/config/openclash ] || fail "existing OpenClash configuration requires a separate migration plan"
+if [ -e "$CONFIG" ] && [ ! -f "$INSTALLING" ] && ! apk info -e "$PACKAGE" >/dev/null 2>&1; then
+	fail "existing OpenClash configuration requires a separate migration plan"
+fi
 
 for package in dnsmasq-full bash curl ca-bundle ip-full ruby ruby-yaml \
 	kmod-tun kmod-nft-tproxy kmod-nf-conntrack-netlink kmod-inet-diag \
@@ -63,11 +69,21 @@ chmod 755 "$core"
 "$core" -v || fail "Mihomo core cannot execute on this device"
 
 echo "Installing the hash-pinned OpenClash package; the pinned digest has been verified."
-apk add --allow-untrusted "$plugin"
-mkdir -p /etc/openclash/core
-cp "$core" /etc/openclash/core/.clash_meta.part
-chmod 755 /etc/openclash/core/.clash_meta.part
-mv /etc/openclash/core/.clash_meta.part /etc/openclash/core/clash_meta
+if [ -f "$INSTALLING" ] && apk info -e "$PACKAGE" >/dev/null 2>&1; then
+	apk del --scripts=no "$PACKAGE"
+fi
+if ! apk info -e "$PACKAGE" >/dev/null 2>&1; then
+	mkdir -p "${INSTALLING%/*}"
+	: > "$INSTALLING"
+	if ! apk add --allow-untrusted "$plugin"; then
+		fail "package installation failed; rerun the installer to retry its scripts"
+	fi
+	rm -f "$INSTALLING"
+fi
+mkdir -p "$ROOT/etc/openclash/core"
+cp "$core" "$ROOT/etc/openclash/core/.clash_meta.part"
+chmod 755 "$ROOT/etc/openclash/core/.clash_meta.part"
+mv "$ROOT/etc/openclash/core/.clash_meta.part" "$ROOT/etc/openclash/core/clash_meta"
 
 printf 'OpenClash %s and Mihomo %s are installed but not started.\n' \
 	"$(lock_value '@.plugin.version')" "$(lock_value '@.core.version')"

@@ -139,12 +139,27 @@ awk '
 	END { for (line in needed) if (!(line in present)) exit 1 }
 ' "$ROM_WORLD" "$work/world"
 
+pending=$OVERLAY/ars2-apk-overlay-commit-pending
+if cmp -s "$work/installed" "$ACTIVE_DB" && cmp -s "$work/world" "$ACTIVE_WORLD"; then
+	rm -f "$pending"
+	exit 0
+fi
+
 backup=$OVERLAY/ars2-apk-overlay-backup
-mkdir -p "$backup"
-cp "$ACTIVE_DB" "$backup/installed"
-[ ! -f "$ACTIVE_WORLD" ] || cp "$ACTIVE_WORLD" "$backup/world"
-cp "$work/selected" "$backup/selected-packages"
-cp "$work/dropped-kmods" "$backup/dropped-kmods"
+if [ -f "$pending" ]; then
+	[ -f "$backup/installed" ] && [ -f "$backup/selected-packages" ] && [ -f "$backup/dropped-kmods" ] || exit 1
+else
+	mkdir -p "$backup"
+	cp "$ACTIVE_DB" "$backup/installed"
+	if [ -f "$ACTIVE_WORLD" ]; then
+		cp "$ACTIVE_WORLD" "$backup/world"
+	else
+		rm -f "$backup/world"
+	fi
+	cp "$work/selected" "$backup/selected-packages"
+	cp "$work/dropped-kmods" "$backup/dropped-kmods"
+	: > "$pending"
+fi
 
 db_tmp=$ROOT/lib/apk/db/.installed.ars2.$$
 world_tmp=$ROOT/etc/apk/.world.ars2.$$
@@ -152,6 +167,7 @@ cp "$work/installed" "$db_tmp"
 cp "$work/world" "$world_tmp"
 mv "$db_tmp" "$ACTIVE_DB"
 mv "$world_tmp" "$ACTIVE_WORLD"
+rm -f "$pending"
 
 if [ -s "$work/dropped-kmods" ]; then
 	mkdir -p "$ROOT/etc/ars2"

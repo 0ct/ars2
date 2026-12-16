@@ -94,7 +94,10 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 - **DNS**：WAN/WAN6 配置国内公共 DNS 并保留运营商 DNS，`filter_aaaa=0`。
 - **Docker 存储与恢复**：data root 位于 `/mnt/*` 时最多等待存储 45 秒；不可用则失败，不回退到 tmpfs。dockerd 异常退出后由 procd 按默认退避策略重启。
 - **taskd 启动状态**：`task_add` 将 procd 注册失败返回给 LuCI；重复启动仍被拒绝，停止后可重新注册。
-- **APK overlay**：以新 ROM 为基线合并真实 upper 应用，旧 kmod 不继承；索引原子替换并保留回滚副本。
+- **APK overlay**：以新 ROM 为基线合并真实 upper 应用，旧 kmod 不继承；索引原子替换并保留回滚副本。提交中断后保留首个一致备份，并由 pending 标记支持再次收敛。
+- **OpenClash/Mihomo 安装恢复**：包脚本失败或核心复制中断后可重试；安装标记只在脚本未完成时触发卸载重装，已有用户配置不被覆盖，正常重跑不重复安装。
+- **xfrpc 配置恢复**：所有 UCI section 先写入临时 ini，校验失败保留上一份可用配置，全部成功后原子替换；补丁器对重复执行保持幂等。
+
 - **升级写入**：旧表失效后依次写 p1、DTB、kernel 和新表，每步 sync 和 SHA-256 回读。
 
 ## 性能
