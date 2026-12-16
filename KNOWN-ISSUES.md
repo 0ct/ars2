@@ -6,12 +6,13 @@
 
 ## 硬件功能差距
 
-### KI-16：上游 6.12.112 的 SATA 回归已通过回退修复，最终长稳仍在采样
+### KI-16：上游 6.12.112 的 SATA 回归已通过回退修复，合并候选尚待正式构建与最终测试
 
 - run `49347334721` 的 6.12.112 真机在 sysupgrade 后持续报告两个 SATA 口 `link down`，2 TB 数据盘未枚举，Docker/Jellyfin 因而不可用；USB exFAT 和 eMMC overlay 正常。DTB 与旧候选逐字节一致，厂商 SATA 源码和 SATA 配置没有针对性删减。
 - Docker 存储保护按预期拒绝在 `/mnt` tmpfs 创建数据目录，没有通过改路径或关闭检查掩盖故障。
 - 回退到 6.12.94 及旧提交 `d3e9c963…` 的匹配 generic/armsr 基线后，run `49369233325` 的真机 SATA 挂载、SMART/CRC 和 DVFS 均通过。新版通用或看门狗补丁不能直接套到旧 tar；看门狗文件直接保留旧 ARS2 合格提交版本。
-- 当前还在最终集成收尾：Docker 27 需显式启用 containerd snapshotter 才能读取旧数据；xfrpc 已升至有 frps 0.72 兼容测试的 5.11.1004，修复新旧 UCI 段重复，并以 Lua CBI 替代无法加载的旧 JS 页面。这些后续修改已进入 run `49401280435` 并完成最终升级和功能回归；24 小时采样完成前仍不视为新的 stable。
+- 最终 runtime 候选 run `49401280435` 已完成真机功能回归，但其后侧 PR #2–#12 的集成改动尚未生成并部署合并候选 artifact。当前合并 head 为 `f4feda4…`，正式 run `49704701478` 仍在构建中。
+- 首轮阶段长稳日志 `integrated-final-24h-49401280435.jsonl` 为 285 条，Rust report 状态 INCOMPLETE，最大空洞 1174.453 秒。按用户决策保留为阶段证据，不宣称最终长稳 PASS；新合并候选还需完整测试。
 
 ### KI-08：CPU 调频、调压和厂商电源管理未完整适配
 

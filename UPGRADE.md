@@ -130,6 +130,6 @@ Release 固件统一命名为 `ars2-sysupgrade.img`。OTA 页面提供可选“�
 
 ## 当前集成候选的升级证据
 
-run `49401280435`、提交 `882bda8ecf31794dd60e65776810ab3eade27187` 的镜像 SHA-256 为 `661139a0ff3af199632dc7b4b7e24227c7c2e5536f23217f5695818c77668543`。正式 CI、独立 payload/rootfs/ABI/布局校验、远端散列和 `sysupgrade -T` 均通过后，已完成一次默认保留配置升级；新 boot ID 为 `c15530b2-f3b3-494e-99be-aeeaddb59220`，四段回读与目标一致。该候选尚未创建 tag 或 Release，最终 24 小时采样仍在进行。
+run `49401280435`、提交 `882bda8ecf31794dd60e65776810ab3eade27187` 的镜像 SHA-256 为 `661139a0ff3af199632dc7b4b7e24227c7c2e5536f23217f5695818c77668543`。正式 CI、独立 payload/rootfs/ABI/布局校验、远端散列和 `sysupgrade -T` 均通过后，已完成一次默认保留配置升级；新 boot ID 为 `c15530b2-f3b3-494e-99be-aeeaddb59220`，四段回读与目标一致。该候选未创建 tag 或 Release。首轮 24 小时样本 Rust 报告为 INCOMPLETE（285 条，存在 1174.453 秒采样空洞），用户决定保留为阶段性证据；本报告不等于最终长稳验收。侧 PR #2–#12 已合并，当前合并 head `f4feda4…` 正由正式 run `49704701478` 构建，尚无对应最终 artifact；未完成签名、payload、ABI、rootfs、布局校验前不升级或发布。
 
 对应定向恢复材料位于本地 `backup/overnight-20261214/integrated-49401280435-recovery/output/`，其 `SHA256SUMS` 已验证；恢复脚本绑定升级前 6.12.94 的 table/p1 和本候选目标，不写 bootloader、rescue、gold、MBR、p2、p3 或 SATA。备份配置为 `preupgrade-49401280435-config.tar.gz`，SHA-256 为 `5ac63214515307c53147bdf6b73c38522a7e7609b34beb780324d43c7e0f9507`。

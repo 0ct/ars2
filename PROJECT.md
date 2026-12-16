@@ -63,7 +63,7 @@ stable 验收时设备运行 CI run `47636718874`、提交 `9830eace667999a73da5
 
 旧合并候选 run `48905728102`、提交 `052bdede1bbf9eaa6e669b2fed2a671ca406c810` 的独立重采 `combined-final-24h-restart-20261214.jsonl` 已 PASS：288 条、86400 秒、0 次不可达，boot、800 MHz/875000 µV 和 userspace 基线不变，接口 error 与 SATA CRC 无增长，Jellyfin healthy；温度为 71.321–75.419°C。
 
-当前真机运行 25.12.6 / Linux 6.12.94，来自最终 run `49401280435`、提交 `882bda8ecf31794dd60e65776810ab3eade27187`，boot ID 为 `c15530b2-f3b3-494e-99be-aeeaddb59220`；正式 CI、独立 artifact 校验和保留配置升级均通过。前一阶段 run `49369233325`、提交 `d90feaf…` 的 6.12.94 回退已修复 6.12.112 的 SATA 故障，随后实测的 Docker snapshotter 和 xfrpc 5.11.1004 修复也已包含在最终 run 中。OpenClash/Mihomo 的安装、有效/无效配置、DIRECT TCP/UDP、DNS、真实 IPv6、页面及停止恢复已验证，xfrpc 的真实 TCP/UDP 与 Lua CBI 页面也已验证。最终 24 小时采样正在进行，完成前不发布新 Release。
+当前真机运行 25.12.6 / Linux 6.12.94，来自最终 run `49401280435`、提交 `882bda8ecf31794dd60e65776810ab3eade27187`，boot ID 为 `c15530b2-f3b3-494e-99be-aeeaddb59220`；正式 CI、独立 artifact 校验和保留配置升级均通过。前一阶段 run `49369233325`、提交 `d90feaf…` 的 6.12.94 回退已修复 6.12.112 的 SATA 故障，随后实测的 Docker snapshotter 和 xfrpc 5.11.1004 修复也已包含在最终 run 中。OpenClash/Mihomo 的安装、有效/无效配置、DIRECT TCP/UDP、DNS、真实 IPv6、页面及停止恢复已验证，xfrpc 的真实 TCP/UDP 与 Lua CBI 页面也已验证。首轮 24 小时阶段日志由 Rust report 判为 INCOMPLETE（285 条、最大空洞 1174.453 秒）；按用户决定保留为阶段证据而不重复采样，不将其视为最终长稳 PASS。后续侧 PR #2–#12 已合入，但合并候选尚未正式构建 artifact，也未部署到真机。当前合并 head 的正式 run `49704701478` 正在执行完整 Build ARS2；完成签名、payload、ABI、rootfs 和布局校验前不部署、不发布新 Release。
 
 ### 历史回滚基线
 
