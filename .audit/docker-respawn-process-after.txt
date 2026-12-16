@@ -1,0 +1,1 @@
+dockerd attempts after SIGKILL=2 expected=2

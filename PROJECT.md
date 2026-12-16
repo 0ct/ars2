@@ -92,7 +92,8 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 - **首页稳定性**：Unix socket 有界等待，i18n 请求有界取消，普通 GET 仅一次退避重试，POST 不重放。
 - **页面升级**：独立 `flash_ars2.js` 避免旧缓存；页面 RPC 超时为 120 秒，只执行一次完整 `sysupgrade --test`；上传或 RPC 失败会关闭检查窗口并允许重试。ARS2 OTA 的状态变更复用 LuCI POST/token 校验，拒绝 GET 和无有效 token 的 POST。
 - **DNS**：WAN/WAN6 配置国内公共 DNS 并保留运营商 DNS，`filter_aaaa=0`。
-- **Docker 存储**：data root 位于 `/mnt/*` 时最多等待存储 45 秒；不可用则失败，不回退到 tmpfs。
+- **Docker 存储与恢复**：data root 位于 `/mnt/*` 时最多等待存储 45 秒；不可用则失败，不回退到 tmpfs。dockerd 异常退出后由 procd 按默认退避策略重启。
+- **taskd 启动状态**：`task_add` 将 procd 注册失败返回给 LuCI；重复启动仍被拒绝，停止后可重新注册。
 - **APK overlay**：以新 ROM 为基线合并真实 upper 应用，旧 kmod 不继承；索引原子替换并保留回滚副本。
 - **升级写入**：旧表失效后依次写 p1、DTB、kernel 和新表，每步 sync 和 SHA-256 回读。
 

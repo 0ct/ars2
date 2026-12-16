@@ -1,0 +1,9 @@
+test_ars2_enables_existing_containerd_metadata (test_docker_snapshotter.ARS2DockerSnapshotterTest.test_ars2_enables_existing_containerd_metadata) ... ok
+test_ars2_refuses_to_start_on_an_unmounted_data_root (test_docker_snapshotter.ARS2DockerSnapshotterTest.test_ars2_refuses_to_start_on_an_unmounted_data_root) ... ok
+test_ars2_respawns_dockerd_after_abnormal_exit (test_docker_snapshotter.ARS2DockerSnapshotterTest.test_ars2_respawns_dockerd_after_abnormal_exit) ... ok
+test_ars2_starts_after_the_data_root_mount_is_ready (test_docker_snapshotter.ARS2DockerSnapshotterTest.test_ars2_starts_after_the_data_root_mount_is_ready) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.755s
+
+OK

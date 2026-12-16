@@ -22,6 +22,7 @@ rm -f bin/rescan_nic
 python3 "$ROOT/scripts-mac/patch_quickstart_home.py" feeds/nas_luci/luci/luci-app-quickstart
 python3 "$ROOT/scripts-mac/patch_ars2_sysupgrade_ui.py" feeds/luci/modules/luci-mod-system/htdocs/luci-static/resources/view/system/flash.js feeds/luci/modules/luci-mod-system/root/usr/share/luci/menu.d/luci-mod-system.json
 python3 "$ROOT/scripts-mac/patch_ars2_docker.py" feeds/packages/utils/dockerd/files/dockerd.init feeds/packages/utils/dockerd/files/lib/fstab.d/dockerd.sh
+python3 "$ROOT/scripts-mac/patch_ars2_taskd.py" feeds/store/luci/taskd/files/tasks.init
 python3 "$ROOT/scripts-mac/patch_xfrpc.py" feeds/packages/net/xfrpc/files/xfrpc.init feeds/packages/net/xfrpc/Makefile
 python3 "$ROOT/scripts-mac/patch_cmake4.py" feeds/packages/libs/lzo/Makefile
 python3 "$ROOT/scripts-mac/patch_cmake4.py" feeds/packages/utils/tini/Makefile

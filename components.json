@@ -87,9 +87,22 @@
         "files/lib/fstab.d/dockerd.sh"
       ],
       "lifecycle": {
-        "reason": "ARS2 的 Docker 数据目录可位于 /mnt 挂载点，启动前必须等待存储就绪，并启用 containerd snapshotter、避免 fstab 提前接管挂载。",
+        "reason": "ARS2 的 Docker 数据目录可位于 /mnt 挂载点，启动前必须等待存储就绪，并启用 containerd snapshotter、异常退出后的 procd 重启，同时避免 fstab 提前接管挂载。",
         "verify": "tests/test_docker_snapshotter.py",
-        "remove_when": "上游 dockerd 已为 ARS2 提供等价的存储等待、snapshotter 配置和 fstab 行为，或这些职责已由其他受维护组件完整承担。",
+        "remove_when": "上游 dockerd 已为 ARS2 提供等价的存储等待、snapshotter 配置、异常退出恢复和 fstab 行为，或这些职责已由其他受维护组件完整承担。",
+        "upstream_pr": null
+      }
+    },
+    {
+      "id": "taskd-startup-status",
+      "strategy": "strict-patch",
+      "local": "scripts-mac/patch_ars2_taskd.py",
+      "upstream": "feeds/store/luci/taskd",
+      "patch_args": ["files/tasks.init"],
+      "lifecycle": {
+        "reason": "taskd 必须把 rc_procd 注册失败返回给 LuCI，不能把启动失败报告为成功。",
+        "verify": "tests/test_taskd_lifecycle.py",
+        "remove_when": "上游 task_add 已直接返回 rc_procd 的状态，且重复启动拒绝和停止后重新注册行为保持等价。",
         "upstream_pr": null
       }
     },
