@@ -90,9 +90,10 @@ integrated 和 quad-final 仅作为旧设备恢复材料。正式 Release 的线
 - **接收调度**：通过标准 `packet-steering` 平台钩子将 NIC IRQ 留在 CPU0，关闭 RFS 全局应用亲和表，纯 RPS 使用 CPU1–3，避免单流被送回 IRQ 核；schema 5 自动迁移。
 - **CPU 频率与电压**：SCPU clock 提供动态只读 `recalc_rate`；本地候选另以 cpufreq-dt + userspace governor 支持已验收的 800/900 MHz，默认 DTS 不挂 CPU supply，两个 DVFS 开关默认关闭。
 - **首页稳定性**：Unix socket 有界等待，i18n 请求有界取消，普通 GET 仅一次退避重试，POST 不重放。
-- **页面升级**：独立 `flash_ars2.js` 避免旧缓存；页面 RPC 超时为 120 秒，只执行一次完整 `sysupgrade --test`。
+- **页面升级**：独立 `flash_ars2.js` 避免旧缓存；页面 RPC 超时为 120 秒，只执行一次完整 `sysupgrade --test`；上传或 RPC 失败会关闭检查窗口并允许重试。ARS2 OTA 的状态变更复用 LuCI POST/token 校验，拒绝 GET 和无有效 token 的 POST。
 - **DNS**：WAN/WAN6 配置国内公共 DNS 并保留运营商 DNS，`filter_aaaa=0`。
-- **Docker 存储**：data root 位于 `/mnt/*` 时最多等待存储 45 秒；不可用则失败，不回退到 tmpfs。
+- **Docker 存储与恢复**：data root 位于 `/mnt/*` 时最多等待存储 45 秒；不可用则失败，不回退到 tmpfs。dockerd 异常退出后由 procd 按默认退避策略重启。
+- **taskd 启动状态**：`task_add` 将 procd 注册失败返回给 LuCI；重复启动仍被拒绝，停止后可重新注册。
 - **APK overlay**：以新 ROM 为基线合并真实 upper 应用，旧 kmod 不继承；索引原子替换并保留回滚副本。提交中断后保留首个一致备份，并由 pending 标记支持再次收敛。
 - **OpenClash/Mihomo 安装恢复**：包脚本失败或核心复制中断后可重试；安装标记只在脚本未完成时触发卸载重装，已有用户配置不被覆盖，正常重跑不重复安装。
 - **xfrpc 配置恢复**：所有 UCI section 先写入临时 ini，校验失败保留上一份可用配置，全部成功后原子替换；补丁器对重复执行保持幂等。

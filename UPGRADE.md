@@ -79,7 +79,9 @@ fw table 校验和是 `bytes[12:496]` 的逐字节累加和，存放于 offset 8
 
 ARS2 使用独立 `flash_ars2.js`，避免浏览器继续读取旧缓存。完整签名和布局校验可能需要约 30–45 秒，因此页面 RPC 超时单独设为 120 秒，并且只运行一次完整 `sysupgrade --test`，不再串行执行两遍。
 
-正常镜像会进入包含大小、SHA-256 和“保留设置”的确认页。无效文件会显示错误并禁用“继续”。取消会删除上传文件。
+正常镜像会进入包含大小、SHA-256 和“保留设置”的确认页。无效文件会显示错误并禁用“继续”。取消会删除上传文件。上传、RPC 或校验失败会关闭阻塞式检查窗口、显示错误并恢复上传按钮，可直接重试。
+
+ARS2 OTA 的保存、查询、下载和升级操作复用 LuCI 的 POST 与 token 校验；GET 操作请求返回 405，缺失或错误 token 的 POST 保持既有 403。普通状态页面保持原有 LuCI 路由认证边界。
 
 ## 断电恢复验证
 
@@ -97,11 +99,13 @@ ARS2 使用独立 `flash_ars2.js`，避免浏览器继续读取旧缓存。完�
 当前 stable 使用 Release 中的 `ars2-rescue-flash.sh`；旧 integrated 和 quad-final 分别使用对应的旧基线脚本，回滚使用 `flash_rollback-quad-final.sh`。脚本由 `gen_flash_combined.py` 从同一 sysupgrade 提取 payload 并绑定固件、布局和哈希生成，不能手改旧哈希绕过检查。
 
 - 合法旧表：要求 p1 为脚本已知状态。
-- 已知的本基线失效表：允许完整重建 p1，包括部分写入状态。
+- 已知的升级失效表或恢复失效表：允许完整重建 p1，包括部分写入状态。
 - 未知主表：拒绝写入。
 - 不写 bootloader、rescue、gold、MBR、p2、p3 或 SATA。
 
-当前生成器输出的完整恢复脚本先写 kernel、DTB 和 p1，逐段回读成功后才写入新 fw table，并再次 sync/回读。这样新表提交之前，所有持久 payload 均已验证。已发布 Release 的恢复资产不会因源码修复而改变，仍需使用与其镜像匹配的原资产。
+当前生成器和仓库内本地候选脚本先从已校验的目标表生成恢复失效表，写入并回读该表后才写 kernel、DTB 和 p1。逐段回读成功后才提交新 fw table，并再次 sync/回读。恢复中断会留下脚本可识别的恢复失效表，因此同一脚本可以重跑部分写入状态；成功后再次执行也会完成相同的回读并输出 `WRITE_OK`。合法旧表与未知 p1 的组合仍在任何设备写入前拒绝。已发布 Release 的恢复资产不会因源码修复而改变，仍需使用与其镜像匹配的原资产。
+
+普通文件故障注入分别让 kernel、DTB、最终 table 和 p1 的 `dd` 只写首字节后返回 74。kernel、DTB 和 p1 中断后保留可识别的 `RBAD`；最终 table 中断后保留目标表，因为 `RBAD` 与目标表只差首字节。四种状态的下一次执行均输出 `WRITE_OK`，成功后再次执行也输出 `WRITE_OK`，最终 kernel、DTB、table 和 p1 的 SHA-256 全部匹配目标。生成器重复执行、固定输出位置和缺少 p1 时保留既有输出也由本地测试覆盖。
 
 本地 I2C/G2227 候选的双向 rescue 资产为 `scripts-mac/flash_i2c-g2227-readonly-local.sh` 和 `scripts-mac/flash_scpu-readonly-local.sh`：前者从只读 SCPU 基线刷入候选，后者恢复该基线。两者都包含 p1，接受源版本及目标版本的合法/校验和失效表状态，并绑定四段 payload 的精确 SHA-256；只能与同名本地 output payload 配套使用，不能套用到其他候选或 Release。该候选已完成一次保留配置的真机 sysupgrade 和四段回读，但这对 rescue 脚本尚未实际执行，不能据此宣称 rescue 恢复路径已再次验收。
 
@@ -123,7 +127,7 @@ Release 固件统一命名为 `ars2-sysupgrade.img`。OTA 页面提供可选“�
 
 正式 CI 公钥固定于 `ref/ars2-sysupgrade-signing-public-key.pub`，指纹为 `bbd9fa16c5b13031`。本地验收使用独立测试公钥，不属于正式 Release 信任链。APK 的 EC 签名与固件 usign/ucert 签名是两套机制，不能混用。
 
-证书包含有效期，设备时间必须已通过 NTP 或人工校准。时间早于证书生效时间时验签会拒绝镜像；不要使用 `-F` 绕过。
+证书包含有效期，设备时间必须已通过 NTP 或人工校准。升级预检先通过 `ucert -D` 读取所有证书链元素的 `validfrom`。设备时间早于任一 `validfrom` 时，预检会提示同步时间并拒绝镜像，随后不再调用完整验签；时间检查通过后仍执行原有签名验证。缺少 `validfrom` 同样拒绝。不要使用 `-F` 绕过。
 
 `v25.12.5-ars2.8` 已完成 CI 签名、全部资产 SHA-256、真机升级、rescue、24 小时稳定性、stable/latest 发布和公网直连下载校验。设备端 `ars2-ota list` 可见新 stable；由于设备已运行同一镜像，没有自动再次执行 OTA 下载或升级。
 

@@ -42,6 +42,9 @@ class LocalCandidateRescuePairTest(unittest.TestCase):
             dtb = script.index('dd if="$D"')
             p1 = script.index('dd if="$P1"')
             table = script.index('dd if="$TAB"')
+            invalidate = script.index('dd if="$BADTAB"')
+            self.assertLess(invalidate, kernel)
+            self.assertLess(script.index('rb $TSEEK 1 "$RBAD" table-invalidate'), kernel)
             self.assertLess(kernel, dtb)
             self.assertLess(dtb, p1)
             self.assertLess(p1, table)
@@ -64,7 +67,7 @@ class LocalCandidateRescuePairTest(unittest.TestCase):
             self.assertIn("TSEEK=12544", script)
             self.assertNotRegex(script, r"of=/dev/(?:mmcblk0p[023]|sda)")
             self.assertNotIn("sysupgrade -F", script)
-            self.assertEqual(script.count("of=/dev/mmcblk0 bs=512"), 3)
+            self.assertEqual(script.count("of=/dev/mmcblk0 bs=512"), 4)
             self.assertEqual(script.count("of=/dev/mmcblk0p1"), 1)
 
 

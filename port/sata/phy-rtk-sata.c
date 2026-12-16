@@ -181,7 +181,7 @@ static int phy_rtk_sata_init(struct phy *phy)
 	void __iomem *sb2base = priv->sb2base;
 	unsigned int *table;
 	unsigned int reg;
-	int i;
+	int i, ret;
 	unsigned int size;
 
 	if (priv->chip_id == CHIP_ID_RTD1619 ||
@@ -204,16 +204,22 @@ static int phy_rtk_sata_init(struct phy *phy)
 
 	for (i = 0; i < desc->param_size; i++) {
 		dev_info(priv->dev, "phy%d para 0x%x\n", desc->index, desc->param_table[i]);
-		write_mdio_reg(desc->param_table[i], base + MDIO_CTR);
+		ret = write_mdio_reg(desc->param_table[i], base + MDIO_CTR);
+		if (ret)
+			goto mdio_fail;
 	}
 	for (i = 0; i < desc->txdrv_size; i++) {
 		dev_info(priv->dev, "phy%d txdrv 0x%x\n", desc->index, desc->txdrv_table[i]);
-		write_mdio_reg(desc->txdrv_table[i], base + MDIO_CTR);
+		ret = write_mdio_reg(desc->txdrv_table[i], base + MDIO_CTR);
+		if (ret)
+			goto mdio_fail;
 	}
 
 	for (i = 0; i < desc->rxsense_size; i++) {
 		dev_info(priv->dev, "phy%d rxsense 0x%x\n", desc->index, desc->rxsense_table[i]);
-		write_mdio_reg(desc->rxsense_table[i], base + MDIO_CTR);
+		ret = write_mdio_reg(desc->rxsense_table[i], base + MDIO_CTR);
+		if (ret)
+			goto mdio_fail;
 	}
 
 	if (priv->chip_id != CHIP_ID_RTD1619 ||
@@ -225,15 +231,21 @@ static int phy_rtk_sata_init(struct phy *phy)
 			table = (unsigned int *)&SSCDIS_SET_TABLE;
 			size = sizeof(SSCDIS_SET_TABLE)/sizeof(unsigned int);
 		}
-		for (i = 0; i < size; i++)
-			write_mdio_reg(table[i], base + MDIO_CTR);
+		for (i = 0; i < size; i++) {
+			ret = write_mdio_reg(table[i], base + MDIO_CTR);
+			if (ret)
+				goto mdio_fail;
+		}
 
 		if ((priv->chip_id & 0xFFF0) == CHIP_ID_RTD129X &&
 			priv->chip_revision == RTD_CHIP_B00) {
 			table = (unsigned int *)&PHY_CLOCK_DELAY;
 			size = sizeof(PHY_CLOCK_DELAY)/sizeof(unsigned int);
-			for (i = 0; i < size; i++)
-				write_mdio_reg(table[i], base + MDIO_CTR);
+			for (i = 0; i < size; i++) {
+				ret = write_mdio_reg(table[i], base + MDIO_CTR);
+				if (ret)
+					goto mdio_fail;
+			}
 		}
 	}
 
@@ -251,6 +263,10 @@ static int phy_rtk_sata_init(struct phy *phy)
 	dev_info(priv->dev, "init phy%d OK\n", desc->index);
 
 	return 0;
+
+mdio_fail:
+	dev_err(priv->dev, "phy%d MDIO write failed: %d\n", desc->index, ret);
+	return ret;
 }
 
 static int phy_rtk_sata_power_on(struct phy *phy)

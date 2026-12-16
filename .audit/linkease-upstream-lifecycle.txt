@@ -1,0 +1,8 @@
+test_apk_lifecycle_skips_conflicting_start_without_failing_install (test_lifecycle.Lifecycle.test_apk_lifecycle_skips_conflicting_start_without_failing_install) ... ok
+test_manual_start_still_reports_the_conflict (test_lifecycle.Lifecycle.test_manual_start_still_reports_the_conflict) ... ok
+test_package_revision_and_postinstall_contract (test_lifecycle.Lifecycle.test_package_revision_and_postinstall_contract) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.048s
+
+OK

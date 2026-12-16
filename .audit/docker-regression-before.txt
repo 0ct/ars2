@@ -1,0 +1,19 @@
+test_ars2_enables_existing_containerd_metadata (test_docker_snapshotter.ARS2DockerSnapshotterTest.test_ars2_enables_existing_containerd_metadata) ... ok
+test_ars2_refuses_to_start_on_an_unmounted_data_root (test_docker_snapshotter.ARS2DockerSnapshotterTest.test_ars2_refuses_to_start_on_an_unmounted_data_root) ... ok
+test_ars2_respawns_dockerd_after_abnormal_exit (test_docker_snapshotter.ARS2DockerSnapshotterTest.test_ars2_respawns_dockerd_after_abnormal_exit) ... FAIL
+test_ars2_starts_after_the_data_root_mount_is_ready (test_docker_snapshotter.ARS2DockerSnapshotterTest.test_ars2_starts_after_the_data_root_mount_is_ready) ... ok
+
+======================================================================
+FAIL: test_ars2_respawns_dockerd_after_abnormal_exit (test_docker_snapshotter.ARS2DockerSnapshotterTest.test_ars2_respawns_dockerd_after_abnormal_exit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Sam\Documents\ARS2\ars2-services\tests\test_docker_snapshotter.py", line 139, in test_ars2_respawns_dockerd_after_abnormal_exit
+    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : dockerd attempts after SIGKILL=1 expected=2
+
+
+----------------------------------------------------------------------
+Ran 4 tests in 7.747s
+
+FAILED (failures=1)

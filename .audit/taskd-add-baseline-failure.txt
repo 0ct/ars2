@@ -1,0 +1,2 @@
+mock procd registration failed
+task_add observed_rc=0 expected_rc=42

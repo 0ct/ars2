@@ -361,6 +361,7 @@ static int ahci_rtk_probe(struct platform_device *pdev)
 	ahci_dev->chip_id = get_rtd_chip_id();
 	ahci_dev->chip_revision = get_rtd_chip_revision();
 	ahci_dev->dev = dev;
+	INIT_WORK(&ahci_dev->gpio, rtk_sata_power_io_ctrl);
 
 	hpriv = ahci_platform_get_resources(pdev, 0); /* 移植：6.x 需 flags 参数 */
 	if (IS_ERR(hpriv))
@@ -402,10 +403,8 @@ static int ahci_rtk_probe(struct platform_device *pdev)
 	of_property_read_u32(dev->of_node, "hostinit-mode", &ahci_dev->hostinit);
 
 	power_io = of_get_named_gpio(dev->of_node, "gpios", 0);
-	if (power_io >= 0) {
-		INIT_WORK(&ahci_dev->gpio, rtk_sata_power_io_ctrl);
+	if (power_io >= 0)
 		schedule_work(&ahci_dev->gpio);
-	}
 
 	for_each_available_child_of_node(dev->of_node, child) {
 		desc = devm_kzalloc(dev, sizeof(*desc), GFP_KERNEL);
@@ -472,6 +471,27 @@ dtb_fail:
 memalloc_fail:
 	dev_err(dev, "[SATA] memalloc fail\n");
 	return -ENOMEM;
+}
+
+static void ahci_rtk_remove(struct platform_device *pdev)
+{
+	struct ata_host *host;
+	struct ahci_rtk_dev *ahci_dev = g_hpriv ? g_hpriv->plat_data : NULL;
+
+	if (!ahci_dev)
+		return;
+
+	disable_delayed_work_sync(&ahci_dev->work);
+	disable_work_sync(&ahci_dev->gpio);
+	if (!IS_ERR_OR_NULL(rtk_sata_dev_task))
+		kthread_stop(rtk_sata_dev_task);
+	rtk_sata_dev_task = NULL;
+
+	host = platform_get_drvdata(pdev);
+	if (host)
+		ata_platform_remove_one(pdev);
+	if (g_hpriv == ahci_dev->hpriv)
+		g_hpriv = NULL;
 }
 
 static int ahci_rtk_prepare(struct device *dev)
@@ -671,7 +691,7 @@ MODULE_DEVICE_TABLE(of, ahci_rtk_of_match);
 
 static struct platform_driver ahci_rtk_driver = {
 	.probe = ahci_rtk_probe,
-	.remove = ata_platform_remove_one,
+	.remove = ahci_rtk_remove,
 #if defined(CONFIG_PM) && defined(CONFIG_SUSPEND)
 	.shutdown = ahci_rtk_shutdown,
 #endif /* CONFIG_PM */

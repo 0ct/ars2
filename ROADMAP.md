@@ -63,6 +63,10 @@ run `49369233325` 已升级真机并恢复 SATA。随后实测修复 Docker 27 �
 
 Windows 防火墙未获管理员权限，因此 xfrpc 已使用同设备官方 ARM64 frps 0.72.0 验证真实 TCP/UDP；跨设备 LAN 拓扑仍标未测。采样完成前不改代码、不发布新 Release。
 
+SATA 回归的一手源码研究已完成第一轮，结论为 INCONCLUSIVE。6.12.94 与 6.12.112 的首次 link down 是共有暂态，差异在于后续恢复窗口。`196bfdf…` 仅是 workqueue 路径弱候选，其他已审查 ATA/DTB/LED 差异没有形成根因证据。相邻的 6.12.111 基线已完成 Kiri 完整构建和独立签名镜像验收，实际 kernel release 为 6.12.111，payload、rootfs、布局和恢复包均通过。下一步只在主目标完成且当次授权允许时执行真机单步判别，再决定 111..112 或 102..103 的范围；只有真机恢复、磁盘枚举和挂载全部通过才算有效。
+
+当前诊断工作树提供最小 MDIO 错误传播候选。初始化中的五组 `write_mdio_reg()` 调用均检查并返回错误，失败时记录 PHY 索引，成功路径的写入顺序和值保持不变。Kiri 使用已有 `/root/ars2-sata-111` 完整构建环境，在 `/root/ars2-mdio-error-propagation/kernel` 独立副本中完成目标 ARM64 对象编译，原树散列未变。行为测试和结构检查已通过，真机验证仍为 **not_tested**。该候选只关闭错误吞没造成的诊断缺口，不宣称修复 SATA 回归。证据见 `.audit/mdio-error-propagation-20261215.md`。
+
 **边界**：没有真实订阅，使用 DIRECT 配置验证本地闭环；真实节点、订阅更新和 chnroute 标为未测/WIP。PPPoE 继续受真实账号条件限制。没有功率计时不推导功耗，未经多轮复现不修改 RPS/XPS。
 
 ### R0.6 完成 Dropbear CVE-2026-146431 候选的发布与真机闭环
@@ -127,8 +131,8 @@ Windows 防火墙未获管理员权限，因此 xfrpc 已使用同设备官方 A
 2. 已完成独立只读 `clk-ars2-scpu.c` 及真机验收：启动注册 800000000 Hz，`clk_summary` 和标准 `clk_rate` 均读回 800 MHz，负载下相同，enable/prepare count 为 0；驱动没有 set_rate、enable/disable、PM 或寄存器写路径；
 3. 复用主线 DesignWare I2C master，而非移植完整厂商状态机；已实测 comp_type=0x44570140、版本 1.14a，clock/reset 已就绪。为 ARS2 compatible 增加无 IRQ 轮询入口，并以第二段 DT 资源描述 mux 寄存器，只在该 compatible 下把 SCL/SDA mux 从 0 设为官方值 1；不伪造 GIC 中断、不改 PFUNC、不写 reset/clock gate。本地候选已完成完整构建和 sysupgrade/恢复包 payload 校验，并已通过保留配置的真机 sysupgrade 和启动验收。6.12 源码审计确认 `ACCESS_POLLING` 会跳过 `devm_request_irq`，轮询原始中断状态并处理同一传输状态机，超时路径为 `-ETIMEDOUT`，不存在无 IRQ 时等待 completion 的路径。后续 optional-IRQ 修正版也已纳入完整 DVFS 候选，启动日志中 I2C 控制器不再报告预期的 ENXIO；当前设备运行的是已完成 800/900 MHz 验收的版本；
 4. 已实现无 regcache、无 MFD 子设备、无 poweroff 的 G2227 客户端，先读 VERSION，再读 DC2_NRMVOLT(0x10) 并核对 32 档电压表；默认配置不提供 set_voltage，DT 不挂 cpu-supply、不写 regulator 约束。只读版本已真机读回 VERSION=0xdb（rev219）、DC2 selector=16、cpudvs=1000000 µV，100 次连续读取一致。源码另有默认关闭的 `REGULATOR_ARS2_G2227_DVFS` 开关，提供档位校验、保留高位、I2C 错误传播、互斥和写后读回；在专用 DVFS 镜像中已完成真实 900 MHz/900 mV 和 800 MHz/875 mV 写入验证；
-5. 核对 `pll_scpu` 的 lock、分频、旁路和调压时序；同代源码的只读寄存器映射已与 ARS2 实测完全对齐，动态只读 recalc 已验收。写路径存在 ready 错误被吞掉、外层忽略错误和可写 debugfs，不能原样移植。`CLK_ARS2_SCPU_DVFS` 默认关闭；专用候选只允许 800/900 MHz，保持二分频不变，SSC 按 update→频率→enable→ready 顺序执行，超时返回 `-ETIME`，成功后用 recalc 读回。真实 800→900→800 MHz 切换及 20 次往返均已通过。后续加固候选在写 SSC 前强制确认当前为二分频，否则返回 `-EOPNOTSUPP`，并用同一 spinlock 保护 recalc 的 PLL/分频读回，避免切换中的混合状态；该候选已完成默认完整构建、显式 DVFS 对象编译和默认对象逐字节恢复验证，恢复包已生成，但尚未刷入；跨分频 glitch workaround 和其他档位仍未开放；
-6. 接入 cpufreq-dt，逐档验证频率与电压；6.12 的 `dev_pm_opp_set_rate()` 已保证升频先调压、降频先调频。G2227 只修改 DC2_NRMVOLT 低 5 位、保留高位、传播 I2C 错误并读回 selector；DT 保留官方 800000–1187500 µV 约束和 boot-on/always-on。专用 DTS 只含官方 800/900 MHz、875/900 mV，四核共享 OPP 和 cpudvs；默认 DTS 不变。候选使用 userspace governor，启动保持 800 MHz，只有显式写 scaling_setspeed 才切换。真机已完成 900 MHz/900 mV、800 MHz/875 mV 及 20 次往返；并发网关 ping 25/25、0% 丢包，SATA CRC=0、Jellyfin healthy、无严重内核日志。完整证据在本地 `backup/dvfs-800-900-tested-20261206/`；其他档位仍需逐个验收；
+5. 核对 `pll_scpu` 的 lock、分频、旁路和调压时序；同代源码的只读寄存器映射已与 ARS2 实测完全对齐，动态只读 recalc 已验收。写路径存在 ready 错误被吞掉、外层忽略错误和可写 debugfs，不能原样移植。`CLK_ARS2_SCPU_DVFS` 默认关闭；专用候选只允许 800/900 MHz，保持二分频不变，SSC 按 update→频率→enable→ready 顺序执行，超时返回 `-ETIME`，成功后用 recalc 读回。真实 800→900→800 MHz 切换及 20 次往返均已通过。后续加固候选在写 SSC 前强制确认当前为二分频，否则返回 `-EOPNOTSUPP`，并用同一 spinlock 保护 recalc 的 PLL/分频读回，避免切换中的混合状态；该候选已完成默认完整构建、显式 DVFS 对象编译和默认对象逐字节恢复验证，恢复包已生成，但尚未刷入；跨分频 glitch workaround 和其他档位仍未开放。2026-12-15 并发审计又确认两个缺陷：`clk_hw_get_rate()` 只读 CCF 缓存，不能作为硬件读回；6.12 `clk_change_rate()` 丢弃 `.set_rate()` 错误，使 OPP 可能把失败当成成功。本分支已改为直接调用 `ars2_scpu_recalc_rate()`，并新增 `312-clk-propagate-rate-errors.patch` 传播错误、保留失败前的 `req_rate` 并发送 abort 通知。KUnit 故障注入在旧实现返回 0，在修复后返回 `-EIO`；全部 CCF KUnit 为 50 通过、22 跳过、0 失败，6.12.94 的 CCF 与 SCPU 对象编译通过。修复尚未刷入或做真机故障注入；
+6. 接入 cpufreq-dt，逐档验证频率与电压；6.12 的 `dev_pm_opp_set_rate()` 已保证升频先调压、降频先调频，时钟错误传播依赖上一项的 CCF 修复。G2227 只修改 DC2_NRMVOLT 低 5 位、保留高位、传播 I2C 错误并读回 selector；DT 保留官方 800000–1187500 µV 约束和 boot-on/always-on。专用 DTS 只含官方 800/900 MHz、875/900 mV，四核共享 OPP 和 cpudvs；默认 DTS 不变。候选使用 userspace governor，启动保持 800 MHz，只有显式写 scaling_setspeed 才切换。真机已完成 900 MHz/900 mV、800 MHz/875 mV 及 20 次往返；并发网关 ping 25/25、0% 丢包，SATA CRC=0、Jellyfin healthy、无严重内核日志。完整证据在本地 `backup/dvfs-800-900-tested-20261206/`；其他档位仍需逐个验收；
 7. 测试空闲/负载功耗、温度、网络吞吐和长时间稳定性。已完成 800/900 MHz 三轮四流 LAN 对比：上传中位数 941.156/941.201 Mbit/s，下载 941.277/941.254 Mbit/s，均达到千兆上限，900 MHz 没有吞吐收益。旧 DVFS 基线采样未完成 24 小时，且尚无功耗测量，不据此推断更高频率的收益；
 
 I2C/G2227 候选的真机验收门槛：启动无总线超时或 panic；`0-0012` 绑定只读驱动；启动日志报告 VERSION 和 DC2 原始读数；`regulator_summary` 的 `cpudvs` 与 32 档表一致；SCPU 仍为 800 MHz，且网络、SATA、Docker 不回归。验收只执行读取，不能用 `i2cset`、regulator 写 sysfs 或 OPP 调频代替证据；失败时回退到只读 SCPU clock 基线。远程只读检查统一使用 `ARS2_SSH_KEY=/path/to/key scripts-mac/verify_i2c_g2227.sh`；脚本会等待 Jellyfin 健康检查最多 120 秒，避免启动暂态误报。该组合候选已完成真机 sysupgrade、完整脚本验收、100 次电压读取和四段 eMMC 哈希回读，证据保存在本地 `backup/i2c-g2227-tested-20261206/`。
@@ -140,6 +144,12 @@ I2C/G2227 候选的真机验收门槛：启动无总线超时或 panic；`0-0012
 ### R2.2 软件转发优化
 
 **下一步**：先 profiling IRQ、RPS、checksum、skb 拷贝和锁竞争，再选择 flowtable 或驱动热路径优化。千兆链路决定了端到端不可能提升 100 倍。5 轮 8 秒双向测试已确认低速与 RPS 流哈希碰撞对应：高速轮多核共同工作且无 drop，低速轮单核约 98% 并出现 softnet drop。默认不增大 backlog 或做包级轮询；后续先确认硬件是否提供 RSS/多队列，测试报告也必须记录流数和 CPU 分布。
+
+**C0/C1 本地切片**：`scripts-windows/ars2_network_reliability.py` 已把现有 RPS/softnet 记录转换为可重复运行的受控多流诊断。工具使用既有 iperf3 服务端，只在本机启动客户端，通过 SSH 读取 `/proc/net/softnet_stat`、接口计数器和 RPS/XPS；不包含配置写入或自动优化。JSON 保存拓扑、方向、轮数、流数、客户端/服务端端口、UTC 时间戳、吞吐、每核 softnet 与接口计数原值和增量，以及 RPS/XPS 一致性。对端服务端就绪后，可运行 `python scripts-windows/ars2_network_reliability.py --key /path/to/key --server 192.0.2.10 --direction bidirectional --rounds 5 --streams 4 --duration 20 --output .audit/rps-current-repro.json`。12 项本地行为测试和既有真实 iperf3 JSON 解析核对通过；另在 Kiri 用 iperf3 3.16 实际跑通上传、下载和双向调用，双向使用 8 个连接。该 loopback 验证只证明工具兼容真实 iperf3，不代表路由器性能或异常复现；真机执行为 **not_tested**，尚未据此复现或排除 softnet drop。
+
+**C3 本地切片**：`scripts-windows/ars2_rx_drop_diag.py` 将 eth0 `rx_dropped` 的源码审计转换为可复跑的只读诊断。运行 `python scripts-windows/ars2_rx_drop_diag.py --key /path/to/key --duration 30 --output .audit/c3-rx-drop.json`。工具通过 SSH 读取 eth0、softnet 和 HWNAT ASIC Port 4 前后计数，从 `trace_pipe` 只捕获窗口内新增的 `skb:kfree_skb`，按 protocol、reason、location 聚合并输出确定性 JSON。协议映射包含未知 `0xfffa` 和 IEEE1905.1 `0x893a`。`quantity_match` 分别记录 `rx_dropped` 增量、`UNHANDLED_PROTO` 事件数、是否相等，以及是否存在正增量且相等；全局 tracepoint 没有接口字段，数量相等不能单独完成 eth0 归因，因此报告保留 `c3_status=INCONCLUSIVE`。
+
+工具只在原 enable 为 0 时启用 `kfree_skb`，远程退出清理和本地最终清理都会恢复原值并读回。tracepoint 或 asicCounter 不可读、格式字段缺失、计数倒退或恢复失败都会返回失败 JSON。工具不清空旧 trace，不修改 `current_tracer`、trace buffer、RPS/XPS/backlog 或其他网络配置，不安装依赖，不启动 tcpdump，不生成流量。18 项本地行为测试覆盖解析、增量、协议映射、缺失字段、失败 JSON 和正常/失败/超时恢复；这些测试只验证工具行为。真机 trace 为 **not_tested**，尚无逐帧证据确认或排除 Linux `UNHANDLED_PROTO` 路径。
 
 **完成标准**：相同拓扑三轮以上对比；真实 NAT 吞吐、延迟和 CPU 有改善；SATA/Docker 并发及 24 小时运行不回归。
 
