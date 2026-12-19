@@ -88,7 +88,10 @@ class XfrpcPatchTest(unittest.TestCase):
         for expected in ('DummyValue, "_status"', 'Flag, "enabled"', 'proxy_type:value("udp")', 'return section ~= "common"'):
             self.assertIn(expected, text)
         apply_script = (ROOT / "scripts/apply_ars2.sh").read_text(encoding="utf-8")
-        self.assertIn("rm -f feeds/luci/applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js", apply_script)
+        profile_script = (ROOT / "scripts/apply_build_profile.py").read_text(encoding="utf-8")
+        self.assertIn("apply_build_profile.py", apply_script)
+        self.assertIn("feeds/luci/applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js", profile_script)
+        self.assertIn('if profile == "proxy-bundles":', profile_script)
 
     def test_unknown_upstream_content_is_rejected(self):
         with self.assertRaises(SystemExit):

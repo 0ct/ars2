@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "paths": {
+    "istore": {
+      "status": "WIP",
+      "evidence": "",
+      "sha256": ""
+    },
+    "run-script": {
+      "status": "WIP",
+      "evidence": "",
+      "sha256": ""
+    },
+    "apk-install-upgrade": {
+      "status": "WIP",
+      "evidence": "",
+      "sha256": ""
+    }
+  }
+}

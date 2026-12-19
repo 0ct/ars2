@@ -28,6 +28,7 @@ class OpenClashRuntimeTest(unittest.TestCase):
         text = INSTALLER.read_text(encoding="utf-8")
         self.assertIn("verify_file \"$plugin\"", text)
         self.assertLess(text.index("verify_file \"$plugin\""), text.index("apk add"))
+        self.assertNotIn("--allow-untrusted", text)
         self.assertNotIn("--force-overwrite", text)
         self.assertNotIn("/etc/init.d/openclash start", text)
         self.assertNotIn("/etc/init.d/openclash enable", text)

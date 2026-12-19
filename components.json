@@ -52,13 +52,15 @@
       "strategy": "overlay",
       "local": "istoreos-tree/target/linux/armsr/base-files/usr/sbin/ars2-openclash-install",
       "upstream": "target/linux/armsr/base-files/usr/sbin/ars2-openclash-install",
+      "profile": "proxy-bundles",
       "allow_upstream_missing": true
     },
     {
       "id": "xfrpc-luci",
       "strategy": "strict-patch",
       "local": "scripts-mac/patch_xfrpc.py",
-      "upstream": "feeds/packages/net/xfrpc"
+      "upstream": "feeds/packages/net/xfrpc",
+      "profile": "proxy-bundles"
     },
     {
       "id": "lzo-cmake4",
@@ -136,5 +138,23 @@
   ],
   "forbidden_integrated": [
     "bin/rescan_nic"
-  ]
+  ],
+  "profile_paths": {
+    "pure": {
+      "forbidden": [
+        "target/linux/armsr/base-files/usr/sbin/ars2-openclash-install",
+        "target/linux/armsr/base-files/usr/share/ars2/openclash-runtime.lock",
+        "target/linux/armsr/base-files/usr/lib/lua/luci/controller/admin/xfrpc.lua",
+        "target/linux/armsr/base-files/usr/lib/lua/luci/model/cbi/xfrpc.lua"
+      ]
+    },
+    "proxy-bundles": {
+      "required": [
+        "target/linux/armsr/base-files/usr/sbin/ars2-openclash-install",
+        "target/linux/armsr/base-files/usr/share/ars2/openclash-runtime.lock",
+        "target/linux/armsr/base-files/usr/lib/lua/luci/controller/admin/xfrpc.lua",
+        "target/linux/armsr/base-files/usr/lib/lua/luci/model/cbi/xfrpc.lua"
+      ]
+    }
+  }
 }

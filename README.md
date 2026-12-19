@@ -42,9 +42,14 @@ make build
 其他常用入口：
 
 ```sh
-make verify                 # Python 单元测试、ShellCheck、Shell 语法和 diff 检查
-make -C .build/istoreos ... # 已准备构建树中的 OpenWrt 目标
+make verify # Python 单元测试、ShellCheck、Shell 语法和 diff 检查
 ```
+
+正式固件构建应使用 `make build`，它依赖 `make prepare` 完成 profile staging、`make defconfig` 和 resolved-config/component 检查。直接调用 `make -C .build/istoreos ...` 会绕过外层 prepare 门禁，仅可用于已经准备好的构建树做定向诊断；不得以此生成交付镜像。
+
+`make prepare` 首先调用 `scripts/validate_install_acceptance.py`，要求 iStore、run 脚本、APK 首装/升级均有 PASS 状态及仓库内非空、SHA-256 匹配的证据文件；当前这些路径为 WIP，因此会在同步 upstream 或 feeds 前停止。之后才按 `make defconfig` 结果调用 `scripts/validate_build_profile.py` 检查 resolved `.config` 的必要/禁止 package 符号。前者仅核对记录和文件哈希，不审查证据语义；后者仅验证选包配置，均不单独证明插件可安装。
+
+根构建入口未显式设置 `ARS2_BUILD_PROFILE` 时默认选择 `pure` 配置：目标是生成纯净基础固件，保留标准 dnsmasq、LuCI、QuickStart、存储和 Docker，不预装 OpenClash/Mihomo 或 xfrpc，也不带 xfrpc 专用 LuCI 页面。该默认值描述构建输入，不表示当前已有与工作区源码对应的完整镜像产物。pure profile 保留锁定 Luci feed 的 xfrpc JS/menu 原文件，不改上游源码；显式 `proxy-bundles` profile 才移除这两项并部署 ARS2 自有 CBI/controller，以避免页面重复注册。组件源码、上游锁定文件、安装器/适配补丁与测试仍保留在仓库。已核对当前公开 iStore APK 索引仅有商店组件自身依赖，没有 OpenClash/xfrpc 的 `app-meta` 或目录登记；故当前**尚不能承诺通过 iStore 图形目录安装**。纯净版设备使用 APK，不包含这些组件的候选签名 APK feed。2026-12-19 已在独立当前源码快照的 `proxy-bundles` 配置下单独构建 xfrpc 5.11.1004-r1（aarch64_generic，SHA-256 `595168d0a3c0f143781b018361009d74342ded6c25cc76819997b744c742f181`），并用临时 test key 验证索引签名及临时 root 首装 resolver；这不是候选设备可用的签名包，现有完整候选 keyring 对 APK 实测仍拒绝（`UNTRUSTED signature`），也没有真实旧版本 APK 供有效升级测试。当前仍未发布与候选信任锚匹配的 APK feed/索引和完整依赖闭包；单包构建产物不等价于可部署包仓库。OpenClash 安装器会校验锁定 APK/Core 并使用默认受信 `apk add`，当前归档 APK 的签名不受候选设备 APK key 信任，因此会被安全拒绝；直到签名可信的候选 APK/feed 发布，不能宣称“手动脚本可从零安装”；APK 安装升级闭环仍未验收。合并候选的归档 defconfig 选择 APK 并关闭 OPKG，当前设备仓库路径也是 APK；纯净候选仍需重新生成 `.config` 和 rootfs 确认最终包管理前端及仓库配置。APK 安装升级闭环尚未通过，不把 `/etc/opkg/keys` 兼容文件视为 OPKG 支持证据。显式 `ARS2_BUILD_PROFILE=proxy-bundles` 仅用于构建集成测试镜像，CI 固定构建 pure profile，并按 profile 隔离固件缓存键。严格温控对照因当前无可控现场条件不在本阶段执行，PPPoE 直到用户允许前持续列为 WIP。当前纯净 profile 尚待完整固件构建、正式 CI、验签和验收；旧集成候选 artifact 不可替代纯净版发布物。
 
 - 默认构建目录：`.build/istoreos/`。
 - macOS 使用 `scripts-mac/mac_setup.sh`；Linux 使用 `scripts/apply_ars2.sh`。
@@ -61,7 +66,7 @@ make -C .build/istoreos ... # 已准备构建树中的 OpenWrt 目标
 
 ## CI 与签名
 
-构建可在 **Actions → Build ARS2 → Run workflow** 手动启动；仅当 PR 修改 `upstream.lock` 时自动运行同一套构建验证，避免未经编译的上游更新被合入。可手动选择 main 或已有 tag；选择 `v*` tag 运行时会生成 prerelease。静态检查、Rust CLI 和固件构建并行执行，Release 等待全部检查通过。固件产物按输入内容、runner ABI 和签名模式缓存；命中后仍重新执行签名、payload、rootfs、QuickStart 和主机端测试，缓存验证失败会自动完整重建。
+构建可在 **Actions → Build ARS2 → Run workflow** 手动启动；仅当 PR 修改 `upstream.lock` 时自动运行同一套构建验证，避免未经编译的上游更新被合入。工作流首先运行独立 `install-acceptance` job；只有三条插件安装验收记录通过后，静态检查、Rust CLI 和固件构建 job 才会启动。Release 等待这些 job 全部通过。固件产物按输入内容、runner ABI 和签名模式缓存；命中后仍重新执行签名、payload、rootfs、QuickStart 和主机端测试，缓存验证失败会自动完整重建。
 
 仓库使用持久 secret `ARS2_SYSUPGRADE_SIGNING_KEY` 对 sysupgrade 进行 OpenWrt usign/ucert 签名。固定公钥位于 `ref/ars2-sysupgrade-signing-public-key.pub`，CI 会校验签名身份。
 

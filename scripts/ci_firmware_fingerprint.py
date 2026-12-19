@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import stat
@@ -8,9 +9,14 @@ import subprocess
 from pathlib import Path, PurePosixPath
 
 
-SCHEMA = 1
+SCHEMA = 2
 EXCLUDED_PREFIXES = ("scripts-windows/", "tests/", "tools/ars2-cli/")
 EXCLUDED_FILES = {".github/workflows/upstream.yml"}
+PROFILE_SPEC = importlib.util.spec_from_file_location(
+    "build_profile", Path(__file__).with_name("build_profile.py")
+)
+PROFILE = importlib.util.module_from_spec(PROFILE_SPEC)
+PROFILE_SPEC.loader.exec_module(PROFILE)
 
 
 def is_firmware_input(path):
@@ -38,13 +44,16 @@ def tracked_inputs(root):
     return sorted(entries)
 
 
-def fingerprint_files(root, entries, signing_mode, runner_identity="unknown"):
+def fingerprint_files(root, entries, signing_mode, runner_identity="unknown", profile="pure"):
     if signing_mode not in {"ephemeral", "persistent"}:
         raise ValueError("invalid signing mode")
+    if profile not in {"pure", "proxy-bundles"}:
+        raise ValueError("invalid firmware profile")
     digest = hashlib.sha256()
     digest.update(b"ARS2 firmware fingerprint\0")
     digest.update(str(SCHEMA).encode("ascii") + b"\0")
     digest.update(signing_mode.encode("ascii") + b"\0")
+    digest.update(profile.encode("ascii") + b"\0")
     digest.update(runner_identity.encode("utf-8") + b"\0")
     for path, mode in entries:
         source = root / PurePosixPath(path)
@@ -66,6 +75,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
     parser.add_argument("--signing-mode", choices=("ephemeral", "persistent"))
+    parser.add_argument("--profile", choices=("pure", "proxy-bundles"))
     parser.add_argument("--output", type=Path)
     parser.add_argument("--github-output", type=Path)
     args = parser.parse_args()
@@ -83,11 +93,13 @@ def main():
             os.environ.get("ImageVersion", "unknown"),
         )
     )
-    digest = fingerprint_files(root, entries, signing_mode, runner_identity)
+    profile = args.profile or PROFILE.selected_profile()
+    digest = fingerprint_files(root, entries, signing_mode, runner_identity, profile)
     result = {
         "schema": SCHEMA,
         "sha256": digest,
         "signing_mode": signing_mode,
+        "profile": profile,
         "runner_identity": runner_identity,
         "file_count": len(entries),
     }

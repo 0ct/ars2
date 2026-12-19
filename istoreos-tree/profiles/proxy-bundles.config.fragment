@@ -1,0 +1,18 @@
+# Optional OpenClash/Mihomo and xfrpc bundle for explicit test builds.
+# The default firmware profile intentionally omits these packages.
+# CONFIG_PACKAGE_dnsmasq is not set
+CONFIG_PACKAGE_dnsmasq-full=y
+CONFIG_PACKAGE_dnsmasq_full_dhcp=y
+CONFIG_PACKAGE_dnsmasq_full_dhcpv6=y
+CONFIG_PACKAGE_dnsmasq_full_nftset=y
+CONFIG_PACKAGE_dnsmasq_full_conntrack=y
+CONFIG_PACKAGE_ruby=y
+CONFIG_PACKAGE_ruby-yaml=y
+# OpenClash only needs Ruby/YAML; YJIT would add a full rust/host build.
+# CONFIG_RUBY_ENABLE_YJIT is not set
+CONFIG_PACKAGE_kmod-tun=y
+CONFIG_PACKAGE_kmod-nft-tproxy=y
+CONFIG_PACKAGE_kmod-nf-conntrack-netlink=y
+CONFIG_PACKAGE_kmod-inet-diag=y
+CONFIG_PACKAGE_xfrpc=y
+CONFIG_PACKAGE_luci-app-xfrpc=y

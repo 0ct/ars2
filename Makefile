@@ -3,6 +3,8 @@ ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 export ARS2_WORK ?= $(ROOT)
 export ISTOREOS ?= $(ROOT)/.build/istoreos
 export FORCE_UNSAFE_CONFIGURE := 1
+ARS2_BUILD_PROFILE ?= pure
+export ARS2_BUILD_PROFILE
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1)
 ifeq ($(shell uname),Darwin)
 SETUP := ./scripts-mac/mac_setup.sh
@@ -13,11 +15,13 @@ endif
 .PHONY: prepare build verify
 
 prepare:
+	python3 scripts/validate_install_acceptance.py
 	python3 scripts/prepare_upstream.py
 	cd "$(ISTOREOS)" && ./scripts/feeds update -a && ./scripts/feeds install -a
-	python3 scripts/sync_components.py --check
+	python3 scripts/sync_components.py --check --profile "$(ARS2_BUILD_PROFILE)"
 	$(SETUP)
-	python3 scripts/sync_components.py --check --final
+	python3 scripts/validate_build_profile.py "$(ISTOREOS)/.config" --profile "$(ARS2_BUILD_PROFILE)"
+	python3 scripts/sync_components.py --check --final --profile "$(ARS2_BUILD_PROFILE)"
 
 build: prepare
 	$(MAKE) -C "$(ISTOREOS)" -j"$(JOBS)"

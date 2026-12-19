@@ -25,6 +25,12 @@ REQUIRED_ROOTFS_FILES = (
     "/usr/bin/containerd-shim-runc-v2",
     "/usr/libexec/sftp-server",
 )
+PROXY_ROOTFS_FILES = (
+    "/usr/sbin/ars2-openclash-install",
+    "/usr/share/ars2/openclash-runtime.lock",
+    "/usr/lib/lua/luci/controller/admin/xfrpc.lua",
+    "/usr/lib/lua/luci/model/cbi/xfrpc.lua",
+)
 
 
 def sha256(path):
@@ -211,6 +217,23 @@ def verify_image(root, output):
     rootfs = rootfs_paths(listing)
     if "/usr/bin/containerd-stress" in rootfs:
         raise SystemExit("containerd-stress must not be installed")
+    profile = os.environ.get("ARS2_BUILD_PROFILE", "pure")
+    if profile not in {"pure", "proxy-bundles"}:
+        raise SystemExit(f"unsupported ARS2_BUILD_PROFILE: {profile}")
+    config = (root / ".build/istoreos/.config").read_text(encoding="utf-8")
+    if profile == "pure":
+        for forbidden in PROXY_ROOTFS_FILES:
+            if forbidden in rootfs:
+                raise SystemExit(f"pure profile must not contain proxy bundle file: {forbidden}")
+        for package in ("dnsmasq-full", "ruby", "ruby-yaml", "kmod-tun", "kmod-nft-tproxy", "kmod-nf-conntrack-netlink", "kmod-inet-diag", "xfrpc", "luci-app-xfrpc", "luci-app-openclash"):
+            if f"CONFIG_PACKAGE_{package}=y" in config:
+                raise SystemExit(f"pure profile must not select proxy package: {package}")
+        if "CONFIG_PACKAGE_dnsmasq=y" not in config:
+            raise SystemExit("pure profile marker is missing from the resolved build configuration")
+    else:
+        for required in PROXY_ROOTFS_FILES:
+            if required not in rootfs:
+                raise SystemExit(f"proxy-bundles profile missing required file: {required}")
     for required in REQUIRED_ROOTFS_FILES:
         if required not in rootfs:
             raise SystemExit(f"missing required rootfs file: {required}")

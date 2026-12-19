@@ -3,10 +3,12 @@
 统一入口位于仓库根目录：
 
 ```sh
-make prepare   # 按 upstream.lock 获取主树和 feeds，并应用 ARS2 修改
-make build     # 准备源码并构建 armsr/armv8 的 ARS2 固件
+make prepare   # 先检查三条插件安装验收记录，再按 upstream.lock 准备源码
+make build     # 安装闭环通过后准备并构建 armsr/armv8 的 ARS2 固件
 make verify    # Python 单元测试、Shell、ShellCheck 和 diff 静态检查
 ```
+
+默认 `ARS2_BUILD_PROFILE=pure`，固件不预装 OpenClash/Mihomo/xfrpc，也不带 xfrpc 专用 LuCI 页面，只使用基础 `dnsmasq`。相关代码、锁定资产、安装器、xfrpc 补丁和功能测试仍保留在源码仓库。OpenClash 安装器仅安装已通过候选 APK 信任 key 的锁定插件包；来源 APK 若签名不受信会由普通 `apk add` 拒绝，不允许使用 `--allow-untrusted` 绕过。仅在明确需要构建代理集成**测试镜像**时才显式使用 `ARS2_BUILD_PROFILE=proxy-bundles make build`；该 profile 会选择 `dnsmasq-full/nftset`、所需 kmod/Ruby/YAML、xfrpc 和 LuCI，并加入锁定的 OpenClash 安装器/运行时锁。它只生成含代理组件的整机测试配置，不生成可供纯净版用户直接安装的插件 APK/feed，也不是可发布候选；签名受信的按需安装路径仍未闭环，详见 `KNOWN-ISSUES.md`。固件 fingerprint 将 profile 纳入散列，pure 与 proxy-bundles 不会共享 artifact cache。
 
 缺陷现状见 `KNOWN-ISSUES.md`，修复任务见 `ROADMAP.md`，构建与资源优化见 `OPTIMIZATION.md`。
 

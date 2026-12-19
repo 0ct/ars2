@@ -14,7 +14,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  install-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - name: Verify plugin installation acceptance
+        run: python3 scripts/validate_install_acceptance.py
+
   static:
+    needs: install-acceptance
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -29,6 +40,7 @@ jobs:
         run: make verify
 
   cli:
+    needs: install-acceptance
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -44,11 +56,13 @@ jobs:
           cargo build --release
 
   build:
+    needs: install-acceptance
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
       CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
       CCACHE_MAXSIZE: 2G
+      ARS2_BUILD_PROFILE: pure
     steps:
       - uses: actions/checkout@v7
         with:
@@ -79,7 +93,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: output
-          key: ars2-firmware-v1-${{ steps.firmware_inputs.outputs.sha256 }}
+          key: ars2-firmware-v2-${{ steps.firmware_inputs.outputs.sha256 }}
 
       - name: Validate cached sysupgrade
         id: cached_validation
@@ -92,17 +106,13 @@ jobs:
         env:
           CACHE_HIT: ${{ steps.firmware_cache.outputs.cache-hit }}
           CACHED_VALIDATION: ${{ steps.cached_validation.outcome }}
-        run: |
-          required=false
-          if [ "$CACHE_HIT" != true ] || [ "$CACHED_VALIDATION" = failure ]; then
-            required=true
-          fi
-          if [ "$required" = true ] && [ "$CACHE_HIT" = true ]; then
-            echo 'Cached firmware failed validation; rebuilding all firmware inputs.' | tee -a "$GITHUB_STEP_SUMMARY"
-            rm -rf output
-          fi
-          echo "required=$required" >> "$GITHUB_OUTPUT"
-          echo "Firmware full build required: $required" >> "$GITHUB_STEP_SUMMARY"
+        run: >-
+          python3 scripts/ci_cache_decision.py
+          --cache-hit "$CACHE_HIT"
+          --validation "$CACHED_VALIDATION"
+          --output output
+          --github-output "$GITHUB_OUTPUT"
+          --github-summary "$GITHUB_STEP_SUMMARY"
 
       - name: Restore source downloads
         if: steps.build_required.outputs.required == 'true'
@@ -284,7 +294,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: output
-          key: ars2-firmware-v1-${{ steps.firmware_inputs.outputs.sha256 }}
+          key: ars2-firmware-v2-${{ steps.firmware_inputs.outputs.sha256 }}
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')

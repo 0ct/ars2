@@ -49,9 +49,9 @@ CI 还会对 SquashFS 文件清单执行同样的必需组件/测试工具检查
 
 本轮修改 `config.fragment` 和 `scripts/apply_ars2.sh` 后，第一轮新配置构建会按设计使 host 缓存失效并重新保存；随后相同输入的构建才用于验证精确命中，不能把预期的首次失效计入异常。
 
-内容寻址固件缓存已完成实测。run `49146019916` 的 attempt 1 在提交 `02a1dfb` 上完成完整构建和全部校验，总耗时 4563 秒；同提交 attempt 2 精确命中后，仍完成签名、payload、rootfs、QuickStart、静态和 CLI 检查，总耗时 72 秒，冷/热比为 63.38 倍。相对未优化 run `49111905566` 的 5875 秒为 81.60 倍，未达到但不虚构 100 倍。冷构建主编译从基线 4150.313 秒降至 3204.79 秒。基线未记录峰值内存，热运行也不推断未采集的内存或 CPU 总量。
+内容寻址固件缓存已完成实测。run `49146019916` 的 attempt 1 在优化提交 `02a1dfb` 上完成完整构建和全部校验，总耗时 4563 秒；同一优化提交的 attempt 2 精确命中后，仍完成签名、payload、rootfs、QuickStart、静态和 CLI 检查，总耗时 72 秒。未优化基线 run `49111905566` 是另一个完整提交 `d7cf939`，不是 same HEAD；逐路径核对表明两者固件 source/package/lock/config 输入一致，workflow、validator、测试、CLI 和文档等优化相关路径不同。因此 5875→4563 秒（约 22.34% 缩短、1.29x）是“相同固件输入、不同工作流版本”的比较，不是同一完整 commit。冷/热总耗时比 63.38 倍，baseline/hot 是 81.60 倍，但 hot 是已验证 artifact 的 cached-validation 路径，不应表述为纯编译加速。未达到但不虚构 100 倍。冷构建主编译从基线 4150.313 秒降至 3204.79 秒。基线未记录峰值内存，热运行也不推断未采集的内存或 CPU 总量。
 
-缓存异常通过本地生产验证器故障注入验收：损坏上下文返回非零，工作流决策为 `required=true` 并删除旧输出。完整原始日志、artifact 散列、资源数据和限制保存在 `backup/followup-20261207/ci-performance-comparison.json` 及同目录关联文件。
+缓存异常的回退决策通过本地生产验证器故障注入验收：损坏 validation context 返回非零（hash mismatch），与 workflow 同源的决策逻辑输出 `required=true` 并删除旧 `output`；该记录保存在 `backup/followup-20261207/ci-cache-fault-result.json`。故障注入用的是生产 `ci_validate_image.py` 与工作流决策 shell，但一次性驱动命令没有保存为独立脚本，因此这是可审计的历史负例结果，不是当前可直接重跑的测试命令；没有在该负例后实际等待并完成另一轮完整 GitHub Actions 构建，故只证明验证拒绝及回退决策，不将异常后的 full build 标记为实跑通过。2026-12-18 早期 Windows WSL 检查时曾缺 `git`、`make` 和 `shellcheck`，该次只能运行 84 项 Python 测试（80 项通过，4 项因 Git 工具缺失而不能运行）；这不是当前完整验证状态。随后在 Kiri 隔离当前工作区快照中确认 make/Git/ShellCheck 可用，最新完整 `make verify` 为 106 项通过，且 Python 编译、shell 语法/执行位、ShellCheck 与 `git diff --check` 全部通过，具体快照与修订测试见 `backup/overnight-20261214/decision-log.md` 的 2026-12-18 记录。此验证不包含固件 build、GitHub Actions、签名 artifact 或真机部署。冷/热 CI 日志、artifact 散列、资源数据和限制保存在 `backup/followup-20261207/ci-performance-comparison.json` 及同目录关联文件。
 
 已完成的两次实测如下。第二次运行相对第一次只有文档提交差异，固件构建输入相同；两次构建和镜像校验均成功。
 
@@ -60,7 +60,7 @@ CI 还会对 SquashFS 文件清单执行同样的必需组件/测试工具检查
 | [48905728102](https://github.com/0ct/ars2/actions/runs/48905728102) | miss | 12333 / 34030（36.24%） | 2.0 / 2.0 GB（100.0%） | 78m47.644s |
 | [49111905566](https://github.com/0ct/ars2/actions/runs/49111905566) | hit | 7079 / 28969（24.44%） | 2.0 / 2.0 GB（99.99%） | 69m10.313s |
 
-精确 host 命中对应约 9 分 37 秒的构建耗时下降，但 ccache 命中率没有提高，不能把全部收益归因于编译缓存，也不能仅凭缓存已满推断扩容有效。目前不调整 `CCACHE_MAXSIZE=2G`；连续三轮验收尚未完成，后续第三轮仍应保持构建输入不变并记录相同指标。
+精确 host 命中对应约 9 分 37 秒的构建耗时下降，但 ccache 命中率没有提高，不能把全部收益归因于编译缓存，也不能仅凭缓存已满推断扩容有效。目前不调整 `CCACHE_MAXSIZE=2G`。后续虽已完成一组独立的固件内容寻址 cache 冷/热及异常回退实测，但它不等同于 host/ccache 连续三轮稳定性验证，也不证明所有缓存子系统均已稳定。
 
 深度性能实验已采用内容寻址的固件产物缓存：指纹覆盖固件源码、构建脚本、runner ABI 和签名模式，文档、主机监测及 Rust CLI 源码不错误地使固件缓存失效。命中后仍重新执行全部测试、签名和镜像验证；验证失败会删除缓存展开目录并完整重建。该路径让相同固件输入避免重复编译，而不是把缓存命中当作校验通过；真实冷/热和故障注入结果见本节上方的实测记录。
 
@@ -121,9 +121,17 @@ armsr image Makefile 中保留上游 generic/EFI 定义，只取消目标选择�
 
 ## 运行时资源
 
+### LuCI 与软件源检查
+
+当前合并候选升级前已完成 QuickStart 页面 180 次刷新、约三分钟 `top` 采样：`quickstart` 平均 CPU 约 0.039%、峰值 3%；`uhttpd` 平均约 0.017%、峰值 2%。该样本不包含当前候选升级后的复测。2026-12-17 曾在隔离 `/tmp/ars2-apk-update-cpu-20261217` 根目录实际运行一次 `apk update --force-refresh`：exit 0，wall 6.84 秒、user 1.82 秒、sys 0.40 秒、peak RSS 14264 KiB，下载 7 个 APKINDEX；正式 installed DB 与 `distfeeds.list` 的后续只读哈希与历史值相同。但探测前未保存即时哈希快照、只有单轮且与旧阶段采样时段重叠，不能作为当前候选的验收或最终 CPU 成本结论；探测创建的 `/tmp/ars2-apk-update-cpu-20261217` 已在长稳窗口结束后删除，正式 installed DB 哈希删除前后均为 `022ac...697`。软件源检查 CPU 成本仍为 WIP，不根据单轮或页面定时器推算。
+
 ### 网络
 
 LAN 单流和四流已接近千兆实际上限，继续盲调 RPS 的收益有限。主要优化空间是软件 NAT、checksum、skb 拷贝、锁竞争和真实 WAN flowtable。任何修改先 profiling，再做同拓扑 A/B。
+
+### Overlay 遗留与清理边界
+
+升级前只读统计为 348 个文件/163 MiB；当前集成候选为 `/overlay/upper` 580 个普通文件、约 180 MiB blocks，`/overlay` 总使用约 181.5 MiB。差异包含候选新增 OpenClash/Mihomo core（57,344,126 B）、UI/数据及新增软件包文件；升级脚本 12 条精确 stale-path allowlist 当前仍全部不存在。upper 中另有 45 个 whiteout 和正常 APK 状态/用户配置，均不因数量或年龄而视为垃圾。`/usr/sbin/.apk.<hash>` 有约 31 MiB 的 ELF 记录且 APK owner 查询无法关联；成因未明，保留不删。当前没有证据支持全 overlay 清理或扩大 allowlist。当前与历史的只读核对结论见 `backup/overnight-20261214/decision-log.md` 最新 P4 overlay 条目。
 
 ### Docker 与存储
 
@@ -144,7 +152,7 @@ I2C 前置候选只启用 DesignWare core/platform，并关闭本机不用的 Al
 
 800/900 MHz 各完成三轮四流 LAN TCP 测试。800 MHz 上传/下载中位数为 941.156/941.277 Mbit/s，900 MHz 为 941.201/941.254 Mbit/s；两者都达到千兆链路上限，900 MHz 无可测吞吐收益。单轮 CPU 采样显示上传平均占用可能从 69.1% 降至 61.2%，但不足以形成普遍结论；没有功耗计数据，不能用温度顺序变化代替功耗。性能原始数据保存在本地 `backup/dvfs-800-900-tested-20261206/`。
 
-既有同拓扑对照中，stable 800 MHz/1100 mV 的空闲最后 10 分钟平均/峰值温度为 93.736/95.199°C，15 分钟 WAN 四流为平均 101.533、峰值 103.856°C；DVFS 800 MHz/875 mV 分别为 73.503/75.017°C 和平均 75.972、峰值 77.360°C。两组接口 error 和 SATA CRC 均无增长。历史逐时室温未记录，因此报告保留环境限制，不推导功耗收益；统一统计见 `backup/overnight-20261214/thermal-existing-evidence.json`。
+既有历史样本中，stable boot `8f531e1f-74ff-42f8-bfc9-25ec74b3d42e`（800 MHz/1100 mV）的空闲最后 10 分钟平均/峰值温度为 93.736/95.199°C，15 分钟 WAN 四流为平均约 101.533、峰值 103.856°C；DVFS boot `ecae9145-a1e3-4898-800f-b298363f0499`（800 MHz/875 mV）分别为 73.503/75.017°C 和平均 75.972/峰值 77.360°C。两边都是不同 boot 的前后独立测试，逐时室温、初始热平衡、测试顺序与精确相同负载流量未记录；stable 温度也显著高于其早前 24 小时样本。因此这只是观测差异，不满足严格“同室温、同负载”对照，不能将温差归因于电压或固件，更不构成当前集成候选的温控收益证明。两组接口 error 和 SATA CRC 均无增长；无功率计，不推导功耗收益。原始数据和限制见 `backup/overnight-20261214/thermal-existing-evidence.json`。
 
 ## 源码与维护成本
 

@@ -54,8 +54,42 @@ class ARS2ImagePipelineTest(unittest.TestCase):
         self.assertIn("cargo test", text)
         self.assertIn("cargo build --release", text)
 
-    def test_proxy_runtime_packages_are_selected(self):
+    def test_pure_profile_keeps_base_dns_and_omits_proxy_packages(self):
         text = CONFIG.read_text(encoding="utf-8")
+        self.assertIn("CONFIG_PACKAGE_dnsmasq=y", text)
+        self.assertIn("# CONFIG_PACKAGE_dnsmasq-full is not set", text)
+        self.assertIn('ARS2_BUILD_PROFILE ?= pure', (ROOT / "Makefile").read_text(encoding="utf-8"))
+        self.assertNotIn("CONFIG_PACKAGE_luci-app-ars2-xfrpc=y", text)
+        profile_paths = __import__("json").loads((ROOT / "components.json").read_text(encoding="utf-8"))["profile_paths"]
+        validator = (ROOT / "scripts/ci_validate_image.py").read_text(encoding="utf-8")
+        self.assertIn("target/linux/armsr/base-files/usr/lib/lua/luci/controller/admin/xfrpc.lua", profile_paths["pure"]["forbidden"])
+        self.assertIn("target/linux/armsr/base-files/usr/lib/lua/luci/model/cbi/xfrpc.lua", profile_paths["pure"]["forbidden"])
+        self.assertIn("/usr/lib/lua/luci/controller/admin/xfrpc.lua", validator)
+        self.assertIn("/usr/lib/lua/luci/model/cbi/xfrpc.lua", validator)
+        for symbol in (
+            "dnsmasq-full",
+            "ruby",
+            "ruby-yaml",
+            "kmod-tun",
+            "kmod-nft-tproxy",
+            "kmod-nf-conntrack-netlink",
+            "kmod-inet-diag",
+            "xfrpc",
+            "luci-app-xfrpc",
+            "luci-app-openclash",
+        ):
+            self.assertNotIn(f"CONFIG_PACKAGE_{symbol}=y", text)
+
+    def test_profile_marker_is_written_and_validated(self):
+        profile_script = (ROOT / "scripts/apply_build_profile.py").read_text(encoding="utf-8")
+        validator = (ROOT / "scripts/ci_validate_image.py").read_text(encoding="utf-8")
+        self.assertIn("apply_build_profile.py", (ROOT / "scripts/apply_ars2.sh").read_text(encoding="utf-8"))
+        self.assertIn("PROFILE.selected_profile()", profile_script)
+        self.assertIn("ARS2_BUILD_PROFILE", (ROOT / "scripts/build_profile.py").read_text(encoding="utf-8"))
+        self.assertIn("unsupported ARS2_BUILD_PROFILE", validator)
+
+    def test_proxy_bundle_fragment_keeps_optional_packages(self):
+        text = (ROOT / "istoreos-tree/profiles/proxy-bundles.config.fragment").read_text(encoding="utf-8")
         for symbol in (
             "dnsmasq-full",
             "ruby",
@@ -70,13 +104,16 @@ class ARS2ImagePipelineTest(unittest.TestCase):
             self.assertIn(f"CONFIG_PACKAGE_{symbol}=y", text)
         self.assertIn("CONFIG_PACKAGE_dnsmasq_full_nftset=y", text)
         self.assertIn("CONFIG_PACKAGE_dnsmasq_full_dhcpv6=y", text)
-        self.assertIn("# CONFIG_PACKAGE_dnsmasq is not set", text)
         self.assertIn("# CONFIG_RUBY_ENABLE_YJIT is not set", text)
 
-    def test_openclash_installer_is_executable_in_git(self):
-        path = "istoreos-tree/target/linux/armsr/base-files/usr/sbin/ars2-openclash-install"
-        entry = subprocess.check_output(["git", "ls-files", "-s", "--", path], cwd=ROOT, text=True)
-        self.assertTrue(entry.startswith("100755 "), entry.strip())
+    def test_openclash_installer_preserves_executable_mode(self):
+        relative = "istoreos-tree/target/linux/armsr/base-files/usr/sbin/ars2-openclash-install"
+        source = ROOT / relative
+        if (ROOT / ".git").exists():
+            entry = subprocess.check_output(["git", "ls-files", "-s", "--", relative], cwd=ROOT, text=True)
+            self.assertTrue(entry.startswith("100755 "), entry.strip())
+        else:
+            self.assertTrue(source.stat().st_mode & 0o111, f"{relative} is not executable")
 
 
 if __name__ == "__main__":

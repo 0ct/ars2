@@ -38,6 +38,12 @@ class FirmwareFingerprintTest(unittest.TestCase):
             )
             self.assertNotEqual(
                 baseline,
+                FINGERPRINT.fingerprint_files(root, entries, "persistent", profile="proxy-bundles"),
+            )
+            with self.assertRaises(ValueError):
+                FINGERPRINT.fingerprint_files(root, entries, "persistent", profile="custom")
+            self.assertNotEqual(
+                baseline,
                 FINGERPRINT.fingerprint_files(root, entries, "persistent", "Linux|X64|new-image"),
             )
             self.assertNotEqual(
@@ -78,6 +84,29 @@ class ValidationContextTest(unittest.TestCase):
             VALIDATE.write_context_manifest(context)
             VALIDATE.verify_context(context)
             (context / "tool").write_bytes(b"corrupted")
+            with self.assertRaises(SystemExit):
+                VALIDATE.verify_context(context)
+
+    def test_context_rejects_unsafe_or_incomplete_manifest_entries(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            context = Path(temporary) / "context"
+            context.mkdir()
+            manifest = context / "manifest.json"
+
+            for entry in (
+                {"../escape": "0" * 64},
+                {"missing": "0" * 64},
+                {"tool": "not-a-sha256"},
+            ):
+                with self.subTest(entry=entry):
+                    manifest.write_text(
+                        json.dumps({"schema": 1, "files": entry}),
+                        encoding="utf-8",
+                    )
+                    with self.assertRaises(SystemExit):
+                        VALIDATE.verify_context(context)
+
+            manifest.write_text(json.dumps({"schema": 2, "files": {}}), encoding="utf-8")
             with self.assertRaises(SystemExit):
                 VALIDATE.verify_context(context)
 
@@ -139,13 +168,20 @@ class SourceTimestampTest(unittest.TestCase):
 class PerformanceWorkflowTest(unittest.TestCase):
     def test_cached_firmware_is_revalidated_and_release_waits_for_all_checks(self):
         text = BUILD_WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("ars2-firmware-v1-${{ steps.firmware_inputs.outputs.sha256 }}", text)
+        self.assertIn("ars2-firmware-v2-${{ steps.firmware_inputs.outputs.sha256 }}", text)
+        self.assertIn("ARS2_BUILD_PROFILE: pure", text)
         self.assertIn("python3 scripts/ci_validate_image.py --pack", text)
         self.assertIn("id: cached_validation", text)
         self.assertIn("continue-on-error: true", text)
-        self.assertIn("Cached firmware failed validation; rebuilding all firmware inputs.", text)
+        self.assertIn("python3 scripts/ci_cache_decision.py", text)
+        cache_decision = (ROOT / "scripts/ci_cache_decision.py").read_text(encoding="utf-8")
+        self.assertIn("validation != \"success\"", cache_decision)
+        self.assertIn("rebuilding all firmware inputs", cache_decision)
         self.assertIn("Test QuickStart backend from validated cache", text)
         self.assertIn("needs: [static, cli, build]", text)
+        validator = (ROOT / "scripts/ci_validate_image.py").read_text(encoding="utf-8")
+        self.assertIn("pure profile must not contain proxy bundle file", validator)
+        self.assertIn("proxy-bundles profile missing required file", validator)
 
     def test_signing_tools_share_one_parallel_make(self):
         text = BUILD_WORKFLOW.read_text(encoding="utf-8")

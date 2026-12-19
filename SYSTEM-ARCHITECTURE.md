@@ -100,24 +100,27 @@ flowchart TB
 - `/mnt/sda2` 当前来自 SATA 磁盘，与 eMMC p3 是不同物理介质。Docker/Jellyfin 数据继续留在 SATA，避免把容器数据写入 eMMC 或在磁盘未挂载时静默落到错误位置。容器条目的 overlay 也只是同一 SATA 数据面的视图。
 - 不为了消除挂载条目而合并分区，不改变 eMMC 布局，不把 overlay 移到依赖额外硬件的 SATA。永久保持 bootloader、rescue/gold rescue 不变，sysupgrade 不得破坏 rescue。
 
-## 21.02.3 SDK 针对性对照
+## 21.02.3 SDK 板级硬件对照
 
-旧 SDK 仅用于理解 ARS2 原始设计。当前实现以 25.12.5 源码、当前内核 ABI 和真机读数为准。
+旧 SDK 对照范围仅限 ARS2 板级目标、硬件接口、DTS/启动内存、存储布局、温控/LED/按键、网络队列和 OPP。用户指定的一手发布配置 `https://fw0.koolcenter.com/iStoreOS/ars2/config.buildinfo` 已取回并归档为 `backup/overnight-20261214/sdk-21.02.3/config.buildinfo`，大小 19,543 B，SHA-256 为 `f9ae10b129cf8949ad51633856ff67b4cd9113e95083d9c83a5a3f10dcd81349`。其中明确选择 `CONFIG_TARGET_realtek_rtd129x` 与 `CONFIG_TARGET_DEVICE_realtek_rtd129x_DEVICE_ars2`；结合 `TECHNICAL-REFERENCE.md` 锁定的官方镜像/源码资料，可确认旧代际为 Linux 4.9、Realtek RTD129x 目标。配置亦显示 USB DWC2/DWC3、EHCI/OHCI、USB2/USB3、storage extras 和 exFAT 等板级构建选项。该文件是发布构建配置，不是旧 SDK 完整 `.config`，也不是镜像 `.manifest`；选项只能表示构建配置选择，不能单独证明最终安装镜像文件集合。
 
-| 对照项 | 旧 SDK 证据 | 当前处理 |
+| 板级对照项 | 官方 21.02.3 一手参考 | 当前 25.12 ARS2 处理 |
 | --- | --- | --- |
-| SATA | 两个 SATA 口声明 MISC GPIO 11/12 的 `led-io`，但没有可靠软件消费者 | 保留已验证 SATA 数据面，不猜写 SATA 灯 GPIO |
-| USB | 禁用部分 EHCI/OHCI/U2 路径，保留 DWC3 | 当前 RTL8153 和 exFAT 已验证；双 USB 全速率与 UAS 仍属于未测矩阵 |
-| eMMC/overlay | 旧设备定义采用 8 GiB 布局 | 当前 overlay 与恢复布局保持不变，Docker 数据继续位于 SATA |
-| 风扇与温控 | MISC GPIO15、85°C active trip 和回差控制 | 当前保留 85°C/82°C 控制路径及 130°C critical trip；设备无实际风扇，不把 GPIO 状态当作物理散热证据 |
-| LED 与按键 | MISC GPIO97/98 红/绿灯，GPIO 按键包 | 当前红/绿及 WAN 灯已验收；按键仅记录事件，不增加误触写盘行为 |
-| RPS/XPS | eth0 RX=`a`、TX=`7`；eth1 RX=`5`、TX=`e` | 当前双口 RPS 均为 `e`；先采集多轮 softnet/IRQ/CPU，不照搬旧掩码 |
-| OPP | 800 MHz=875000 µV，900 MHz=900000 µV | 与当前已验收值一致；1400 MHz 有 `opp-suspend`，不开放其他频点 |
-| 设备包 | 旧定义含 kmod-tun、UAS、GPIO fan/LED 等 | 当前 fw4 使用 kmod-nft-tproxy 和 dnsmasq-full nftset，不使用旧 fw3 kmod-ipt-tproxy 路径 |
-| 内存 | 旧 SDK 设置 `vm.extra_free_kbytes=102400` | 当前没有内存压力证据，不移植该值 |
-| HWNAT | 厂商网络栈 | 维持已知 L2-only 边界，不启用 L3/L4 硬件 NAT |
+| target / kernel / DTS | `realtek/rtd129x` / Linux 4.9；官方 ARS2 DTS 与 4 GiB RAM 定义见 `TECHNICAL-REFERENCE.md` | `armsr/armv8` / Linux 6.12.94，使用 ARS2 专用 DTS；不移植 4.9 二进制模块 |
+| USB host 路径 | `config.buildinfo` 中选择 DWC2/DWC3、EHCI、OHCI、USB2/USB3 与存储扩展配置；表示旧发布配置的选择意图 | 当前控制器/DTS 由 6.12 ARS2 树维护；RTL8153、exFAT 已测，双口完整带宽/UAS 矩阵仍未全覆盖 |
+| eMMC / overlay / rescue | 官方 8 GB eMMC 与旧 21.02 安装器布局；install_a 可写范围含主/gold/rescue 等多个区域 | 当前 p3 overlay 与固定分区保护边界保持不变；sysupgrade 只写允许的 kernel/DTB/p1/fw table，rescue 保留，Docker 数据留在 SATA |
+| SATA / 外设 | 官方 DTS 声明 SATA/M.2 SATA；其 GPIO `led-io` 无可靠软件消费者证据 | 保留当前已验收 SATA 数据面，不猜写 SATA LED GPIO |
+| 风扇 / thermal / GPIO LED / 按键 | 官方 DTS/只读资料记录 85°C active trip、回差和 GPIO 引脚功能 | 当前 thermal zone、85/82°C 控制路径与 130°C critical trip 保留；无实际风扇时不把 GPIO 状态当物理风流；已确认灯效按实测维护，按键不执行破坏性操作 |
+| RPS / XPS | 官方旧 NIC 队列掩码 eth0 RX=`a`、TX=`7`；eth1 RX=`5`、TX=`e` | 当前 RPS=`e/e`，XPS sysfs 空/无节点按实际记录；不照搬旧掩码，先以多轮 softnet/IRQ/CPU 证据决定 |
+| CPU OPP / PMIC | 官方表含 300–1400 MHz；ARS2 专用已知参考 800 MHz=875 mV、900 MHz=900 mV，另有 suspend OPP | 当前集成候选只构建并限制 800/900 MHz userspace OPP；当前设备 PMIC 读回 1000 mV 有独立专项未决，不据旧 SDK 直接归因或开放其他档位 |
+| HWNAT | 官方 ARS2 配置为 L2-only | 当前保持 L2 + 软件 NAT，不启用 L3/L4 offload |
+| 内存参数 | 官方 config 设 `vm.extra_free_kbytes=102400` | 当前无足够内存压力证据，不移植该参数 |
 
-当前集成候选另加入 OpenClash/Mihomo 的 fw4/nftables 依赖和 xfrpc/LuCI。xfrpc 上游页面的通用 `config xfrpc` 与启动脚本的 typed sections 模型不同，候选通过严格锚点补丁同时保留两者，并让页面启动开关直接控制 `common.enabled`；最终状态以 CI 和真机 TCP/UDP 验收为准。
+### 对照范围与证据限制
+
+这次板级对照使用官方 `config.buildinfo`、锁定的官方固件/DTS/源码资料、当前 ARS2 config/DTS/image Makefile 和真机只读采样；未进行 21.02.3 SDK 编译。用户明确不要求对照 OpenClash/xfrpc 旧 SDK 包依赖或版本兼容，故不把它们纳入此表；两项组件后续按当前 feeds/候选固件选择性打包和真机验收处理。`config.buildinfo` 不能替代旧镜像 `.manifest`，因此不据其推断旧官方镜像实际安装的所有包。
+
+
 
 `DEVICE_PACKAGES`、target 默认包和固件 `.manifest` 分别代表选择意图、依赖展开和实际安装内容，不能混用。若没有可信旧固件 `.manifest`，只记录证据缺失，不根据 SDK 目录推测旧镜像实际安装内容。
 

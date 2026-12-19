@@ -19,8 +19,9 @@ rm -f bin/rescan_nic
 python3 "$ROOT/scripts-mac/patch_quickstart_home.py" feeds/nas_luci/luci/luci-app-quickstart
 python3 "$ROOT/scripts-mac/patch_ars2_sysupgrade_ui.py" feeds/luci/modules/luci-mod-system/htdocs/luci-static/resources/view/system/flash.js feeds/luci/modules/luci-mod-system/root/usr/share/luci/menu.d/luci-mod-system.json
 python3 "$ROOT/scripts-mac/patch_ars2_docker.py" feeds/packages/utils/dockerd/files/dockerd.init feeds/packages/utils/dockerd/files/lib/fstab.d/dockerd.sh
-python3 "$ROOT/scripts-mac/patch_xfrpc.py" feeds/packages/net/xfrpc/files/xfrpc.init feeds/packages/net/xfrpc/Makefile
-rm -f feeds/luci/applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js feeds/luci/applications/luci-app-xfrpc/root/usr/share/luci/menu.d/luci-app-xfrpc.json
+if [ "${ARS2_BUILD_PROFILE:-pure}" = proxy-bundles ]; then
+	python3 "$ROOT/scripts-mac/patch_xfrpc.py" feeds/packages/net/xfrpc/files/xfrpc.init feeds/packages/net/xfrpc/Makefile
+fi
 python3 "$ROOT/scripts-mac/patch_cmake4.py" feeds/packages/libs/lzo/Makefile
 python3 "$ROOT/scripts-mac/patch_cmake4.py" feeds/packages/utils/tini/Makefile
 python3 "$ROOT/scripts-mac/patch_cmake4.py" feeds/packages/libs/libwebsockets/Makefile
@@ -46,8 +47,10 @@ sh "$ROOT/scripts-mac/mac_integrate.sh" all
 mkdir -p target/linux/armsr/base-files/etc/dropbear target/linux/armsr/base-files/etc/apk/keys target/linux/armsr/base-files/etc/opkg/keys
 cp "$ROOT/ref/ars2-apk-signing-public-key.pub" target/linux/armsr/base-files/etc/apk/keys/ars2-ci.pem
 cp "$ROOT/ref/ars2-sysupgrade-signing-public-key.pub" target/linux/armsr/base-files/etc/opkg/keys/bbd9fa16c5b13031
-mkdir -p target/linux/armsr/base-files/usr/share/ars2
-cp "$ROOT/ref/openclash-runtime.lock" target/linux/armsr/base-files/usr/share/ars2/openclash-runtime.lock
+if [ "${ARS2_BUILD_PROFILE:-pure}" = proxy-bundles ]; then
+	mkdir -p target/linux/armsr/base-files/usr/share/ars2
+	cp "$ROOT/ref/openclash-runtime.lock" target/linux/armsr/base-files/usr/share/ars2/openclash-runtime.lock
+fi
 KEYS=${ARS2_AUTHORIZED_KEYS:-}
 if [ -n "$KEYS" ] && [ -f "$KEYS" ]; then
 	cp "$KEYS" target/linux/armsr/base-files/etc/dropbear/authorized_keys
@@ -79,6 +82,7 @@ CONFIG_TARGET_armsr_armv8_DEVICE_ars2=y
 CONFIG_TARGET_ROOTFS_PARTSIZE=128
 EOF
 cat "$ROOT/istoreos-tree/config.fragment" >> .config
+python3 "$ROOT/scripts/apply_build_profile.py" "$ISTOREOS" .config
 if [ -n "${CCACHE_DIR:-}" ]; then
 	printf 'CONFIG_CCACHE_DIR="%s"\n' "$CCACHE_DIR" >> .config
 fi

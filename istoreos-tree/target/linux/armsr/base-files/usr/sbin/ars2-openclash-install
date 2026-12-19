@@ -15,6 +15,8 @@ lock_value() {
 	jsonfilter -i "$LOCK" -e "$1"
 }
 
+
+
 fetch() {
 	local url="$1" destination="$2"
 	curl --fail --location --silent --show-error --retry 2 \
@@ -31,7 +33,8 @@ verify_file() {
 	[ "$actual_hash" = "$expected_hash" ] || fail "SHA-256 mismatch: $path"
 }
 
-[ -f "$LOCK" ] || fail "runtime lock is missing"
+[ -f "$LOCK" ] || fail "OpenClash is not bundled; manually install dependencies and provide the locked runtime file first"
+
 [ ! -e /etc/config/openclash ] || fail "existing OpenClash configuration requires a separate migration plan"
 
 for package in dnsmasq-full bash curl ca-bundle ip-full ruby ruby-yaml \
@@ -63,7 +66,7 @@ chmod 755 "$core"
 "$core" -v || fail "Mihomo core cannot execute on this device"
 
 echo "Installing the hash-pinned OpenClash package; the pinned digest has been verified."
-apk add --allow-untrusted "$plugin"
+apk add "$plugin"
 mkdir -p /etc/openclash/core
 cp "$core" /etc/openclash/core/.clash_meta.part
 chmod 755 /etc/openclash/core/.clash_meta.part

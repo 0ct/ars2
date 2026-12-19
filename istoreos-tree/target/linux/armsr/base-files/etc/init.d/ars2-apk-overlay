@@ -25,7 +25,14 @@ sync_managed_files() {
 }
 
 boot() {
+	local reconcile_status repositories_status reconcile_output repositories_output
 	sync_managed_files
-	/usr/sbin/ars2-apk-overlay-reconcile 2>&1 | logger -t ars2-apk-overlay
-	/usr/sbin/ars2-apk-repositories 2>&1 | logger -t ars2-apk-overlay
+	reconcile_output=$(/usr/sbin/ars2-apk-overlay-reconcile 2>&1) || reconcile_status=$?
+	reconcile_status=${reconcile_status:-0}
+	[ -z "$reconcile_output" ] || printf '%s\n' "$reconcile_output" | logger -t ars2-apk-overlay
+	repositories_output=$(/usr/sbin/ars2-apk-repositories 2>&1) || repositories_status=$?
+	repositories_status=${repositories_status:-0}
+	[ -z "$repositories_output" ] || printf '%s\n' "$repositories_output" | logger -t ars2-apk-overlay
+	[ "$reconcile_status" -eq 0 ] || return "$reconcile_status"
+	return "$repositories_status"
 }
